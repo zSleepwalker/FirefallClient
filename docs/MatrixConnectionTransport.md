@@ -356,11 +356,22 @@ standalone drain at `0xBBDA20` has equivalent dispatch, but its caller
 is unresolved.
 
 GameSocket's slots map to raw receive `0xBD2E30`, close `0xBD2D10`, and
-error `0xBD2D70`. Receive handling locks socket `+0xD98` and skips
-suppressed work (`+0xD95`). It obtains byte count through
-`WSAGetOverlappedResult` at `0xBD2ED1`, **not** by a byte-count callback
-argument from the pump. The retained `0xA0`-byte operation record at
-socket `+0xDF4` contains:
+error `0xBD2D70`. The callback prefix `[0xBD2E30,0xBD2ED1)` is now checked
+byte-for-byte against the pinned sample, including the call and branch
+destinations. It passes socket `+0xD98` to a helper at `0x12CD1A0`; that
+helper's identity and lock effect are not established by this window, so
+"locks" remains an interpretation rather than a directly established effect.
+The code tests byte `+0xD95` and branches to `0xBD3001`, consistent with the
+documented suppression path. It reads the operation pointer at `+0xDF4`,
+zeros two local DWORDs, and may make a diagnostic call before preparing the
+`WSAGetOverlappedResult` arguments. The two locals occupy the output-pointer
+positions expected for the byte-count and flags outputs. The operation pointer
+is reread after the optional diagnostic call. These are static instruction
+and argument-shape observations, not evidence of runtime execution or a
+successful API return. The IAT at `0x1AC4D64` identifies the call beginning at
+`0xBD2ED1` as `WSAGetOverlappedResult`, rather than a byte-count callback
+argument from the pump. The retained `0xA0`-byte operation record at socket
+`+0xDF4` contains:
 
 | Offset | Observation |
 | ---: | --- |
@@ -370,9 +381,17 @@ socket `+0xDF4` contains:
 | `+0x98` | Sender sockaddr length DWORD, reset to128 for each post |
 | `+0x9C` | Unresolved |
 
-On normal success, it decodes sender sockaddr through `0xBE3A00` and
-calls packet entry `0xBD3030` at `0xBD2F25`, passing the count and sender
-address while using socket buffer `+0x278`. After that returns, it reposts
+On the success path, the caller invokes `0xBE3A00` with data derived from the
+operation record, pushes that helper's EAX and a stack-relative value, sets
+ECX to the socket, and calls packet entry `0xBD3030` at `0xBD2F25`; the call
+uses socket buffer `+0x278` downstream. Interpreting the helper as decoding
+the sender sockaddr and the stack-relative value as the transferred byte
+count is consistent with the surrounding API/caller shape, but is not fully
+proven by these windows. In particular, the latter operand refers to the
+earlier bytes-out local only if ESP after the opaque helper at `0xBD2F19`
+equals ESP at the original call setup. The projections do not model or
+establish that equality. After the packet-entry call returns, the callback
+reposts
 `WSARecvFrom` at `0xBD2FE2` with the same retained OVERLAPPED, sender
 storage, and 1400-byte buffer; the completion-routine argument is null.
 Immediate success or error997 is accepted; other repost failures invoke

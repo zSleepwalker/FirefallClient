@@ -6931,6 +6931,14 @@ internal static class StartupBinaryEvidence
             Matches(0xBD2F0B,
                 "8B8EF40D00008D4424345083C118E8E20A010050FF7424148BCEE806010000")
             && Matches(0xBD2FDC, "FFB618010000FF15544DAC01"));
+        check("Binary receive callback prefix [raw 0xBD2E30, 0xBD2ED1) maps raw+0x400C00 to code VA 0xFD3A30 and preserves all 0xA1 sample bytes",
+            RawCodeRangeMaps(0xBD2E30, 0xA1)
+            && 0xBD2E30 + 0x400C00 == 0xFD3A30
+            && Matches(0xBD2E30,
+                "558BEC83E4F86AFF68F850A40164A1000000005083EC48535657A10050DC0133C4508D44245864A3000000008BF18DBE980D0000C6442430018BCF897C242CE82CA36F00C74424600000000080BE950D0000000F857801000083BEF40D000000C744241400000000C74424100000000075176A006A5B6858EAC5016858EAC501FF15A05EC10183C4108D442414506A008D44241850FFB6F40D0000FFB618010000")
+            && RelativeBranchTargets(0xBD2E6F, 0xE8, 0x12CD1A0)
+            && RelativeConditionalBranchTargets(0xBD2E83, 0x0F, 0x85, 0xBD3001)
+            && ShortConditionalBranchTargets(0xBD2EA0, 0x75, 0xBD2EB9));
         check("Binary fragment-enqueue caller window [raw 0xBE47C0, 0xBE480A) maps raw+0x400C00 to code VA 0xFE53C0 and preserves all 0x4A sample bytes",
             VirtualAddressToFileOffset(0xBE47C0 + 0x400C00) == 0xBE47C0
             && 0xBE47C0 + 0x400C00 == 0xFE53C0
