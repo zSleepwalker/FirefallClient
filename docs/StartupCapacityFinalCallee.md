@@ -584,6 +584,11 @@ vtable and slot-C target after constructor return. It derives the resize
 receiver from an independently captured post-getter ESP, not the earlier
 local address, and stops before the resize call. Pending or nonnormal
 getter observations preserve the incoming flags at the call boundary.
+Separately, raw `0xBD316E` reads EAX from `[EBP+0x0C]`, compares it with 2,
+and branches at `0xBD3174` before the constructor call at `0xBD31B8`. This
+native pre-constructor gate is distinct from the projection's synthetic
+nullable `PostConstructorValidated` input; a relationship between them has
+not been established.
 CapacityFinalCalleeCommonNodeIndexedEqualityRingCleanupEpilogueLifecycleProjection
 joins the five-store cleanup counter paths to the shared bit-1 TEST
 epilogue. Only an observed normal zero-counter cleanup return enters

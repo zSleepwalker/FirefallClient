@@ -14657,5 +14657,26 @@ internal static class StartupBinaryEvidence
                 == rawStartupCommonCallbackFrameHelperSecondPrefixEndFileOffset
             && Matches(rawStartupCommonCallbackFrameHelperSecondPrefixFileOffset,
                 "8D04BD000000008BD6C1F8022BD78955F48D1C8500000000A19C48AC015351FF75F0FFD0"));
+
+        const uint rawGameSocketParserLengthGateFileOffset = 0xBD316E;
+        const int gameSocketParserLengthGateLength = 8;
+        const uint gameSocketParserLengthGateCodeVirtualAddress =
+            rawGameSocketParserLengthGateFileOffset + 0x400C00;
+        check("Binary pinned-sample FirefallClient.exe SHA256 97362D668FF64778193A64759265E4AE90842043C4A15B627DF9902FD9135445 raw [0xBD316E,0xBD3176) maps by raw+0x400C00 to code VA [0xFD3D6E,0xFD3D76); native pre-constructor parser length gate reads EAX from [EBP+0x0C], compares EAX with 2 (83 F8 02), then JAE short (73 3A) at raw 0xBD3174 targets raw 0xBD31B0",
+            gameSocketParserLengthGateLength == 8
+            && gameSocketParserLengthGateCodeVirtualAddress == 0xFD3D6E
+            && gameSocketParserLengthGateCodeVirtualAddress
+                + gameSocketParserLengthGateLength == 0xFD3D76
+            && RawCodeRangeMaps(rawGameSocketParserLengthGateFileOffset,
+                gameSocketParserLengthGateLength)
+            && VirtualAddressToFileOffset(gameSocketParserLengthGateCodeVirtualAddress)
+                == rawGameSocketParserLengthGateFileOffset
+            && VirtualAddressToFileOffset(gameSocketParserLengthGateCodeVirtualAddress
+                + gameSocketParserLengthGateLength - 1)
+                == rawGameSocketParserLengthGateFileOffset + gameSocketParserLengthGateLength - 1
+            && Matches(rawGameSocketParserLengthGateFileOffset, "8B450C83F802733A")
+            && Matches(0xBD3171, "83F802")
+            && Matches(0xBD3174, "733A")
+            && ShortConditionalBranchTargets(0xBD3174, 0x73, 0xBD31B0));
     }
 }
