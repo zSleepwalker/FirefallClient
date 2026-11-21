@@ -110,8 +110,10 @@ is nonzero: up to five successive ports, then two port-zero attempts. With
 no preferred port it tries port zero twice. Execution stops immediately
 on success. Port increment is observed through the low 16 bits; if it wraps
 to zero it remains zero, rather than moving on to port one.
-`getsockname` at `0xBD0E6E` retrieves the actual OS-assigned address;
-sockaddr decoder `0xBE3A00` stores its port at socket `+0x28`.
+`getsockname` at `0xBD0E6E` retrieves the actual OS-assigned address. The
+caller invokes sockaddr decoder `0xBE3A00` at `0xBD0EDF`, which writes the
+decoded port to its output structure `+0x18`; the caller copies that word to
+socket `+0x28` at `0xBD0F1E`.
 Address encoder `0xBE3B50` writes family 2/length16 or family23/length28 and
 converts the port to network byte order. Complete mapped-address handling
 is not reconstructed.
