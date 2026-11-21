@@ -7408,10 +7408,18 @@ internal static class StartupBinaryEvidence
             Matches(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset, "E820010000")
             && RelativeBranchTargets(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset,
                 0xE8, MatrixConnectionNativeLayout.QueueOracleTicketMethodFileOffset));
-        check("Binary packet admission uses unsigned count-minus-five and a network-order context word",
-            Matches(0xBD303C, "8D47FB3D730500000F87C1000000")
-            && Matches(0xBD3050, "FF15944DAC013B8614010000")
-            && Matches(0xBD3074, "66837B1800747F"));
+        check("Binary packet-admission entry preserves its complete mapped window and native branch/call targets",
+            0xBD3030 + 0x400C00 == 0xFD3C30
+            && 0xBD307A + 0x400C00 == 0xFD3C7A
+            && RawCodeRangeMaps(0xBD3030, 0x4B)
+            && Matches(0xBD3030,
+                "558BEC515356578B7D088BF18D47FB3D730500000F87C1000000FFB678020000FF15944DAC013B86140100000F85980000008B5D0C8BCBE8F499FFFF84C00F848600000066837B1800747F")
+            && RelativeConditionalBranchTargets(0xBD3044, 0x0F, 0x87, 0xBD310B)
+            && Matches(0xBD3050, "FF15944DAC01")
+            && RelativeConditionalBranchTargets(0xBD305C, 0x0F, 0x85, 0xBD30FA)
+            && RelativeBranchTargets(0xBD3067, 0xE8, 0xBCCA60)
+            && RelativeConditionalBranchTargets(0xBD306E, 0x0F, 0x84, 0xBD30FA)
+            && ShortConditionalBranchTargets(0xBD3079, 0x74, 0xBD30FA));
         check("Binary zero-context handshake response magic and abort mapping match reconstruction",
             ReadAt(0x17B5BCC, 4).SequenceEqual("HEHE"u8.ToArray())
             && ReadAt(0x17B5BD4, 4).SequenceEqual("HUGG"u8.ToArray())

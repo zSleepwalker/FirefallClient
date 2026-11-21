@@ -8,6 +8,14 @@ and requires equality with the opaque socket DWORD `+0x114`. The sender
 must be specific/nonzero under native address helper `0xBCCA60` and have
 a nonzero port. Failed outer checks log and increment socket `+0xEC`.
 
+The complete native entry window `[0xBD3030, 0xBD307B)` is byte-anchored and
+mapped to `.text`; it contains the unsigned length branch, an indirect call
+through VA `0x1AC4D94` followed by the `+0x114` comparison, a direct call to
+`0xBCCA60`, and the `[sender+0x18]` zero check before falling through at
+`0xBD307B`. This window alone does not identify the indirect-call target,
+establish helper semantics, provide runtime values, or show rejection-path
+effects.
+
 An optional sender-binding flag at socket `+0x25A` causes additional
 address-copy/connection-helper/event-queue side effects, then is cleared;
 these are not implemented in the pure classifier. The remaining body is
