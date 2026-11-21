@@ -6924,6 +6924,18 @@ internal static class StartupBinaryEvidence
         check("Binary GameSocket attaches Network and associates IOCP completion key with the socket",
             Matches(0xBCFDF3, "8B450889410885C0")
             && Matches(0xBBD8AB, "6A00FF7508FFB3DC00000056FF153443AC01"));
+        check("Binary UDP open checks the separate handler field and dispatches Network slot +4 through GameSocket +8",
+            MatrixTransportNativeLayout.OpenMethodFileOffset == 0xBD0960
+            && MatrixTransportNativeLayout.PumpPointerOffset == 0x08
+            && MatrixTransportNativeLayout.HandlerPointerOffset == 0x10C
+            && Matches(0xBD098E, "8BF983BF0C01000000")
+            && RawCodeRangeMaps(0xBD1049, 0x0D)
+            && 0xBD1049 + 0x400C00 == 0xFD1C49
+            && Matches(0xBD1049, "8B4F08FF36578B018B4004FFD0")
+            && ReadUInt32(VirtualAddressToFileOffset(
+                NetworkIoCompletionNativeLayout.NetworkVtableVirtualAddress) + 4)
+                == NetworkIoCompletionNativeLayout.AssociateSocketWithPortMethodFileOffset
+                    + 0x400C00);
         check("Binary IOCP success selects receive or close slots from the completion-key object",
             Matches(0xBBC9AB, "837DF4008B017405FF5018EB03FF501C")
             && Matches(0x1872674, "303AFD001039FD007039FD00"));
