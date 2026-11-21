@@ -341,19 +341,44 @@ PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 It does not require a socket backpointer in the operation record.
 
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
-`0xBBC911` and drains up to100 completions per inner pass. Timeout begins
-at zero, uses500ms after an empty dequeue, then returns to zero while
-draining; the outer loop ends when thread byte `+4` is set. The November 4
-active-sample trace bounds each inner pass to one 500-ms wait and 100
-dequeue attempts before another stop read. The join hook is a bare return,
-not a stop post; quiet-stop observation requires no external completion,
-but callbacks/maintenance can still delay progress. Successful
-completions invoke key-object slot `+0x18` for nonnull OVERLAPPED and
-slot `+0x1C` for null OVERLAPPED (close notification). On failed dequeue
-with a nonnull operation, error995 skips callback; other errors use slot
-`+0x20`. Detailed shutdown/lifetime guarantees remain untraced. A second
-standalone drain at `0xBBDA20` has equivalent dispatch, but its caller
-is unresolved.
+`0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue
+iterations, not completion callbacks: an empty failure that selects the
+fallback also increments the counter, while a later terminal empty failure
+after fallback is consumed exits before incrementing. The counter therefore
+does not represent completion callbacks, and the terminal empty dequeue is
+not counted. Reaching 100 counted attempts exits the inner loop to reread the
+stop byte at `0xBBC9CE`.
+
+The static path initializes timeout `EAX` to zero and sets fallback state
+`EBX` to 500 at `0xBBC8B6`. When the elapsed-time branch is taken, it calls
+opaque helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop;
+the helper's return and preservation of `EBX` were not audited. For an empty
+dequeue (`OVERLAPPED == 0`), error 258 skips the diagnostic; another error
+takes the diagnostic call at `0xBBC940` and, on normal return, reaches the
+same fallback test at `0xBBC949` as error 258. If `EBX` is nonzero there, it
+supplies the next timeout and is cleared; if zero, the pass exits. The common
+post-result continuation at `0xBBC9BB` loads zero as the next timeout. These
+are static routes, not evidence that a 500-ms wait occurred at runtime or that
+it is guaranteed after the opaque call. The earlier November 4 pass trace
+remains a separate recorded observation; this byte audit does not establish
+the helper's register preservation or that a wait occurred at runtime. The
+outer stop byte is reread at `0xBBC9CE`; a quiet worker can reach that read
+through the empty-dequeue path if the relevant calls return normally, but the
+exact wait depends on `EBX` after the opaque call. Callbacks and maintenance
+may delay progress.
+
+On a successful dequeue, the native path tests the completion key; if it is
+null, it calls a diagnostic and reloads the key, then dereferences it at
+`0xBBC9AF` without another null check. With a nonnull key at dispatch, the
+OVERLAPPED test selects slot `+0x18` for nonnull and `+0x1C` for null (close
+notification). The failed-dequeue error path likewise reloads the completion
+key and dereferences it at `0xBBC981` without an additional null check. For a
+usable key, error995 skips that callback, while other errors statically route
+through slot `+0x20`. `NetworkIoCompletionPassProjection` stops safely when a
+reloaded key is null; that is a projection boundary, not a guard present in
+these native paths. The join hook is a bare return, not a stop post. Detailed
+shutdown/lifetime guarantees remain untraced. A second standalone drain at
+`0xBBDA20` has equivalent dispatch, but its caller is unresolved.
 
 GameSocket's slots map to raw receive `0xBD2E30`, close `0xBD2D10`, and
 error `0xBD2D70`. The callback prefix `[0xBD2E30,0xBD2ED1)` is now checked
