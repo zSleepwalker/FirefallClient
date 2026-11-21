@@ -33,15 +33,19 @@ The current dispatcher source extends through the nonzero JB at `BBDE81` and
 the zero-path `BBDE97` fallthrough window, with focused runtime acceptance now
 recorded by the fresh focused run above.
 
-Normal second-call parser suffixes now complete in focused execution with
-`Failures: 0`, but they remain out of `Program.cs` registration until those
-untracked production/check pairs are explicitly accepted and staged:
+The normal second-call parser suffix checks are registered in the main
+`Program.cs` suite list:
 
 - `SecondVirtualCallReturn`
 - `SecondCallFsRestore`
 - `SecondCallRegisterPops`
 - `SecondCallFrameReset`
 - `SecondCallReturn`
+- `SecondVirtualCallPreparation`
+
+An earlier note that these checks were awaiting acceptance/staging is stale;
+that registration status does not add runtime evidence beyond the focused
+results described above.
 
 Second-branch focused runtime now completes conclusive fresh focused runs with
 `Failures: 0` for FS restore, register pops, and frame return. Second-call

@@ -39,9 +39,9 @@ executed, and no caller continuation is inferred unless explicitly modeled.
 
 Normal second-call parser suffix checks (`SecondVirtualCallReturn`,
 `SecondCallFsRestore`, `SecondCallRegisterPops`, `SecondCallFrameReset`,
-`SecondCallReturn`) now complete in focused runs with `Failures: 0`; they are
-still intentionally not registered in the main `Program.cs` suite list until
-the untracked pair files are explicitly accepted and staged.
+`SecondCallReturn`, and `SecondVirtualCallPreparation`) are registered in the
+main `Program.cs` suite list. Their registration does not add runtime evidence
+beyond the focused runs with `Failures: 0` described above.
 
 The PE entry RVA `0x136B9B0` translates to **raw file offset `0x136ADB0`** using the `.text` section mapping. IDA's raw-file loader did not automatically mark this actual entry as a function; its preexisting `nullsub_112` at raw `0x136B9B0` is **not** the PE entry. A new function was defined at the translated offset.
 

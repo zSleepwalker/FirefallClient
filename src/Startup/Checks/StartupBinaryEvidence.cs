@@ -7358,7 +7358,7 @@ internal static class StartupBinaryEvidence
             Matches(0xBBC9DD, "FF156097DF015B8BE55DC3"));
         check("Binary dispatcher entry builds the frame and saves registers before the cookie preparation",
             Matches(0xBBDDB0, "558BEC6AFF68183CA40164A1000000005083EC0C535657A10050DC0133C550"));
-        check("Binary parser slot-zero call returns before a distinct post-call address and locked operation",
+        check("Binary parser slot-zero call site is followed by a distinct post-call address and locked operation",
             Matches(0xBD34CB, "8B068BCEFF108D4608F00FC1184B75078B068BCEFF5004"));
         check("Binary parser second-call epilogue restores FS and pops four registers before resetting the frame",
             Matches(0xBD34E2, "8B4C244864890D00000000595F5E5B8BE55DC20800CC"));
