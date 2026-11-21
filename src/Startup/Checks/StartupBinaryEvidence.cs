@@ -8379,9 +8379,18 @@ internal static class StartupBinaryEvidence
             Matches(ClientMainLoopNativeLayout.IniIncludeOptionalDirectiveStringFileOffset, "696E636C7564653F20") &&
             Matches(ClientMainLoopNativeLayout.HotfixLastLevelKeyStringFileOffset, "4C617374486F746669784C65") &&
             Matches(ClientMainLoopNativeLayout.HotfixAppliedLevelStringFileOffset, "486F746669783A206170706C"));
-        check("Binary startup round 10 (engine start slot 0, locale gate)",
+        check("Binary startup round 10 (engine start slot 0, INI include gate)",
             Matches(ClientMainLoopNativeLayout.OEngineSystemStartFnE54BF0FileOffset, "558BEC6AFF6840F9A50164A1") &&
-            Matches(ClientMainLoopNativeLayout.IniLocaleGateFn12B78F0FileOffset, "558BEC81EC38080000A10050") &&
+            Matches(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset, "558BEC81EC38080000A10050") &&
+            Matches(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x43, "FF151447AC0183C40885C0751CF785CEF7FFFF004000007510B0018B4DFC33CDE83E330B008BE55DC38B4DFC32C033CDE82E330B008BE55DC3") &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x4E, 0x75, ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x6C) &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x5A, 0x75, ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x6C) &&
+            Matches(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xC3, "E828A5FDFF84C074138D45F08BCB50E829FAFFFF84C0750432DBEB8BB301EB87") &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xCA, 0x74, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDF) &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xD9, 0x75, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDF) &&
+            ShortBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDD, 0xEB, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A) &&
+            ShortBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xE1, 0xEB, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A) &&
+            Matches(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A, "8D4DF0C745FCFFFFFFFFE8970001FF8AC38B4DF464890D00000000595F5E5B8BE55DC20400") &&
             Matches(ClientMainLoopNativeLayout.EngineInitBannerStringFileOffset, "2D2D2D20496E697469616C69") &&
             Matches(ClientMainLoopNativeLayout.EngineInitMainWindowStringFileOffset, "496E697469616C697A696E67") &&
             Matches(ClientMainLoopNativeLayout.EngineAutodetectDirStringFileOffset, "656E67696E652F6175746F64"));
