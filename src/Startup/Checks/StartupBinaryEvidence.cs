@@ -7436,6 +7436,16 @@ internal static class StartupBinaryEvidence
             Matches(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset, "E820010000")
             && RelativeBranchTargets(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset,
                 0xE8, MatrixConnectionNativeLayout.QueueOracleTicketMethodFileOffset));
+        check("Binary oracle state mismatch diagnoses then reaches the in-flight check; entry sets state 2 first",
+            Matches(MatrixConnectionNativeLayout.BeginConnectionStateTwoStoreFileOffset,
+                "C7460C02000000E80780E6FF")
+            && Matches(MatrixConnectionNativeLayout.OracleStateCheckFileOffset,
+                "837F0C02741A6A0068F307000068AE13B40168AF13B401FF15A05EC10183C410807F1C00")
+            && ShortConditionalBranchTargets(MatrixConnectionNativeLayout.OracleStateCheckFileOffset + 4,
+                0x74, MatrixConnectionNativeLayout.OracleInFlightCheckFileOffset)
+            && MatrixConnectionNativeLayout.OracleStateDiagnosticCallFileOffset
+                == MatrixConnectionNativeLayout.OracleStateCheckFileOffset + 0x17
+            && RawCodeRangeMaps(MatrixConnectionNativeLayout.OracleStateCheckFileOffset, 0x24));
         check("Binary packet-admission entry preserves its complete mapped window and native branch/call targets",
             0xBD3030 + 0x400C00 == 0xFD3C30
             && 0xBD307A + 0x400C00 == 0xFD3C7A

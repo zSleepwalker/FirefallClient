@@ -4,8 +4,10 @@
 
 Connection entry `0x494CA0` sets connection state `+0x0C` to 2 on the
 Login-reachable path and calls `0x494E30` at raw callsite `0x494D0B`. The
-ticket-queue routine `0x494E30` requires state 2 and returns without another
-request when byte `+0x1C` is already set.
+ticket-queue routine `0x494E30` checks state `+0x0C`: when it is not 2, the
+routine calls an opaque diagnostic and, if that call returns, continues to the
+in-flight check at `+0x1C`. This window shows no local early return on a state
+mismatch. It returns without another request when byte `+0x1C` is already set.
 It checks a locked account/service context before constructing a request;
 the complete meaning of that service's flags is untraced.
 
