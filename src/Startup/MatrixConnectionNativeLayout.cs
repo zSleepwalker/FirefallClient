@@ -18,6 +18,10 @@ public static class MatrixConnectionNativeLayout
     public const uint BeginConnectionMethodFileOffset = 0x494CA0;
     public const uint QueueOracleTicketCallSiteFileOffset = 0x494D0B;
     public const uint QueueOracleTicketMethodFileOffset = 0x494E30;
+    public const uint BeginConnectionStateTwoStoreFileOffset = 0x494CED;
+    public const uint OracleStateCheckFileOffset = 0x494E66;
+    public const uint OracleStateDiagnosticCallFileOffset = 0x494E7D;
+    public const uint OracleInFlightCheckFileOffset = 0x494E86;
     public const uint EmptyTextPredicateMethodFileOffset = 0x2FCD00;
     public const uint ExistingConnectionResetMethodFileOffset = 0x490090;
     public const uint CharacterMetadataApplyMethodFileOffset = 0x490390;
