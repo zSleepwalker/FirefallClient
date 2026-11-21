@@ -39,18 +39,37 @@
 **Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to the AssetDB-list add route is supported by the observed control flow. Although `0x38B310` also reads `FilePaths`, its direct-call CFG does not establish that `FilePaths` populates the ordinary list; unresolved indirect calls leave that mapping open.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
-## Round 9: ini directives, hotfix reload, AssetDB RTTI
+## Round 9: ini directives, hotfix path, AssetDB RTTI
 
 **Observed**
 - `0x12DD300` (this = ini object) handles lines starting with `.`; after the dot it string-compares (`dword_1AC4894`, inferred strncmp) against `include ` (8), `include? ` (9) and `include-all ` (12). Other text logs "Did not understand INI processor instruction '%s'". `.include-all` logs ".include-all '%s': directory does not exist" if the directory is missing and otherwise loads each listed file via `0x12DCE00`; a failing file aborts it. `.include?` dispatches through gate `0x12B78F0`: a false gate skips the loader and succeeds; a true gate invokes `0x12DCE00` and propagates its result. Since a `_wstat64i32` error (including not-found at check time) yields a false gate, that case skips successfully; this is not a reliable existence guarantee, and loader failure on the true-gate path still fails the directive. See Round 10 for the predicate and CRT return-value source. The only caller of ini constructor `0x12DAD70` seen is hotfix `0x386D90`; other ini users use other paths (scope: IDA xrefs).
-- `0x38B310` (the asset-path reconfigure, this = `dword_1DFFFD4`) callers: `ClientApplicationInitialize` (0x306D77), `0x3865C0` (post-hotfix) and `0x9B2F10` (called from Login_PickBackgroundZone, AppMode_LookingGlass_Initialize, ReplayReader_Initialize).
-- `0x3865C0` is called from `0x386430`. It enumerates `bin\`, `\clientdb.sd2`, `components\` file sets, calls `0x38B310`, stores `LastHotfixLevel` (format `%s-%u/%u`), and logs "Hotfix: applied level %u." or "Hotfix: skipping reload systems (cvar setting) ...".
+- `0x38B310` (the asset-path reconfigure, this = `dword_1DFFFD4`) callers: `ClientApplicationInitialize` (0x306D77), `0x3865C0` and `0x9B2F10` (called from Login_PickBackgroundZone, AppMode_LookingGlass_Initialize, ReplayReader_Initialize).
+- `0x3865C0` is called from `0x386430`. It passes two local arrays through
+  `0x412FC0`, then calls `0x413960` against `bin\`, `\clientdb.sd2`, and
+  `components\`. `0x413960` scans two arrays of 32-byte records using
+  `0x12B9D60`; it is not itself a directory enumerator, and the upstream
+  record-building/source path is not fully traced. A cvar byte read by
+  `mov eax,[0x1E4C2FC]; mov al,[eax+0x40]` at raw `0x38673D..0x386745` gates
+  the block containing `0x38B310`, conditional helper `0x309190`, and
+  follow-on state/vtable updates through raw `0x38679E`; those later operations
+  have their own predicates. When the byte is zero, control branches to the
+  skip log at `0x3867A0` and rejoins at `0x3867B2`, bypassing that block, not
+  the rest of the routine. Common-path bookkeeping continues to a
+  `LastHotfixLevel` registry-write attempt and the applied-level log at raw
+  `0x386888`.
+- Raw `0x386813..0x386829` formats `"%s-%u/%u"` and passes value name
+  `"LastHotfixLevel"` to `0x389760`; `0x30F5F0` calls `RegSetValueExA` with
+  type 3 (`REG_BINARY`). The caller does not check the setter result, so
+  successful persistence is not established; the subkey is unresolved.
 - RTTI strings exist for `tsAssetDB`, `fsAssetDB`, `tfAssetDB` (slSingleton); no xrefs to their type descriptors were found in IDA, so vtables were not located. "AssetDB search paths" is logged by `0x1318400`.
 - `0x3289D0` (Twitch worker) is called from `ClientApplicationBootstrap` (0x2EB216) and `ClientApplicationRunLoop` (0x309B08), i.e. it is polled per frame by RunLoop. Config cvars `twitchtv_username/password/authkey/width/height`, console command `twitch_auth`. A hardcoded client-ID-like string exists at 0x1B41BD8 (not reproduced). API endpoints were not recovered (the TTV SDK is imported).
 
-**Interpreted**: `clientdb.sd2` is a client DB reloaded after a hotfix.
+**Interpreted**: The `\clientdb.sd2` literal is matched against prepared
+records; this evidence alone does not establish that the file is opened or
+reloaded. The cited evidence also does not establish a direct edge from
+downloader `0x386D90` to `0x3865C0`.
 
-**Unresolved**: the AssetDB on-disk format and file-open routines; vtables of fs/ts/tfAssetDB; semantic meaning of the tested `0x4000` field bit and runtime outcomes if the file changes between status check and open.
+**Unresolved**: the AssetDB on-disk format and file-open routines; vtables of fs/ts/tfAssetDB; semantic meaning of the tested `0x4000` field bit and runtime outcomes if the file changes between status check and open; the source/meaning of the `0x413960` records; the registry subkey and write success for `LastHotfixLevel`; any downloader-to-reconfiguration sequencing.
 ## Round 10: directory resolver, `.include?`, engine start
 
 **Observed**
