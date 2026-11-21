@@ -878,11 +878,11 @@ internal static class StartupBinaryEvidence
             && ReadAt(VirtualAddressToFileOffset(SceneFactoryNativeLayout.SceneRegistryFullMessageVirtualAddress),
                 SceneFactoryNativeLayout.SceneRegistryFullMessage.Length + 1)
                 .SequenceEqual(Encoding.ASCII.GetBytes(SceneFactoryNativeLayout.SceneRegistryFullMessage + "\0"))
-            && Matches(SceneFactoryNativeLayout.RenderApiShutdownDeleteFileOffset,
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureRollbackStartFileOffset,
                 "8B0DFC05DE01C7050006DE01E030E70185C974068B016A01FF10A114BCE601C705FC05DE01F82DE701")
             && ReadUInt32(VirtualAddressToFileOffset(SceneFactoryNativeLayout.RenderApiGlobalVirtualAddress))
                 == SceneFactoryNativeLayout.RenderApiStaticPlaceholderVirtualAddress);
-        check("Binary oRenderSystem vtable slot +0x38 is a shutdown that deletes the render API objects and restores the static placeholder; 0xED196B is in the +0x34 init failure path",
+        check("Binary oRenderSystem slot +0x38 shutdown and +0x34 init-failure placeholder rollback stages are anchored",
             ReadUInt32(VirtualAddressToFileOffset(SceneFactoryNativeLayout.RenderSystemInitialVtableVirtualAddress)
                 + SceneFactoryNativeLayout.RenderApiInitializeVtableOffset)
                 == SceneFactoryNativeLayout.RenderApiInitializeFileOffset + 0x400C00
@@ -892,9 +892,21 @@ internal static class StartupBinaryEvidence
             && Matches(SceneFactoryNativeLayout.RenderSystemShutdownFileOffset, "803D7F9BE40100578BF90F84CF000000")
             && Matches(SceneFactoryNativeLayout.RenderSystemShutdownPlaceholderStoreFileOffset - 4,
                 "568B7704C705FC05DE01F82DE701C6057F9BE4010085F6")
-            && Matches(SceneFactoryNativeLayout.RenderApiShutdownResetFileOffset + 10,
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureRollbackStartFileOffset,
+                "8B0DFC05DE01C7050006DE01E030E70185C974068B016A01FF10A114BCE601C705FC05DE01F82DE701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureTexturePlaceholderStoreFileOffset,
+                "C7050006DE01E030E701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiSlotZeroCallFileOffset, "FF10")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiPlaceholderStoreFileOffset,
+                "C705FC05DE01F82DE701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiPlaceholderStoreFileOffset + 10,
                 "8B401C85C00F45F8A1A40EE60157684C93BE016A00"));
-        check("Binary scene factory owns a RTTI-identified tfPhysicsDrawInterface and a disposable registration handle",
+        check("Binary scene registry full-capacity branch skips table and index stores",
+            Matches(SceneFactoryNativeLayout.SceneRegistryScanFileOffset, "833C85D8ACED01007408")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryScanFileOffset + 0x0A, "4083F8207CF0EB0D")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryTableEntryStoreFileOffset, "893C85D8ACED01")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryIndexStoreFileOffset, "89877C020000"));
+        check("Binary scene factory records the RTTI-identified tfPhysicsDrawInterface allocation and registration sequence",
             Matches(0x9B8241, "6888010000E865FD8F00")
             && Matches(0x9B8255, "85C0740BFF378BC8E8DED1FFFF")
             && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceConstructorFileOffset + 0x6A,
@@ -933,7 +945,13 @@ internal static class StartupBinaryEvidence
                 .SequenceEqual(Encoding.ASCII.GetBytes(
                     SceneFactoryNativeLayout.PhysicsDrawInterfaceReleaseModelMessage + "\0"))
             && Matches(SceneFactoryNativeLayout.GlobalActiveSceneStoreFileOffset,
-                "8B08A16000E0018988F8000000"));        foreach (var type in MatrixServerMessageNativeTypes.Entries)
+                "8B08A16000E0018988F8000000"));
+        check("Binary tfPhysicsDrawInterface slot-0 destructor calls two helpers before testing EBP+8 bit 0, then conditionally calls a third",
+            Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x38, "E853923C00")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x46, "E8858B3C00")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x4B, "F64508017407")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x53, "E8D8239100"));
+        foreach (var type in MatrixServerMessageNativeTypes.Entries)
         {
             var name = Encoding.ASCII.GetBytes(type.RttiText + "\0");
             check($"Binary incoming{type.MessageId} factory/constructor RTTI is {type.QualifiedName}",
@@ -8398,6 +8416,7 @@ internal static class StartupBinaryEvidence
             Matches(ClientMainLoopNativeLayout.FileListGlobExpandFn1361890FileOffset, "558BEC83E4F86AFF6863CAA9") &&
             Matches(ClientMainLoopNativeLayout.IniFileLoadFn12DCE00FileOffset, "558BEC83E4F86AFF68B461A9") &&
             Matches(ClientMainLoopNativeLayout.OEngineSystemCtorE4DFA0FileOffset, "558BEC6AFF6826F4A50164A1") &&
+            Matches(ClientMainLoopNativeLayout.OEngineSystemCtorE4DFA0FileOffset + 0x3E, "C7072C7CC701") &&
             Matches(ClientMainLoopNativeLayout.OEngineSystemVtableFileOffset, "F0572501F05F250180612501"));
         check("round12 uri/ua/login fingerprints", Matches(ClientMainLoopNativeLayout.UriHandlerRaw, "558BEC6AFF68614D") && Matches(ClientMainLoopNativeLayout.LookingGlassQueueRaw, "558BEC6AFF68A84D") && Matches(ClientMainLoopNativeLayout.AwesomiumInitRaw, "558BEC6AFF68C5FC") && Matches(ClientMainLoopNativeLayout.OracleTicketQueueRaw, "558BEC6AFF6861A4") && Matches(ClientMainLoopNativeLayout.UserAgentFormatFileOffset, "6669726566616C6C2F25732028257329") && Matches(ClientMainLoopNativeLayout.UriSchemeFileOffset, "6669726566616C6C3A2F2F00") && Matches(ClientMainLoopNativeLayout.UriOperatorPrefixFileOffset, "6F70657261746F722F"));
         check("round13 network init fingerprints", Matches(ClientMainLoopNativeLayout.NetworkSubsystemInitRaw, "558BEC6AFF68543B") && Matches(ClientMainLoopNativeLayout.WinHttpStatusDispatchRaw, "558BEC83E4F86AFF") && Matches(ClientMainLoopNativeLayout.WinHttpStatusCallbackRaw, "558BEC568B750C57") && Matches(ClientMainLoopNativeLayout.MatrixBeginConnectionRaw, "558BEC83E4F86AFF") && Matches(ClientMainLoopNativeLayout.WsaStartupFailedStringFileOffset, "57534153746172747570206661696C65642E") && Matches(ClientMainLoopNativeLayout.WinHttpWriteDataStringFileOffset, "57696E48747470577269746544617461"));
