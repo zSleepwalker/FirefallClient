@@ -706,7 +706,7 @@ to tfChat. The full class behavior is not reconstructed.
 |---|---|
 | `0x6F4610` | Compose `"chat.log"` onto the existing cached VIBE base path; base identity/resolution remains outside this model |
 | Constructor | Global byte VA`0x1EDB0A4` zero selects `"wt"`; nonzero selects `"at"` |
-| Open wrapper`0x12BA030` | Convert UTF8 path/mode to UTF16 with `MultiByteToWideChar(65001,0,...,-1,...)`; `_wfopen`; store returned FILE at+18 |
+| Open wrapper`0x12BA030` | Convert UTF8 path/mode to UTF16 with `MultiByteToWideChar(65001,0,...,-1,...)`; `_wfopen`; returns the `FILE*`. The `tfChat` constructor stores it at `+0x18` after the call at raw `0x6E29CD` (store at `0x6E29D2`). |
 | Open failure | Log exact `"Failed to open chat log file for writing"`; writer's null-FILE gate prevents a start line |
 | Start marker | `"Chat session started"`, detailed timestamp flag1, no author/channel labels; author-ID pointer is global pair VA`0x1E68530`, not an invented zero |
 | Attempt flag | Set global byte1 **even after open failure**; it denotes a prior attempt, not success |
