@@ -225,7 +225,10 @@
    references; its four observed constructor callers are recorded in the
    Character README.
    `ResetTutorialId` (220) and `DismissTutorialId` (221) are modeled with
-   their tutorial-ID DWORDs; the observed Lua-facing caller range is 1..14.
+   a DWORD at `+0x28` (inferred tutorial ID; range and wire format unknown).
+   A later hash-pinned audit found the production constructors' 1..14
+   diagnostic checks the inherited target's low byte, not that DWORD, and
+   logs then continues; callers set the target's low byte to 2.
    `DeployableHardpointSelection` (181) and
    `ResourceNodeBeaconCalldownRequest` (182) each copy three positional
    DWORDs at `+0x28/+0x2C/+0x30`; populated-constructor callers are documented.

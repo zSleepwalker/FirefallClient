@@ -1732,16 +1732,14 @@ Check("MatchQueue copied native vectors and positional fields",
     matchQueue.Value60 == 9 && matchQueue.Value64 == 10 && matchQueue.SharedText68 == 11 &&
     matchQueue.Value6C == 12 && matchQueue.SharedText70 == 13);
 
-var resetTutorial = new ResetTutorialId(Target, 7);
-var dismissTutorial = new DismissTutorialId(Target, 14);
-Check("ResetTutorialId native field and ID range",
+var resetTutorial = new ResetTutorialId(Target, 0);
+var dismissTutorial = new DismissTutorialId(Target, uint.MaxValue);
+Check("ResetTutorialId native positional field",
     ResetTutorialId.MessageId == 220 && ResetTutorialId.TutorialIdOffset == 0x28 &&
-    ResetTutorialId.MinimumTutorialId == 1 && ResetTutorialId.MaximumTutorialId == 14 &&
-    resetTutorial.Target == Target && resetTutorial.TutorialId == 7);
-Check("DismissTutorialId native field and ID range",
+    resetTutorial.Target == Target && resetTutorial.TutorialId == 0);
+Check("DismissTutorialId native positional field",
     DismissTutorialId.MessageId == 221 && DismissTutorialId.TutorialIdOffset == 0x28 &&
-    DismissTutorialId.MinimumTutorialId == 1 && DismissTutorialId.MaximumTutorialId == 14 &&
-    dismissTutorial.Target == Target && dismissTutorial.TutorialId == 14);
+    dismissTutorial.Target == Target && dismissTutorial.TutorialId == uint.MaxValue);
 
 var beaconCalldown = new ResourceNodeBeaconCalldownRequest(Target, 1, 2, 3);
 var hardpointSelection = new DeployableHardpointSelection(Target, 4, 5, 6);

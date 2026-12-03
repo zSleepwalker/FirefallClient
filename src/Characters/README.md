@@ -167,8 +167,8 @@ adjacent script/view collections.
 | `ResourceLocationInfosRequest.cs` | Request 187: kind-only command |
 | `UpdateChatPartyMembers.cs` | Request 185: copied 16-byte-element vector and two positional u32s |
 | `MatchQueue.cs` | Request 90: copied u64/u32 vectors and positional scalar/shared-text fields |
-| `ResetTutorialId.cs` | Request 220: tutorial ID DWORD |
-| `DismissTutorialId.cs` | Request 221: tutorial ID DWORD |
+| `ResetTutorialId.cs` | Request 220: positional DWORD, inferred tutorial ID |
+| `DismissTutorialId.cs` | Request 221: positional DWORD, inferred tutorial ID |
 | `ResourceNodeBeaconCalldownRequest.cs` | Request 182: three positional u32s |
 | `DeployableHardpointSelection.cs` | Request 181: three positional u32s |
 | `CameraPoseUpdate.cs` | Request 177: target plus two optional opaque positional blocks |
@@ -240,8 +240,8 @@ the practical way to learn a class's fields.
 
 | Class | Vtable (raw) | Ctor (production) | Ctor (debug) | Field(s) | Notes |
 |---|---|---|---|---|---|
-| `ResetTutorialId` | 0x1864eb8 | `ResetTutorialId_Ctor_Production` 0x53bc50 (caller 0xa2b9c8) | `ResetTutorialId_Ctor_Debug` 0x53bb30 (no static callers) | `this+0x28`: `tutorialId` (u32), range `[1,14]` | Range check `(u8)(v-1) > 0xD`; debug ctor logs via `VIBE_FormatSharedText`/`dword_1C15EA0`, source lines 5965/5972 |
-| `DismissTutorialId` | 0x1864ec8 | `DismissTutorialId_Ctor_Production` 0x53be20 (caller 0xa2bb78) | `DismissTutorialId_Ctor_Debug` 0x53bd00 | `this+0x28`: `tutorialId` (u32), range `[1,14]` | Identical shape to ResetTutorialId; source lines 5992/5999; constructed from `dispatch_control_routine_A2BA30` (raw 0xa2ba30), a **Lua-script-exposed** builder that pulls an integer argument from the script call stack — i.e. this command is reachable from in-game Lua scripts, not just normal gameplay code |
+| `ResetTutorialId` | 0x1864eb8 | `ResetTutorialId_Ctor_Production` 0x53bc50 (caller 0xa2b9c8) | `ResetTutorialId_Ctor_Debug` 0x53bb30 (no static callers) | `this+0x28`: first stack argument (u32), inferred `tutorialId`; range unknown | Production diagnostic checks the inherited target's low byte, not `+0x28`; source lines 5965/5972 |
+| `DismissTutorialId` | 0x1864ec8 | `DismissTutorialId_Ctor_Production` 0x53be20 (caller 0xa2bb78) | `DismissTutorialId_Ctor_Debug` 0x53bd00 | `this+0x28`: first stack argument (u32), inferred `tutorialId`; range unknown | Same production diagnostic distinction; source lines 5992/5999. The Lua-script-exposed builder at raw 0xa2ba30 pulls an integer argument from the script call stack |
 
 Both vtables sit immediately adjacent in the master array (`0x1864eb8`/`0x1864ec8`, 16 bytes apart),
 confirming the array is compiler-emitted in source-declaration order — `ResetTutorialId` and
@@ -1499,13 +1499,16 @@ semantic meaning and wire serialization are not established.
 
 ### Tutorial ID requests (220-221)
 
-`ResetTutorialId` (220) stores `tutorialId` at `+0x28`; the populated
+`ResetTutorialId` (220) stores its first stack argument at `+0x28`; the populated
 constructor **0x53BC50** is called at **0xA2B9C8**. `DismissTutorialId`
 (221) has the same field at the same offset; its populated constructor
 **0x53BE20** is called at **0xA2BB78** from a Lua-script-exposed builder.
-The traced call paths constrain IDs to 1..14; the native constructors still
-store the supplied value and log an out-of-range value rather than rejecting
-it. Their wire encodings are not established here.
+The `tutorialId` meaning is inferred; its range and wire encoding are unknown.
+In both populated constructors, the low byte of `[EBP+0x0C]` (the inherited
+target's low word), not the separate `+0x28` argument, is checked against
+1..14. Failure produces a diagnostic and construction continues. At the two
+call sites, **0x3264C0** sets the target's low byte to 2; the converted argument
+stored at `+0x28` is separate.
 
 ### Deployable and resource beacon commands (181-182)
 
