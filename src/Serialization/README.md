@@ -83,8 +83,10 @@ The parser reports malformed inputs rather than guessing a schema; it returns de
 The seed's per-byte/FNV32 final-mixing code is shared in
 `src\Shared\EngineByteHash32.cs`, linked into Serialization and Startup.
 The explicit-length native variant at `0x12F1780` is also used by the
-reconstructed chat-log checksum. `ComputeNameSeed` retains its existing
-Latin1 conversion and the cipher's MT19937 behavior is unchanged.
+reconstructed chat-log checksum. `ComputeNameSeed` hashes only the bytes before
+the first zero terminator. Its Latin-1 conversion is reconstruction behavior;
+the native caller's character encoding is unverified. The cipher's MT19937
+behavior is unchanged.
 
 Run `dotnet run --project src\Serialization\Tools\SdbInspect\SdbInspect.csproj -- <file.sdb>` to print the first ordinary block's metadata as JSON; add `--mode-10` to select a block with flag `0x10`. This requires a real SDB file; the executable itself is **not** an SDB database. The command deliberately does not print decoded row bytes.
 

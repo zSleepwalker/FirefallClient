@@ -87,6 +87,10 @@ Check(mt.Next() == 581869302u, "MT19937 reference vector #2");
 Check(SdbCipher.ComputeNameSeed("example") == 0x137A58C4, "Name-seed reference vector");
 Check(SdbCipher.ComputeNameSeed(SdbDatabase.ExpectedBuildIdentifier) == 0xC0A433A5,
     "Production build identifier seed");
+Check(SdbCipher.ComputeNameSeed("caf\u00e9") == SdbCipher.ComputeNameSeed("caf\u00e9\0suffix"),
+    "Name seed stops at an embedded NUL");
+Check(SdbCipher.ComputeNameSeed("") == SdbCipher.ComputeNameSeed("\0suffix"),
+    "Name seed stops at a leading NUL");
 byte[] streamVector = new byte[5];
 SdbCipher.Apply(streamVector, 5489);
 Check(streamVector.SequenceEqual(new byte[] { 0x5C, 0xBB, 0x91, 0xD0, 0xF6 }),
