@@ -8279,6 +8279,7 @@ internal static class StartupBinaryEvidence
         check("Binary crash hook setter 12C38D0, installer wrapper 12C38B0, RedHanded call site 2EAEBF and fatal hook read match",
             Matches(CrashHandlerNativeLayout.HookSetterFileOffset, "890D9CB0E401C3")
             && Matches(CrashHandlerNativeLayout.HookInstallWrapperFileOffset, "8B1598B0E4018A0D94B0E401E90FFFFFFF")
+            && Matches(CrashHandlerNativeLayout.FatalHookReadCallFileOffset, "A19CB0E40185C0740657FFD083C404")
             && Matches(CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset, "E8CCFAFFFF")
             && CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset + 5 + BitConverter.ToInt32(ReadAt(CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset + 1, 4)) == CrashHandlerNativeLayout.RedHandedLauncherFileOffset);
         check("Binary engine-system slot cell 1DFC82C, accessor and slot +0x58/+0x60/+0x44/+4 call sequences match",
