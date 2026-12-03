@@ -1,6 +1,12 @@
 using Firefall.Reconstruction.Startup;
 
 int failures = 0;
+if (args.Length == 1 && args[0] == "--structured-chat-case12")
+{
+    StructuredChatCase12Checks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
 if (args.Length == 1 && args[0] == "--shader-pool-replenishment")
 {
     UiShaderSourcePoolReplenishmentChecks.Run(Check);
@@ -618,25 +624,7 @@ Check("Structured chat case12 has a four-byte key and two independently counted 
     && StructuredChatCollectionNativeLayout.Case12NativeValueKeySetOffset == 32
     && StructuredChatCollectionNativeLayout.UnpackExceptionPointerRttiName
         == ".PAVunpack_exception@serialize@sl@@");
-Check("Structured chat case12 preserves owner layout and both notification field names",
-    StructuredChatMessageNativeLayout.Case12OwnerCollectionOffset == 0x1FC
-    && StructuredChatMessageNativeLayout.Case12OwnerNodeKeyOffset == 0x10
-    && StructuredChatMessageNativeLayout.Case12OwnerNodeValueOffset == 0x18
-    && StructuredChatMessageNativeLayout.Case12ChatIdField == "chatId"
-    && StructuredChatMessageNativeLayout.Case12EntityIdField == "entityId");
-foreach (bool ownerKeyPresent in new[] { false, true })
-foreach (uint decodedEntryCount in new uint[] { 0, 1, 255, 256, uint.MaxValue })
-foreach (bool mapsEqual in new[] { false, true })
-{
-    var update = StructuredChatMessageNativeLayout.CaptureCase12MapUpdate(
-        ownerKeyPresent, decodedEntryCount, mapsEqual);
-    bool expectedAssign = !ownerKeyPresent || !mapsEqual;
-    bool expectedNotify = ownerKeyPresent ? !mapsEqual : decodedEntryCount != 0;
-    Check($"Structured chat case12 existing={ownerKeyPresent}, entries={decodedEntryCount}, equal={mapsEqual}",
-        update.CompareExistingMap == ownerKeyPresent
-        && update.AssignDecodedMap == expectedAssign
-        && update.EventCode == (expectedNotify ? 268 : (int?)null));
-}
+StructuredChatCase12Checks.Run(Check);
 Check("Structured chat multi-entry prerequisite records six gated selectors and native range layout",
     StructuredChatMessageNativeLayout.MultiEntryPrerequisiteCalls.Select(call => call.Selector)
         .SequenceEqual(new byte[] { 9, 10, 11, 12, 13, 18 })

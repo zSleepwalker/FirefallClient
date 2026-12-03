@@ -438,19 +438,32 @@ returns false. After those gates, the owner collection is at `+0x1FC`
 helper `0x6F6420` compares the key at node `+0x10`, then returns its map at
 node `+0x18` (`0x6F6475`, `0x6F64A6`).
 
-| Existing owner key | Decoded map condition | Assignment | Event268 |
-|---|---|---|---|
-| Present | Equal to stored map | No | No |
-| Present | Different, including replacement with an empty map | Yes | Yes |
-| Absent | Nonempty | Create owner entry and assign | Yes |
-| Absent | Empty | Create owner entry and assign empty map | No |
+| Owner collection before lookup | Requested key | Decoded map condition | Compare | Assignment | Event268 |
+|---|---|---|---|---|---|
+| Empty | Absent | Any | No | Yes (including explicit empty-map assignment) | Only if nonempty |
+| Nonempty | Present | Equal to stored map | Yes | No | No |
+| Nonempty | Present | Different from stored map | Yes | Yes | Yes |
+| Nonempty | Absent | Empty | Yes | No | No |
+| Nonempty | Absent | Nonempty | Yes | Yes | Yes |
 
 `0x6E4131` calls outer equality helper `0x6FE010`; a true result branches
 directly to cleanup at `0x6E41B8`. A changed map goes through `0x6F9840` at
 `0x6E414F` before notification. The absent-key branch tests decoded outer
 count at `0x6E41CA`; zero takes the separate assignment at `0x6E41EC`, then
-returns true without passing the notification code. Thus a successful case
-return is not evidence that an event was emitted.
+returns true without passing the notification code, when the owner collection
+was empty. The total owner collection count is captured at `0x6F6600`.
+For a nonempty collection, `0x6F6420` find-or-creates the requested key before
+the equality branch; a newly inserted node's map is initialized empty by
+`0x6F7F00`. Therefore an absent key plus an empty decoded map compares equal
+and skips both decoded-map assignment and Event268; an absent key plus a
+nonempty decoded map compares different. For an absent key, this comparison is
+determined by the decoded outer entry count, not the `mapsEqual` input (which
+applies only to an existing key). Key presence and total collection count are
+separate observations in the managed projection. It uses the native total-count
+branch and rejects the impossible input combination of a present key with a
+zero total count. The snapshot's `CompareExistingMap` flag denotes this
+comparison even when find-or-create created the map. A successful case return
+is not evidence that an event was emitted.
 
 The equality chain is structural, not a bytewise comparison of native
 allocations or hash bucket order:
@@ -497,9 +510,15 @@ incorrectly eliminate the entire existing-key equality branch.
 
 `StructuredChatMessageNativeLayout.CaptureCase12MapUpdate` captures the
 decision only after the owner prerequisite and decode succeed. It does not
-parse bytes, perform native lookups/copies, or dispatch an event. Binary
-checks anchor the nested equality, output-local count, assignment paths,
-two literal field names, and notification suppression branches.
+parse bytes, perform native lookups/copies, or dispatch an event. Focused
+checks cover modeled outcomes and pin recorded address constants; they do not
+assert instruction bytes for the total-count branch at `0x6E4119..0x6E411B`
+or the empty-map initialization at `0x6F7F00`. Those behaviors above are
+direct static-inspection observations, not binary assertions in the checks.
+The retained three-argument overload is obsolete because key presence alone
+cannot determine the total owner count; it preserves source/binary compatibility
+by assuming a present key means nonempty and an absent key means empty. New
+callers should provide the observed count.
 
 ### Shared structured-chat multi-entry prerequisite
 
