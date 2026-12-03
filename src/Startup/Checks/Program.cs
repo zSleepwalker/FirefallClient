@@ -3523,7 +3523,7 @@ Check("Vehicle AbilityActivated route-index-3 switch-entry layout is recorded",
 var vehicleAbilityMessageProvenance = MatrixMessageParserFlowNativeLayout.MessageDiscriminatorProvenance
     .Single(provenance =>
         provenance.MessageRttiName == VehicleAbilityActivatedNativeLayout.RttiName);
-Check("Vehicle AbilityActivated's shared selector-0x53 consumer reads beyond its recorded object extent",
+Check("Vehicle AbilityActivated has a conditional static selector-0x53 mapping to a consumer with a filter field beyond its recorded object extent",
     vehicleAbilityMessageProvenance.MessageDiscriminator == 0x53
     && vehicleAbilityMessageProvenance.ReceiverVtableSlotOffset
         == MatrixMessageNamespaceRoutingNativeLayout.Selector53ProtocolHandlerVtableSlotOffset

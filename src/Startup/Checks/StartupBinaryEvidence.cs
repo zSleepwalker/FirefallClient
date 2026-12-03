@@ -11263,7 +11263,7 @@ internal static class StartupBinaryEvidence
         var route3MessageProvenance = MatrixMessageParserFlowNativeLayout.MessageDiscriminatorProvenance
             .Single(provenance =>
                 provenance.MessageRttiName == VehicleAbilityActivatedNativeLayout.RttiName);
-        check("Binary route-index-3 message 0x53 reaches a handler that reads beyond its recorded extent",
+        check("Binary route-index-3 message 0x53 has a conditional static handler mapping whose filter field lies beyond its recorded extent",
             route3MessageProvenance.MessageDiscriminator == 0x53
             && route3MessageProvenance.ReceiverVtableSlotOffset
                 == MatrixMessageNamespaceRoutingNativeLayout.Selector53ProtocolHandlerVtableSlotOffset
