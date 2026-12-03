@@ -186,9 +186,34 @@ var unknownTypePayload = decoded.ToArray();
 unknownTypePayload[24] = 27;
 Check(SdbRuntimeTableLayout.FromSdbTable(ReadPlainPayload(unknownTypePayload).Tables[0])
     .Fields[0].TypeId == 0, "Native runtime clamps out-of-range field types to zero");
+Check(ReadPlainPayload(unknownTypePayload).Tables[0].Fields[0].Type == 27,
+    "Managed parser preserves the raw out-of-range field type");
 CheckThrows<NotSupportedException>(
     () => ReadPlainPayload(unknownTypePayload).GetRawField(0, 0, 0),
     "Unknown field type cannot be sliced by a guessed width");
+var groupedSchema = ReadPlainPayload(CreateGroupedSchemaPayload());
+Check(groupedSchema.Tables.Count == 2
+    && groupedSchema.Tables[0].Fields.Count == 2
+    && groupedSchema.Tables[1].Fields.Count == 1,
+    "All table headers precede field descriptors grouped by table");
+Check(groupedSchema.Tables[0].NameHash == 0x11111111
+    && groupedSchema.Tables[1].NameHash == 0x22222222
+    && groupedSchema.Tables[0].Fields.Select(field => field.NameHash)
+        .SequenceEqual(new uint[] { 0xA1A1A1A1, 0xA2A2A2A2 })
+    && groupedSchema.Tables[1].Fields[0].NameHash == 0xB1B1B1B1,
+    "Grouped descriptors retain their owning table and field order");
+Check(groupedSchema.Tables[0].Fields.Select(field => field.Type)
+        .SequenceEqual(new byte[] { 26, 27 })
+    && groupedSchema.Tables[1].Fields[0].Type == byte.MaxValue,
+    "Parsed descriptor types retain their raw byte values");
+var groupedRuntimeTypes = groupedSchema.Tables
+    .SelectMany(table => SdbRuntimeTableLayout.FromSdbTable(table).Fields)
+    .Select(field => field.TypeId);
+Check(groupedRuntimeTypes.SequenceEqual(new uint[] { 26, 0, 0 }),
+    "Runtime layout preserves type 26 and normalizes types at and above 27");
+CheckThrows<InvalidDataException>(
+    () => ReadPlainPayload(CreateGroupedSchemaPayload(firstRowOffset: 1)),
+    "Descending row offsets across tables are rejected");
 var nullUnknownTypePayload = nullableFieldPayload.ToArray();
 nullUnknownTypePayload[24] = 27;
 Check(ReadPlainPayload(nullUnknownTypePayload).GetRawField(0, 1, 0) is null,
@@ -666,4 +691,44 @@ static SdbBlock ReadPlainPayload(byte[] payload)
     }
     stream.Position = 0;
     return SdbDatabase.Read(stream, false);
+}
+
+static byte[] CreateGroupedSchemaPayload(uint firstRowOffset = 0, uint secondRowOffset = 0)
+{
+    using var payload = new MemoryStream();
+    using (var writer = new BinaryWriter(payload, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.RecordMarker);
+        writer.Write((ushort)2);
+        WriteTableHeader(writer, 0x11111111, 8, 2, 2, 0);
+        WriteTableHeader(writer, 0x22222222, 4, 1, 0, 1);
+        WriteField(writer, 0xA1A1A1A1, 0, 0xFF, 26);
+        WriteField(writer, 0xA2A2A2A2, 2, 3, 27);
+        WriteField(writer, 0xB1B1B1B1, 1, 0xFF, byte.MaxValue);
+        writer.Write(firstRowOffset);
+        writer.Write(0u);
+        writer.Write(secondRowOffset);
+        writer.Write(0u);
+        writer.Write(0u);
+    }
+    return payload.ToArray();
+}
+
+static void WriteTableHeader(
+    BinaryWriter writer, uint nameHash, ushort rowStride, ushort fieldCount,
+    ushort nullBitmapOffset, byte unknownC)
+{
+    writer.Write(nameHash);
+    writer.Write(rowStride);
+    writer.Write(fieldCount);
+    writer.Write(nullBitmapOffset);
+    writer.Write(unknownC);
+}
+
+static void WriteField(BinaryWriter writer, uint nameHash, ushort valueOffset, byte nullBit, byte type)
+{
+    writer.Write(nameHash);
+    writer.Write(valueOffset);
+    writer.Write(nullBit);
+    writer.Write(type);
 }
