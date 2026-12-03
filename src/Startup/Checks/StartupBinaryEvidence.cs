@@ -1825,6 +1825,7 @@ internal static class StartupBinaryEvidence
                     == target).All(matches => matches)
             && Matches(MatrixSecondaryCommandDispatcherNativeLayout.PrimaryZeroReturnFileOffset, "33C0")
             && Matches(0x81F3A5, "8B450883C0E083F85A0F8725240000FF24853026C200")
+            && Matches(MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset, "83F85A")
             && ReadUInt32(MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableFileOffset) == 0xC1FFBB
             && ReadUInt32(MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableFileOffset
                 + (MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableEntryCount - 1) * 4) == 0xC2236E

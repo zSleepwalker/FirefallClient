@@ -2002,7 +2002,7 @@ Check("Secondary command dispatcher separates primary-byte, secondary-selector, 
     && MatrixSecondaryCommandDispatcherNativeLayout.GetSecondarySelectorIndex(0x7B) is null);
 Check("Secondary decoder table snapshot records all 91 selectors",
     MatrixSecondaryDecoderTableNativeLayout.ParserFileOffset == 0x81CC50
-    && MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset == 0x81F3A8
+    && MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset == 0x81F3AB
     && MatrixSecondaryDecoderTableNativeLayout.SelectorJumpFileOffset == 0x81F3B4
     && MatrixSecondaryDecoderTableNativeLayout.TableVirtualAddress == 0xC22630
     && MatrixSecondaryDecoderTableNativeLayout.TableFileOffset == 0x821A30
