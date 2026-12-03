@@ -337,6 +337,27 @@ foreach (var (sourceType, destinationType, expected) in new (byte SourceType, by
         && result[^1] == 0xA5,
         $"Integer type {sourceType} to {destinationType} writes expected bytes and preserves surrounding sentinels");
 }
+byte[] wideUnsigned = [0x81, 0x92, 0xA3, 0xB4, 0xC5, 0xD6, 0xE7, 0xF8];
+byte[] wideSigned = [0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x81];
+foreach (var (sourceType, source, destinationType, expected) in new (byte SourceType, byte[] Source, byte DestinationType, byte[] Expected)[]
+{
+    (3, [0x12, 0x34, 0x56, 0xF8], 7, [0x12, 0x34, 0x56, 0xF8]),
+    (7, [0xAB, 0xCD, 0xEF, 0x81], 3, [0xAB, 0xCD, 0xEF, 0x81]),
+    (4, wideUnsigned, 8, [0x81, 0x92, 0xA3, 0xB4, 0xC5, 0xD6, 0xE7, 0xF8]),
+    (8, wideSigned, 4, [0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x81]),
+    (4, wideUnsigned, 1, [0x81]),
+    (4, wideUnsigned, 7, [0x81, 0x92, 0xA3, 0xB4]),
+    (8, wideSigned, 2, [0xFE, 0xDC]),
+    (8, wideSigned, 3, [0xFE, 0xDC, 0xBA, 0x98])
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, expected.Length + 9).ToArray();
+    SdbFieldConversion.Convert(source, sourceType, result.AsSpan(1), destinationType);
+    Check(result[0] == 0xA5
+        && result.AsSpan(1, expected.Length).SequenceEqual(expected)
+        && result.AsSpan(1 + expected.Length).ToArray().All(value => value == 0xA5),
+        $"Integer type {sourceType} to {destinationType} preserves low bytes and surrounding sentinels");
+}
 SdbFieldConversion.Convert(new byte[] { 0x34, 0x12, 0xAB, 0xCD }, 3, converted, 6);
 Check(converted[0] == 0x34 && converted[1] == 0x12,
     "Unsigned 32-bit narrows to signed 16-bit by truncation");
