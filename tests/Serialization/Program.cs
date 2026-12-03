@@ -530,6 +530,57 @@ var plain = SdbDatabase.Read(file, modeFlag: false);
 Check(plain.BuildIdentifier == SdbDatabase.ExpectedBuildIdentifier && plain.Flags == 0,
     "Plain block selection");
 
+foreach (var headerOffset in new[] { 0, 4 })
+{
+    var invalidHeader = file.ToArray();
+    invalidHeader[headerOffset] ^= 1;
+    CheckThrows<InvalidDataException>(() => SdbDatabase.Read(new MemoryStream(invalidHeader), false),
+        headerOffset == 0 ? "Wrong magic rejected" : "Wrong version rejected");
+}
+
+foreach (var modeFlag in new[] { false, true })
+{
+    uint matchingFlags = modeFlag ? 0x10u : 0u;
+    uint otherFlags = modeFlag ? 0u : 0x10u;
+    var firstPayload = decoded.ToArray();
+    firstPayload[6] ^= 1;
+    using var duplicates = new MemoryStream();
+    using (var writer = new BinaryWriter(duplicates, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, firstPayload);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    duplicates.Position = 0;
+    Check(SdbDatabase.Read(duplicates, modeFlag).DecodedPayload.SequenceEqual(firstPayload),
+        "First matching block is selected");
+
+    using var mismatchedFirst = new MemoryStream();
+    using (var writer = new BinaryWriter(mismatchedFirst, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, "other-build", matchingFlags, decoded.ToArray());
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    mismatchedFirst.Position = 0;
+    CheckThrows<InvalidDataException>(() => SdbDatabase.Read(mismatchedFirst, modeFlag),
+        "First matching block's incorrect build identifier is rejected");
+
+    using var skipped = new MemoryStream();
+    using (var writer = new BinaryWriter(skipped, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, new string('x', 513), otherFlags, [1, 2, 3, 4, 5]);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    skipped.Position = 0;
+    Check(SdbDatabase.Read(skipped, modeFlag).DecodedPayload.SequenceEqual(decoded.ToArray()),
+        "Nonmatching wrong-build block with multi-chunk name is skipped by length");
+}
+
 file.Position = 0;
 var truncated = file.ToArray()[..^1];
 CheckThrows<InvalidDataException>(() => SdbDatabase.Read(new MemoryStream(truncated), true),
