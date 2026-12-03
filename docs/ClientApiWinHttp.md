@@ -62,20 +62,35 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 21: ClientApi adjusted-time query field
 
 ## Observed
-- Request handler `0xBC1990` passes the timestamp returned by `0xBC1460` as
-  the last argument to builder `0x12E4100`. In that builder the value is
-  formatted as the unsigned `tc` field in the inner request query.
+- The active sample pinned in Round 20 was independently hash-verified by the
+  auditor before and after this analysis. In request handler `0xBC1990`,
+  `0xBC1460` is called at raw `0xBC1A18`. Its return is pushed at
+  `0xBC1A3F` and remains on the stack across an intervening indirect call
+  through `[eax+0x0c]`; it becomes builder `0x12E4100`'s `[ebp+0x1C]`
+  argument, formatted as `tc`. The indirect call's return is pushed at
+  `0xBC1A61` as builder argument `[ebp+0x18]`, which is used in the `hbody`
+  preparation path, not as `tc`.
+- Builder `0x12E4100` formats its `tc` argument as the unsigned `tc` field
+  in the inner request query.
 - PE-mapped sample VA `0x1C57568` contains
   `ver=%d&tc=%u&nonce=%04x%04x%04x%04x&uid=%s&host=%s&path=%s&hbody=%s&cid=%llu`.
   The version argument is fixed at `2`; four calls to imported `rand()` supply
   nonce values truncated to 16 bits and rendered as four-digit lowercase hex;
   the named string fields are supplied in the order `uid`, `host`, `path`, and
   `hbody`; the `cid` conversion consumes a 64-bit unsigned value from two
-  adjacent object words.
+  adjacent object words. The three other string inputs pass through raw
+  helper `0x12E4810`. The local `hbody` value is prepared through the call
+  chain `0x12EE8F0` -> `0x12EE980` -> `0x12EE800`: `0x12EE8F0` processes
+  input, `0x12EE980` retrieves a 20-byte digest, and `0x12EE800` converts it
+  to lowercase hexadecimal. The hash algorithm and the input's meaning were
+  not established in this bounded pass.
 - Builder `0x12E4100` then wraps the inner query as the middle `%s` in
   `"Red5 %s %s %s"` at VA `0x1C576D0`; the other two fields are separately
-  constructed strings. `CaptureClientApiRequestQuery` models the inner query.
-  The sample-backed CompanionTools checks cover the format and `rand` import.
+  constructed strings. `CaptureClientApiRequestQuery` is a formatting
+  projection over supplied strings and omits the native string-preparation
+  path. CompanionTools contains synthetic-input checks for this projection
+  and separate binary guards based on a different `FirefallClient.exe.original`
+  sample, not the active sample.
 
 ## Unresolved
 - The native text encoding and semantic roles of several string/ID fields
