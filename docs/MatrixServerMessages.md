@@ -181,11 +181,18 @@ LE8 bytes, raw4 bytes, raw4 bytes through `0x356850/0x3568E0`. The default
 3F800000 is consistent with float1.0, but the payload is retained as bits
 until its consumer semantics are established. Normal packet size is17 bytes.
 
-Message39 handler `0x4913A0` requires global owner+C64, invokes the same
-`0x386900` subsystem with descriptor byte+28, then stores that raw byte at
-connection+8A0. Factory case `0x33D6F2` allocates30h, constructor `0x33A420`
-defaults the byte to0, and primitive `0x337180` reads one byte into+28.
-Normal packet size is2 bytes. Its byte is not normalized to a boolean.
+On the documented channel-1 path, the channel wrapper and canonical constructed
+vtable map handler `0x4913A0` to the receiver subobject at connection+4; this
+is a static mapping, not a claim of observed runtime dispatch. The subsystem
+helper `0x386900` receives descriptor byte+28;
+only if that earlier helper returns does the handler store the raw byte at
+`[receiver+89C]`, which maps to connection+8A0. When global-owner+C64 is zero,
+static control flow calls a reporting helper and, if it returns, continues;
+the subsequent subsystem helper can dereference an ECX-derived pointer without
+an explicit null check. Runtime reporting, fault, or exception behavior is
+unproven. Factory case `0x33D6F2` allocates30h, constructor `0x33A420` defaults
+the byte to0, and primitive `0x337180` reads one byte into+28. Normal packet
+size is2 bytes. Its byte is not normalized to a boolean.
 
 `MatrixServerMessages\MatrixScalarUpdateWire.cs` preserves both normal-buffer
 formats, explicit framing/truncation errors, consumed length, and the

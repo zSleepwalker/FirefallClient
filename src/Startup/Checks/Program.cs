@@ -5795,7 +5795,7 @@ Check("Scalar-update framing rejects noncanonical and unrelated codes but expose
 bool message39MissingSubsystemRejected = false;
 try { MatrixScalarUpdateNativeLayout.CaptureMessage39Update(0, false); }
 catch (ArgumentException) { message39MissingSubsystemRejected = true; }
-Check("Message-39 subsystem absence is an explicit native prerequisite failure", message39MissingSubsystemRejected);
+Check("Message-39 subsystem absence is rejected by a conservative managed precondition", message39MissingSubsystemRejected);
 var queueStatusBytes = Convert.FromHexString("3EFFFFFFFF00000080");
 var queueStatus = MatrixScalarUpdateWire.Decode(queueStatusBytes);
 Check("Message 62 is queue status, preserving both DWORDs and selecting runtime message 295",
