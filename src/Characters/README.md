@@ -124,7 +124,7 @@ adjacent script/view collections.
 | `TutorialEventTriggeredCmd.cs` | Request 239: positional u32s and byte, with an untouched gap |
 | `ResetAllEliteLevelsUpgrades_Debug.cs` | Request 230: kind-only debug command |
 | `RevertAllEliteLevelsUpgrades.cs` | Request 228: kind-only command |
-| `SelectEliteLevelsAward.cs` | Request 229: one positional u32 |
+| `SelectEliteLevelsAward.cs` | Request 229: one opaque positional u32; meaning, accepted range, and network behavior unknown |
 | `RunTeamManagerCommand.cs` | Request 232: byte, shared-text reference, byte |
 | `FlushRewards.cs` | Request 226: kind-only command |
 | `RerollEliteLevelsAwardList.cs` | Request 227: kind-only command |
@@ -1343,8 +1343,19 @@ semantics and wire layout remain unknown.
 `RevertAllEliteLevelsUpgrades` (228; constructor **0x53C810**) and
 `ResetAllEliteLevelsUpgrades_Debug` (230; constructor **0x53CAF0**) only
 install their catalog vtables and initialize no subclass fields. The
-`SelectEliteLevelsAward` constructor **0x53C920** sets its sole subclass
-DWORD at `+0x28` (metadata ID 229). `RunTeamManagerCommand` (ID 232) has a
+The following observations are reported for the pinned target (size
+**40,197,848** bytes; SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+`SelectEliteLevelsAward` has a default constructor **0x53C920** that zeroes
+its sole subclass DWORD at `+0x28`, and a populated constructor **0x53CA40**
+that copies its first DWORD argument there; both install the matching vtable
+(raw **0x1864E38**). Raw **0xA29336** is one direct caller of the populated
+constructor. The vtable's relevant slots point to **0x5B6400** and
+**0x5B6390**; via helpers **0x327310** and **0x3370A0**, they process a
+four-byte value at `+0x28` as output/input. The field's meaning, accepted
+range, and actual network behavior remain unknown. The managed `uint` field
+is a positional opaque value; its model check is not proof of native or wire
+behavior. `RunTeamManagerCommand` (ID 232) has a
 default constructor **0x53CE00** that clears byte `+0x28`, DWORD `+0x2C`,
 and byte `+0x30`; populated constructor **0x53CF00** copies the first and
 last bytes and retains a reference-counted shared-text value at `+0x2C`.
