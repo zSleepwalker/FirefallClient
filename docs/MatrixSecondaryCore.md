@@ -575,11 +575,15 @@ reader calls and no no-reader success epilog; the allocation-failure
 consequence remains a static-flow observation only.
 
 The vectors in selectors `0x6C` and `0x6D` use one-byte chunk counts. Each
-count gives the number of eight-byte records in that chunk; `0xFF` means read
-another count, and zero terminates the vector. The parser grows the native
-eight-byte-stride vector and no overall record limit is established. The
-counted collections in `0x72`, `0x73`, `0x75`, `0x76`, and `0x77` also use
-one-byte counts with `0xFF` continuation and zero termination as directly
+count gives the number of eight-byte records in that chunk. The parser processes
+the count before checking for continuation, so `0xFF` contributes 255 records
+and then causes it to read another count; zero terminates the vector. The parser
+grows the native eight-byte-stride vector, and no protocol-level record limit is
+established. The shared helper has a vector-growth representational guard at
+`0x1FFFFFFF` records; its runtime outcome is not established. Record-field
+semantics and malformed-input/error behavior remain unknown. The counted
+collections in `0x72`, `0x73`, `0x75`, `0x76`, and `0x77`
+also use one-byte counts with `0xFF` continuation and zero termination as directly
 observed; their per-entry widths and nested layouts are listed above. Selectors
 `0x70` and `0x71` consume the entire remaining input as embedded blob data.
 Selectors `0x76` and `0x77` include the explicit conditional gates described
