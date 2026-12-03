@@ -1,5 +1,43 @@
 # Reverse-engineering handoff
 
+## Evidence audit handoff (December 3)
+
+The audit remains **incomplete**. Finish the evidence audit before resuming
+the earlier reverse-engineering tasks. The session artifacts
+`files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
+`files\audit-section-coverage.md` retain the bounded results, source
+comparisons, limitations, and worklist. Coverage counts are section-level
+indicators, not verified claim counts; the tracker deliberately does not
+mark sections complete. If these artifacts are unavailable, reconstruct
+coverage rather than assuming the audit is complete.
+
+The pinned active sample and address-mapping rules are recorded below. A
+different `.original` file must not be used as evidence for it. IDA MCP's
+health probe failed to initialize its transport in this session; several
+agents had no external-file access, so their source-only comparisons are
+explicitly distinguished from independently hash-verified native reads.
+Do not execute the sample or modify the executable or IDB.
+
+Recent committed corrections include case 12's owner-count/map comparison
+model (`db854a5`), conditional Vehicle selector evidence (`11ee3f8`,
+`cfc62f7`), and message 39's receiver-base and null-path clarification
+(`54737a0`). The case 12 focused checks passed; its count branch and empty
+map initializer remain direct static observations, not binary-check byte
+assertions. Vehicle route 3 constrains the input key low byte to `0x1A..0x1F`:
+if unchanged at the callback, it takes `0x800420`, not the direct
+`0x81BB90` branch. Its downstream receiver and forwarding remain unknown.
+Message 39's store at receiver `+0x89C` corresponds to connection `+0x8A0`
+on the documented static receiver-adjusted path; the managed null rejection
+is a precondition, not a reconstruction of native failure behavior.
+
+Recent bounded evidence covers World chat identity inputs, UI initialization
+and angle correction, and selected Matrix messages 35 and 38–55. The message
+41/42/45 chunked readers and text-helper continuation were checked statically;
+native malformed-input and refill behavior remains unknown. Some model checks
+were inspected but not run. The character observer gates and primary
+secondary-selector dispatch still need independent binary verification;
+their source-only agent reports are recorded in the ledger.
+
 ## Evidence audit handoff (November 21)
 
 The evidence audit is **incomplete**. Continue verifying accumulated claims
