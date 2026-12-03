@@ -789,13 +789,20 @@ At `0xC97FA0`, count zero skips allocation, counts greater than
 error call through IAT VA `0x1AC4424` returns, control reaches the
 common path, which calls `0xC9BBD0`; if the old begin pointer is nonnull, it
 then calls `0x12C8D60`, before publishing descriptor fields `+8`, `+4`, and
-`+0` in that order. These are call and control-flow observations only: the
-copy helper and final target effects have not been audited, so copy/free
-semantics are not established. The path after the error call is hypothetical;
-its actual return behavior is unknown. Max-count paths also cross indirect
-guards. A separate code task projects only bounded count selection, not
-allocation, pointer publication, or guard behavior. These are raw IDB
-addresses despite the report's VA labels.
+`+0` in that order. The hash-pinned helper slice `[0xC9BBD0,0xC9BC10)` shows
+`ECX` as begin, `EDX` as end, and a destination argument. For a nonempty
+range, it copies four DWORDs per 16-byte step in the forward direction until
+the source pointer equals end. When the current destination is zero it skips
+the stores but still advances. The equal-begin/end branch reaches raw
+`0xC9BC0D`, which reads destination; its epilogue is outside the capture.
+Within this slice there are no visible length, capacity, null-source, or
+overlap checks. This describes only the captured loop, not a complete helper
+contract; the effects of `0x12C8D60` remain unknown and no freeing semantics
+are established. The path after the error call is hypothetical; its actual
+return behavior is unknown. No allocation success or runtime outcome is
+claimed. Max-count paths also cross indirect guards. A separate code task
+projects only bounded count selection, not allocation, pointer publication,
+or guard behavior. These are raw IDB addresses despite the report's VA labels.
 
 ## Bounded vector count projection implemented independently of allocation
 
