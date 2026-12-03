@@ -322,18 +322,23 @@ Body reads, with field labels deliberately limited to offsets and widths:
 - `0x40` `MissionObjectiveUpdated`: raw QWORD at `+0x28`, DWORD at `+0x30`,
   NUL-terminated shared text at `+0x34/+0x38`, byte at `+0x3C`, then DWORD
   at `+0x40`.
-- `0x41` `MissionStatusChanged`: raw QWORD at `+0x28`, then one byte at
-  `+0x30`.
-- `0x42` `MissionReturnToChanged`: DWORD at `+0x28`, then one byte at
-  `+0x2C`.
+- `0x41` `MissionStatusChanged`: raw QWORD at `+0x28`, then one wire byte
+  zero-extended into a DWORD at `+0x30`.
+- `0x42` `MissionReturnToChanged`: DWORD at `+0x28`, then one wire byte
+  stored as a byte at `+0x2C`.
 - `0x43` `MissionsAvailable`: a byte-counted vector at
   `+0x28/+0x2C/+0x30`, followed by raw QWORD at `+0x38`. Each wire item is a
   DWORD then a byte (five bytes); entries are stored at eight-byte native
-  stride. The count helper loops over each chunk and reads another count byte
-  only when the current count is `0xFF`; zero ends the vector.
+  stride. Native output at `0x84A39D..0x84A3B4` writes two DWORDs per record;
+  the second is loaded as a DWORD from a stack slot where only a byte write was
+  identified in the inspected slice. The upper three bytes of that store are
+  unestablished by this bounded inspection. The count helper loops over each
+  chunk and reads another count byte only when the current count is `0xFF`;
+  zero ends the vector.
 - `0x44` `MissionActivationAck` and `0x46` `BountyAbortAck`: DWORD at `+0x28`,
   then bytes at `+0x2C` and `+0x2D`.
-- `0x45` `BountyStatusChanged`: DWORD at `+0x28`, then one byte at `+0x2C`.
+- `0x45` `BountyStatusChanged`: DWORD at `+0x28`, then one wire byte
+  zero-extended into a DWORD at `+0x2C`.
 - `0x47` `BountyActivationAck`: DWORD at `+0x28`, bytes at `+0x2C/+0x2D/+0x2E`,
   DWORDs at `+0x30/+0x34`, byte at `+0x38`, raw QWORD at `+0x40`, then
   NUL-terminated shared text at `+0x48`. This reader is called with the object
