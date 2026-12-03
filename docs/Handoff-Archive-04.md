@@ -47,13 +47,18 @@
    unestablished. Conditional value ownership remains unresolved. Function
    names and offsets for both tree cleanup paths are documented in
    `src\Serialization\README.md`.
-3. **Resolved**: the parser's database object has a static, compiled-in table
-   catalog at `this+4` (count at catalog `+4`, pointer array at `+8`, 575
-   entries in the shipped binary). Each entry **is itself** the destination
-   layout descriptor (hash at `+4`, stride `+8`, field count `+14`, field
-   array `+18`, init callback `+1C`, finalize callback `+20`) — there is no
-   extra indirection and no runtime registration call; the catalog is static
-   data established before any traced code runs. Two different example
+3. **Initial catalog wiring identified**: the parser's database object has a
+   catalog pointer at `this+4`; initializer raw `0x130FCDA` stores populated
+   catalog VA `0x1B42130` in global object `+4` (object PE VA `0x1E4BAB0`,
+   field PE VA `0x1E4BAB4`). The header at raw `0x1740D30`,
+   `3c21b4013f020000f09edd0173646200`, encodes count 575 (`0x23F`) and
+   entry-pointer array PE VA `0x1DD9EF0`, whose first entry is `0x1DDCC44`.
+   The parser reads object `+4`, then catalog count `+4` and pointer array
+   `+8`. This establishes initial wiring and image-resident catalog data, not
+   absence of later pointer replacement or runtime registration. Each entry
+   **is itself** the destination layout descriptor (hash at `+4`, stride `+8`,
+   field count `+14`, field array `+18`, init callback `+1C`, finalize
+   callback `+20`) — there is no extra indirection. Two different example
    callback pairs are now decompiled and documented (hash `0x8E3A6BCC`: clear
    two bytes + static code to populate row-handle view records when the helper
    returns nonnull; allocation success/runtime use are unverified; hash
