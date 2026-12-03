@@ -5,6 +5,13 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 20: ClientApi URL lookup and host-suffix fallback
 
 ## Observed
+- Active-binary evidence in this round is from `FirefallClient.exe`
+  (40,197,848 bytes; SHA256
+  `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+  The `0xBCxxxx` addresses below are direct flat-IDB coordinates/file
+  offsets; for `.text`, the corresponding PE VA is the coordinate plus
+  `0x400C00`. Resolve data through its PE section mapping rather than
+  applying this `.text` conversion.
 - `0xBC1460` is called by request handler `0xBC1990`; it returns the input
   integer plus the selected global-tree entry's field at `+0x14`. It acquires
   the tree lock through import slots `0x1AC4284/0x1AC4278`, increments the
@@ -13,18 +20,25 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 - The first lookup uses key builder `0xBC1040`. On a miss, the routine scans
   the parsed host from its first `.` through later dots, forming suffixes
   starting with each dot (for example `.example.com`, then `.com`). It
-  lowercases each suffix before lookup. This fallback runs only for HTTP on
-  port 80 or HTTPS on port 443. The direct key is lowercased `host:port`,
-  formatted by `"%s:%d"` at VA `0x1C73534`. The tree search is an ordered
-  string search using `strcmp`.
+  lowercases each suffix before lookup. This fallback runs only for the
+  default-port cases selected by a 0/1 URL discriminator, with ports 80
+  and 443 respectively. Those discriminator values and ports are verified;
+  this bounded audit did not trace the discriminator's producer, so its
+  mapping to HTTP versus HTTPS is not established here. The direct key is
+  lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`. The
+  tree search is ordered; the comparison at `0xBC61C0` is an inline
+  NUL-terminated byte comparison, not a literal `strcmp` call.
 - The host-suffix behavior is modeled by
   `CaptureUrlHostPortLookupKey`, `CaptureDefaultPortHostSuffixLookupKeys`,
-  and `CaptureClientApiServerClockOffsetEntries`, covered by CompanionTools
-  cases for key normalization, default/non-default ports, case folding,
-  multiple labels, and missing hosts. `CaptureClientApiAdjustedTimestamp`
-  models the native 32-bit timestamp-plus-offset arithmetic. Sample guards
-  verify the direct key formatter, lookup order, `strchr` suffix path, and
-  direct/suffix value writes.
+  and `CaptureClientApiServerClockOffsetEntries`; CompanionTools model cases
+  use synthetic inputs for key normalization, default/non-default ports,
+  case folding, multiple labels, and missing hosts.
+  `CaptureClientApiAdjustedTimestamp` models the native 32-bit
+  timestamp-plus-offset arithmetic. Separately, CompanionTools contains
+  binary guards for the direct key formatter, lookup order, `strchr` suffix
+  path, and direct/suffix value writes, based on a different
+  `FirefallClient.exe.original` sample, not the active binary identified
+  above.
 - `0xBC1680`, called by `ClientApi_PumpRequestWorker` at `0xBC338D`, inserts
   or updates the direct `host:port` entry and, for default ports, the same
   suffix entries. The worker extracts the `"date"` response header and parses
@@ -34,17 +48,16 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   node field `+0x14`, an offset in seconds. Lookup `0xBC1460` adds the
   matching offset to the input timestamp; no match leaves the timestamp
   unchanged. `0xBC4CB0` returns an existing value slot or inserts a missing
-  key, and `0xBC7A10` performs balanced ordered-tree insertion. Sample-mapped
-  bytes/imports and CompanionTools guards confirm the date/clock-offset path.
+  key, and `0xBC7A10` performs balanced ordered-tree insertion. The previously
+  documented sample-mapped bytes/imports and CompanionTools guards for this
+  date/clock-offset path are from a different `FirefallClient.exe.original`,
+  not the active binary.
 
 ## Unresolved
 - The application policy for the learned server clock correction, including
   how long entries persist and when they are invalidated, is unknown. IDA's
   string read at `0x1C73534` disagreed with the PE-section-mapped sample bytes,
-  so prefer the latter for data addresses.
-  Earlier attempted mapping of these `0xBCxxxx` code addresses using the
-  unrelated `+0x400C00` scheme was incorrect; analyze them at their direct
-  IDA addresses.
+  so use PE section mapping for data addresses.
 
 # Round 21: ClientApi adjusted-time query field
 
