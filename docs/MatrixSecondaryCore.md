@@ -588,14 +588,23 @@ observed; their per-entry widths and nested layouts are listed above. Selectors
 `0x70` and `0x71` consume the entire remaining input as embedded blob data.
 Selectors `0x76` and `0x77` include the explicit conditional gates described
 above.
-The `0x70` and `0x71` constructors initialize their embedded members at
-`+0x30` and `+0x28` with `slBlob` vtable VA `0x1C80CC4`. The same vtable
-initializes the embedded members for selectors `0x74`–`0x76` at `+0x30`,
-`+0x30`, and `+0x28`, respectively. Its virtual `+0x10` target is VA
-`0x16CC5D0` / raw `0x12CB9D0`: the method calls resize helper `0x12CBCB0`
-with the remaining-byte count and a false preserve flag, then, when the blob
-backing handle is non-null, copies that many bytes from the input pointer into
-the blob's storage via the `memcpy` thunk. Readers `0x5EF1F0`, `0x5EF090`, and
+The `0x70` and `0x71` constructors initialize parent members at `+0x30` and
+`+0x28`, respectively, with `slBlob` vtable VA `0x1C80CC4`. The same vtable
+initializes parent members for the separate Character-protocol selectors
+`0x74` (`AbilityActivated`) and `0x75` (`AbilityFailed`) at `+0x30`, and
+Character-protocol selector `0x76` (`AbilityCooldowns`) at `+0x28`. Do not
+conflate that last case with this table's secondary selector `0x76`
+(`ChatMessageList`): constructor raw `0x81A930` zeroes the parent record-vector
+fields at `+0x28/+0x2C/+0x30`; it does not store the `slBlob` vtable at parent
+`+0x28`. Reader raw `0x83ECF0` processes the `0x40`-stride records in that
+parent vector, with its blob-related path at each record's `+0x14`, not at the
+parent's `+0x28`.
+
+The shared `slBlob` virtual `+0x10` target is VA `0x16CC5D0` / raw `0x12CB9D0`:
+it calls resize helper `0x12CBCB0` with the remaining-byte count and a false
+preserve flag, then, when the blob backing handle is non-null, copies that
+many bytes from the input pointer into the blob's storage via the `memcpy`
+thunk. The separate Character-protocol readers `0x5EF1F0`, `0x5EF090`, and
 `0x5EEE60` advance the input pointer and decrement remaining length by that
 same count after the virtual call. This establishes raw-byte storage, not the
 higher-level meaning or schema of those bytes.
