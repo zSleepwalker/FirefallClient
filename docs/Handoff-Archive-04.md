@@ -9,13 +9,15 @@
    calls callback `+0x20` with row count, first-row address, and a stride
    pointer. The identical-layout path has now been traced too: it bypasses
    mapping, allocation, row initialization and conversion, keeps the source
-   row pointer, then reaches the common callback/result assignment. **Resolved**:
-   the destination-field bitset (`Sdb_CreateFieldConversionWarnedBitset`, raw
-   `0x1312B40`) is a one-warning-per-field-per-call suppressor for unsupported
-   type-conversion pairs, not a correctness mechanism — see
-   `src\Serialization\README.md` for the full evidence trail (bitset seeded
-   all-true, cleared on first conversion failure per field, gates the
-   `"Could not convert field %s (%s) to %s"` log call at raw `0x1311847`).
+   row pointer, then reaches the common callback/result assignment. **Correction:**
+   the earlier claim that the destination-field bitset
+   (`Sdb_CreateFieldConversionWarnedBitset`, raw `0x1312B40`) starts all true
+   and monotonically suppresses repeat warnings is unverified and superseded
+   by the bounded account in `src\Serialization\README.md`. The constructor's
+   helper initialization and converter dispatch are not established; the
+   row backedge bypasses bitset construction and a successful conversion can
+   set the bit again. Neither one-warning-per-field behavior nor universal
+   routing of unsupported pairs to the diagnostic is established.
    Example `+0x1C`/`+0x20` callback bodies are documented, but their full
    per-table behavior and ownership remain unresolved. The `+0x24` teardown
    call path is now traced through database reset; see current findings above.
@@ -28,10 +30,11 @@
    with holder row count `+4` and exposed rows pointer `+0x0C`, releases its
    refcounted handle at `+0x18`, then frees it. This supersedes the earlier
    hypothesis that the mapped value's `+0x00` was a vtable: it is a catalog
-   entry pointer. The separate tree at `this+0x28` is now modeled as an
-   auxiliary buffer map with a derived displacement key and pointer-like
-   value; key/value semantics and its conditional value ownership remain
-   unresolved. Function
+   entry pointer. The separate tree at `this+0x28` has an opaque key and
+   pointer-like value. The earlier claim that its key is a buffer displacement
+   is unverified and superseded by the “Tagged-reference decoder correction”
+   in `docs\Handoff-Archive-03.md`; its identity with the decoder lookup is
+   unestablished. Conditional value ownership remains unresolved. Function
    names and offsets for both tree cleanup paths are documented in
    `src\Serialization\README.md`.
 3. **Resolved**: the parser's database object has a static, compiled-in table
@@ -42,9 +45,10 @@
    extra indirection and no runtime registration call; the catalog is static
    data established before any traced code runs. Two different example
    callback pairs are now decompiled and documented (hash `0x8E3A6BCC`: clear
-   two bytes + build a row-handle view array; hash `0x4CCBB136`: write real
-   per-field float defaults + a **NULL** finalize callback, confirming the
-   mapper's "use the raw row address directly" fallback is real). A further
+   two bytes + build a row-handle view array; hash `0x4CCBB136`: write
+   per-field defaults + a **NULL** finalize callback, showing the mapper's
+   "use the raw row address directly" fallback is statically present, not that
+   this path was exercised). A further
    finding: both structs' `+0x00` field, previously guessed as a vtable, is
    actually a pointer to a packed, NUL-terminated ASCII string holding the
    hex text of that struct's own hash (verified against two independent
@@ -69,12 +73,25 @@
    single `"backpack"` exception. The repeated pairing is not a universal
    invariant or semantic name; traced parser/mapper/reset paths do not consume
    either field, so retain them as opaque raw DWORDs.
-   **(b) Resolved**: type codes 1/3/9/11 seen in example #2's field array
-   were cross-checked field-by-field against the init callback's exact byte
-   offsets (`src\Serialization\README.md`) — every write's offset and width
-   matches `SdbFieldTypes`' documented storage size for each type with zero
-   discrepancy, independently confirming the storage-width table against
-   real runtime callback behavior.
+   **Correction to the row-handle teardown claim above:** catalog raw
+   `0x19DB068` stores PE VA `0xB13520` (raw `0x712920`). At raw
+   `0x712920–0x71296D`, `arg1` is the array pointer and `arg2` the count. A
+   null pointer with zero count returns; a null pointer with nonzero count
+   calls a diagnostic and returns if it returns. A nonnull pointer with
+   nonzero count loops over `count` entries, loads `[ESI]` as the vtable, sets
+   `ECX=ESI`, pushes zero, calls slot 0, and advances `ESI` by 8. It then
+   (including when count is zero) tail-jumps to raw `0x12C8D60` with the array
+   pointer in `ECX`. The target's effects, ownership, and callback-slot
+   semantics were not audited. Thus the earlier claims that slot 0 is a
+   release/dispose call, that the array is freed, and that this callback is
+   the exact inverse of the builder are unverified; this correction preserves
+   the historical claim above without endorsing it.
+   **(b) Qualified**: example #2's initializer writes to fields of types 1, 9,
+   and 11 at the observed offsets, and those writes match their documented
+   widths (`src\Serialization\README.md`). The type-3 fields at offsets 4 and
+   16 are not written by this callback, so this check does not independently
+   confirm type 3's width. This is static instruction evidence, not a claim of
+   observed runtime callback execution.
 4. If a genuine SDB fixture is located within an authorized workspace,
    compare parser/field output against it before claiming compatibility.
 5. **`src\Characters\MessageCatalog.csv` has 169 `Character::Commands`

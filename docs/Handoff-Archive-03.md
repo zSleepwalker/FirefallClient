@@ -870,3 +870,43 @@ These updates supersede older next-step suggestions below where they overlap.
 - Numeric conversions model output bytes under normal masked floating-point
   exceptions. Native exception flags/control-state effects and rounding-mode
   changes are not reproduced.
+
+## Tagged-reference decoder correction
+
+**Correction to the archived decoder summary above:** the earlier shorthand
+`dword_1E4BAD0+value` and the implication of enforced bounds are superseded by
+the following evidence-backed description. The historical entry is retained
+for context; this correction is authoritative.
+
+At raw `0x131233C`, a DWORD `value` is read from `*arg1`; then `ECX=value>>1`
+and `AL=value&1`. On the odd branch, displacement is `ECX+2`. Before the bounds
+comparison, the code loads a base pointer from the global slot at **PE VA**
+`0x1E4BAD0` and reads a little-endian `u16` at the loaded base pointer plus
+`ECX`. On the even branch, displacement is `ECX&0x7FFFFF` and length is the
+byte at `[arg1+3]`. The optional output receives the length.
+
+The code compares the 32-bit `displacement+length` sum against the value stored
+at the global slot at **PE VA** `0x1E4BAD4`. If the sum is above that value, it
+calls an indirect diagnostic; control flow continues if the diagnostic returns
+normally, which does not prove that the reference is rejected. Zero length
+returns zero. For nonzero length with a null cache global,
+the return is the loaded base pointer plus displacement. These are statements
+about observed global-slot contents and accesses, not aliases from those slots
+to database-object fields. On the observed non-null cache-global path at raw
+`0x13123B4–0x13123D5`, the decoder passes the displacement DWORD to lookup raw
+`0x13125F0` and compares its returned node with the value loaded from the
+global slot at **PE VA** `0x1E4BAD8`. On the unequal-node path, it returns node
+`+0x14` after the helper call. On a miss it rechecks; a second miss prepares
+the pair `(displacement, value pointer)` and calls raw `0x1316120`/`0x1316150`.
+The lookup at raw `0x13125F0–0x131263B` compares an unsigned 32-bit exact key
+against node `+0x10`; raw `0x1316120` copies the pair to node `+0x10/+0x14`.
+The indirect helper effects and insertion result are unknown. This evidence
+does not establish that the runtime lookup/insertion uses the database tree at
+`this+0x28` or any other database-object alias. Treatment of references
+outside the compared range remains uncharacterized. The branch bit is an
+encoding selector; named producer types and broader cache semantics remain
+unresolved. This correction also supersedes the earlier archived claim that
+the database tree at `this+0x28` has a key used as a backing-buffer
+displacement: that key-to-displacement relationship is unverified by the
+bounded evidence here. The earlier claim is retained above as history, not as
+a current finding.
