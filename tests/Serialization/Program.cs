@@ -303,6 +303,21 @@ Check(converted.SequenceEqual(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0
 SdbFieldConversion.Convert(new byte[] { 0xFF }, 1, converted, 4);
 Check(converted.SequenceEqual(new byte[] { 0xFF, 0, 0, 0, 0, 0, 0, 0 }),
     "Unsigned byte extends to unsigned 64-bit");
+foreach (var (sourceType, source, destinationType, expected) in new (byte SourceType, byte[] Source, byte DestinationType, byte[] Expected)[]
+{
+    (1, [0x80], 6, [0x80, 0x00]),                   // U8 zero-extends to S16
+    (5, [0x80], 3, [0x80, 0xFF, 0xFF, 0xFF]),       // S8 sign-extends to U32
+    (1, [0x80], 5, [0x80]),                         // U8 to S8 copies the byte
+    (5, [0x80], 1, [0x80])                          // S8 to U8 copies the byte
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, expected.Length + 9).ToArray();
+    SdbFieldConversion.Convert(source, sourceType, result.AsSpan(1), destinationType);
+    Check(result[0] == 0xA5
+        && result.AsSpan(1, expected.Length).SequenceEqual(expected)
+        && result.AsSpan(1 + expected.Length).ToArray().All(value => value == 0xA5),
+        $"Integer type {sourceType} to {destinationType} writes expected bytes and preserves surrounding sentinels");
+}
 SdbFieldConversion.Convert(new byte[] { 0x34, 0x12, 0xAB, 0xCD }, 3, converted, 6);
 Check(converted[0] == 0x34 && converted[1] == 0x12,
     "Unsigned 32-bit narrows to signed 16-bit by truncation");
@@ -394,6 +409,31 @@ Check(converted[0] == 1, "F64 to unsigned byte retains low byte");
 SdbFieldConversion.Convert(BitConverter.GetBytes((ushort)0xC200), 26, converted, 6);
 Check(converted.AsSpan(0, 2).SequenceEqual(BitConverter.GetBytes((short)-3)),
     "F16 to signed 16-bit uses expanded float value");
+// Direct F16 cvttss2si stores; invalid results assume masked SSE exceptions,
+// not an observed runtime floating-point control state.
+foreach (var (half, type, expected) in new (ushort Half, byte Type, byte[] Bytes)[]
+{
+    (0xBE00, 1, [0xFF]),                   // -1.5 -> -1, low byte
+    (0x5C06, 5, [0x01]),                   // 257.5 -> 257, low byte
+    (0xC380, 2, [0xFD, 0xFF]),             // -3.75 -> -3, low word
+    (0x7BFF, 6, [0xE0, 0xFF]),             // 65504, low word (not saturation)
+    (0x7BFF, 7, [0xE0, 0xFF, 0x00, 0x00]), // 65504 retains full dword
+    (0xC380, 7, [0xFD, 0xFF, 0xFF, 0xFF]), // -3.75 truncates toward zero
+    (0x7C00, 1, [0x00]),                   // +infinity, low byte of indefinite
+    (0xFC00, 5, [0x00]),                   // -infinity, low byte of indefinite
+    (0x7E00, 2, [0x00, 0x00]),             // quiet NaN, low word of indefinite
+    (0xFC01, 6, [0x00, 0x00]),             // negative signaling NaN
+    (0xFC00, 7, [0x00, 0x00, 0x00, 0x80]), // -infinity, full indefinite
+    (0x7E00, 7, [0x00, 0x00, 0x00, 0x80])  // quiet NaN, full indefinite
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, 8).ToArray();
+    SdbFieldConversion.Convert(BitConverter.GetBytes(half), 26, result, type);
+    Check(result.AsSpan(0, expected.Length).SequenceEqual(expected),
+        $"F16 0x{half:X4} to integer type {type} retains native low bytes (masked SSE invalid)");
+    Check(result.AsSpan(expected.Length).ToArray().All(value => value == 0xA5),
+        $"F16 to integer type {type} writes only {expected.Length} destination bytes");
+}
 SdbFieldConversion.Convert(BitConverter.GetBytes(double.NaN), 10, converted, 7);
 Check(converted.AsSpan(0, 4).SequenceEqual(BitConverter.GetBytes(int.MinValue)),
     "SSE invalid conversion returns indefinite signed 32-bit");
