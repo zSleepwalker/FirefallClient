@@ -8524,6 +8524,27 @@ internal static class StartupBinaryEvidence
             && ReadUInt32(VirtualAddressToFileOffset(UiManagerNativeLayout.UiManagerVtableVirtualAddress)
                 + UiManagerNativeLayout.UiManagerEventDispatchVtableOffset)
                 == UiManagerNativeLayout.UiManagerEventDispatchMethodFileOffset + 0x400C00);
+        check("Binary UI manager initialization guard calls vtable slot +4, branches on AL, and sets partial-init byte on zero",
+            imageBase == 0x400000
+            && Matches(0xBFB33C, "8BF98B078B4004FFD084C0")
+            && RelativeConditionalBranchTargets(0xBFB347, 0x0F, 0x85, 0xBFB668)
+            && Matches(0xBFB350, "C6877106000001"));
+        long uiManagerInitializationGetterSlotFileOffset = VirtualAddressToFileOffset(
+            UiManagerNativeLayout.UiManagerVtableVirtualAddress
+            + (uint)UiManagerNativeLayout.UiManagerInitializationFlagGetterVtableOffset);
+        check("Binary UI manager vtable slot +4 in .rdata resolves to the byte-0x671 getter",
+            imageBase == 0x400000
+            && VirtualAddressToFileOffset(UiManagerNativeLayout.UiManagerVtableVirtualAddress) == 0x1872ABC
+            && uiManagerInitializationGetterSlotFileOffset == 0x1872AC0
+            && sections.Any(section => section.Name == ".rdata"
+                && uiManagerInitializationGetterSlotFileOffset >= section.RawOffset
+                && uiManagerInitializationGetterSlotFileOffset < (long)section.RawOffset + section.RawSize)
+            && ReadUInt32(uiManagerInitializationGetterSlotFileOffset)
+                == UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset + 0x400C00
+            && VirtualAddressToFileOffset(ReadUInt32(uiManagerInitializationGetterSlotFileOffset))
+                == UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset
+            && Matches(UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset,
+                "8A8171060000C3"));
         check("Component XML Events map names immediately, while Component.BindEvent uses the shared named map",
             Matches(UiManagerNativeLayout.UiComponentRootXmlParserFileOffset, "558BEC6AFF6838A4A40164A1")
             && Matches(UiManagerNativeLayout.UiComponentEventsSectionParserCallSiteFileOffset, "E88B030000")
