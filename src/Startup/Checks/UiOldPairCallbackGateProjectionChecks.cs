@@ -27,10 +27,10 @@ internal static class UiOldPairCallbackGateProjectionChecks
         check("UI old-pair primary traversals walk both trees in order and call the node receiver virtual slot without arguments",
             primaryTraversals.Count == 2
             && primaryTraversals[0] == new UiOldPairCallbackTraversalEvidence(
-                0x6B0, 0, true, 0xC066B0, 0xC066B5, 0x14, 0x14, 0,
+                0x6B0, 0, true, 0xC066B0, 0xC066B7, 0x14, 0x14, 0,
                 true, 0x0D, true, 0x08, 0x00, 0x04, true, false)
             && primaryTraversals[1] == new UiOldPairCallbackTraversalEvidence(
-                0x6D8, 1, true, 0xC06710, 0xC06715, 0x14, 0x14, 0,
+                0x6D8, 1, true, 0xC06710, 0xC06717, 0x14, 0x14, 0,
                 true, 0x0D, true, 0x08, 0x00, 0x04, true, false)
             && UiOldPairCallbackGateProjectionRules.Field20StoreBeforeCallbackWalksFileOffset
                 < primaryTraversals[0].DispatchCodeStartFileOffset);
@@ -39,7 +39,7 @@ internal static class UiOldPairCallbackGateProjectionChecks
         check("UI old-pair payload traversal follows the two virtual callback trees and distinguishes its direct method target from its callsite",
             directTraversals.Count == 1
             && directTraversals[0] == new UiOldPairDirectCallbackTraversalEvidence(
-                0x5E4, 2, 0xC06770, 0xC06773, 0x14, 0xC376A0));
+                0x5E4, 2, 0xC06770, 0xC06777, 0x14, 0xC376A0));
 
         var nestedTraversals = UiOldPairCallbackGateProjectionRules.NestedCallbackTraversals;
         check("UI old-pair direct payload callback traverses two node receivers then a container entry through slot 0x14",
