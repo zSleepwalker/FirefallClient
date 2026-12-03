@@ -4,7 +4,7 @@ This C# code reconstructs the **SDB block envelope and schema metadata**, not th
 
 | Offset | Observed behavior |
 | --- | --- |
-| `0x130FEE0` | Opens the named source and invokes the block loader. |
+| `0x130FEE0` | Conditionally resets state, then performs prefix-dependent source setup: a leading `!` is stripped before calling `0x12BCD80`; otherwise it builds a local object and calls `0x12BB2A0`. The successful setup path calls the distinct block loader `0x1310060` at raw `0x130FFF8` with object `+0x3C`. A zero loader result sets `AL=0`; a nonzero result followed by further calls reaches normal return with `AL=1`. These captures establish static control flow, not actual file opening, helper semantics, or runtime outcomes. |
 | `0x1310060` | Checks magic `DA7ABA5E` and version `12`, scans blocks, selects the first block with matching bit `0x10`, requires build ID `prod-1962`, decrypts bit `0x01`, rejects wrong-endian bit `0x02`, inflates bit `0x04`. |
 | `0x12EE010` | Reads the NUL-terminated block name. |
 | `0x12F16D0` | FNV-1a name hash with additional integer mixing for the stream seed. |
