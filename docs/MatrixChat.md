@@ -43,9 +43,12 @@ caller-side freeing of that returned pair was not traced here.
 Request helper`0x30EED0`, after its startup-ready wait and native lock,
 reuses the cached pair only if key+C40 equals the requested DWORD and
 pair+C3C exists; this test does not use pending byte+C38. Cache misses clear
-slBlob and explicitly free old cached data and pair, zero key/pointer,
-prepare outgoing message32, clear pending, then wait for the message34
+slBlob and call allocator-release helper `0x12C8D60` on the old cached
+`pair->data` and then the pair, zero key/pointer, prepare outgoing message32,
+clear pending, then wait for the message34
 completion. On completion it clones the pair and records the key.
+The helper is a release backend, not evidence that either pointer is valid,
+owned here, or successfully released; its null-pointer path is a no-op.
 It polls in100ms sleeps; shutdown or app mode1 aborts the response wait.
 Missing send prerequisites do not produce an invented immediate success.
 The startup wait/callback synchronization and
@@ -55,7 +58,8 @@ returned-snapshot caller lifetime remain outside the pure projection.
 
 RTTI names request32 `matrix_fury::RequestSigscan` (vtable VA`0x1C62384`)
 and response34 `matrix_fury::SigscanData` (vtable VA`0x1C62354`).
-These names identify the native traffic; response bytes still remain opaque,
+These names identify the native traffic; response envelope fields are known,
+but response blob contents remain opaque,
 and no actual signature scanning or live requests are performed by the C#.
 
 Encoder`0x31E7B0` emits exactly **six normal application-buffer bytes**:
