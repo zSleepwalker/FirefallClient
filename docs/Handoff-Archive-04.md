@@ -9,15 +9,19 @@
    calls callback `+0x20` with row count, first-row address, and a stride
    pointer. The identical-layout path has now been traced too: it bypasses
    mapping, allocation, row initialization and conversion, keeps the source
-   row pointer, then reaches the common callback/result assignment. **Correction:**
-   the earlier claim that the destination-field bitset
-   (`Sdb_CreateFieldConversionWarnedBitset`, raw `0x1312B40`) starts all true
-   and monotonically suppresses repeat warnings is unverified and superseded
-   by the bounded account in `src\Serialization\README.md`. The constructor's
-   helper initialization and converter dispatch are not established; the
-   row backedge bypasses bitset construction and a successful conversion can
-   set the bit again. Neither one-warning-per-field behavior nor universal
-   routing of unsupported pairs to the diagnostic is established.
+   row pointer, then reaches the common callback/result assignment. **Qualification:**
+   a helper trace now supports an intended initial bit range of 1 for the
+   destination-field bitset (`Sdb_CreateFieldConversionWarnedBitset`, raw
+   `0x1312B40`), under valid backing and representable arithmetic. The
+   constructor passes a pointer to byte 1; a fresh container's initial bit
+   position is zero; helper `0x4E4560` computes `p` and `p + requested field
+   count`, and `0x4FBE00` assigns each bit from the supplied byte up to, but
+   excluding, that endpoint. This does not establish allocation success. The earlier
+   one-warning-per-field suppression claim remains unverified: the row
+   backedge bypasses bitset construction, a successful conversion can set a
+   bit again, and converter dispatch is not established. Neither actual
+   warning output nor universal routing of unsupported pairs to the
+   diagnostic is established; see `src\Serialization\README.md`.
    Example `+0x1C`/`+0x20` callback bodies are documented, but their full
    per-table behavior and ownership remain unresolved. The `+0x24` teardown
    call path is now traced through database reset; see current findings above.
@@ -25,10 +29,16 @@
 2. **Resolved for the mapped-table tree:** `Sdb_ResetLoadedDatabaseState`
    (`0x1312030`) traverses the tree at `this+0x34`, whose nodes contain the
    catalog table hash at `+0x10` and result-holder pointer at `+0x14`. The
-   mapper inserts `[catalogEntry+4, resultHolder]` into this tree; reset
-   follows the holder's catalog pointer to catalog callback `+0x24`, calls it
-   with holder row count `+4` and exposed rows pointer `+0x0C`, releases its
-   refcounted handle at `+0x18`, then frees it. This supersedes the earlier
+   mapper inserts `[catalogEntry+4, resultHolder]` into this tree. Reset loads
+   the catalog pointer from holder `+0x00` and, if callback `+0x24` is non-null,
+   calls it with exposed rows pointer `+0x0C` and row count `+0x04`. If holder
+   `+0x18` is non-null, reset performs `lock xadd -1` at the referenced object
+   `+0x04`; an updated counter of zero gates slot 0. After that call returns,
+   it performs `lock xadd -1` at the referenced object `+0x08`, with an
+   updated zero gating slot 1. Reset stores token `0x1C5FC14` at holder `+0x10`
+   then calls an opaque helper. Slot semantics and helper effects, deallocation,
+   and ownership remain unestablished. This
+   supersedes the earlier
    hypothesis that the mapped value's `+0x00` was a vtable: it is a catalog
    entry pointer. The separate tree at `this+0x28` has an opaque key and
    pointer-like value. The earlier claim that its key is a buffer displacement
@@ -45,7 +55,9 @@
    extra indirection and no runtime registration call; the catalog is static
    data established before any traced code runs. Two different example
    callback pairs are now decompiled and documented (hash `0x8E3A6BCC`: clear
-   two bytes + build a row-handle view array; hash `0x4CCBB136`: write
+   two bytes + static code to populate row-handle view records when the helper
+   returns nonnull; allocation success/runtime use are unverified; hash
+   `0x4CCBB136`: write
    per-field defaults + a **NULL** finalize callback, showing the mapper's
    "use the raw row address directly" fallback is statically present, not that
    this path was exercised). A further
