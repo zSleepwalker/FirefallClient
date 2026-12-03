@@ -117,6 +117,9 @@ internal static class MatrixServer56To61Checks
             && !MatrixForceUnqueueNativeLayout.CaptureNotification(forcePayload, 0x123456789ABDDE01).LocalPlayer
             && !MatrixForceUnqueueNativeLayout.CaptureNotification(new(0, new ulong[] { 0, 1, 255 }, 0), null).LocalPlayer
             && !MatrixForceUnqueueNativeLayout.CaptureNotification(new(0, new ulong[] { 0, 1, 255 }, 0), 255).LocalPlayer);
+        check("ForceUnqueue consumer matches IDs with equal upper56bits despite differing low bytes",
+            MatrixForceUnqueueNativeLayout.CaptureNotification(
+                new(19, new ulong[] { 0x11223344556677FE }, 8), 0x1122334455667702).LocalPlayer);
         var paused = new MatrixClockParameters(10, 20, 0x3FF0000000000000, 30, 5, true);
         var set = MatrixClockUpdateNativeLayout.Select(false, new(true, false, 0, 5), paused);
         var repeated = MatrixClockUpdateNativeLayout.Select(true, new(true, true, 25, 5), paused);

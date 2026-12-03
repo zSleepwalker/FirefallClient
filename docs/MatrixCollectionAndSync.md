@@ -30,8 +30,12 @@ and its record vector, then emits runtime291 properties `"reason"`,
 `"local_player"`, `"text"`. Original20-entry reason table
 VA`0x1C6FD10` is saved verbatim in `MatrixForceUnqueueNativeLayout.cs`:
 code0 is mixed-case `"Unknown"`; codes20..255 use uppercase `"UNKNOWN"`.
-The local-player comparison ignores the low8 ID bits, requires the remaining
-56 bits to be nonzero, and substitutes0 when the local-client getter is null.
+At consumer raw `0x85DCC0`, the local-player comparison masks both the local ID
+and each candidate ID with `FFFFFFFFFFFFFF00`, requires the masked local ID to
+be nonzero, and tests equality; a null local-client getter supplies0. This
+runtime291 event rule is separate from handler raw `0x496460`'s pre-forward
+check, which transforms the candidate low DWORD with `AND 0xFFFFFF01 OR 1`
+and compares it to the unmasked local ID.
 This is **not** the exact challenge-ID comparison policy. The model records
 the raw DWORD that supplies `"text"` formatting, not an invented formatted
 string; log-only entity searches and native property ownership are omitted.
