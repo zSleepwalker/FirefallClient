@@ -8270,7 +8270,7 @@ internal static class StartupBinaryEvidence
             check($"Binary chat file text at VA {va:X}",
                 ReadAt(va - 0x401400, literal.Length).SequenceEqual(literal));
         }
-        check("Binary crash handler strings, SIGABRT/terminate/purecall installs and full-memory dump flag match",
+        check("Binary crash handler DLL/dump/export strings and purecall/terminate stub prefixes match",
             Matches(CrashHandlerNativeLayout.DbgHelpAnsiNameVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.DbgHelpDllName + "\0")))
             && Matches(CrashHandlerNativeLayout.DumpFormatAnsiVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.DumpNameFormat + "\0")))
             && Matches(CrashHandlerNativeLayout.MiniDumpExportAnsiVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.MiniDumpExportName + "\0")))
