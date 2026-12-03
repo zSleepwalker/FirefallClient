@@ -96,8 +96,22 @@ handler registries at `+0x24` and `+0x2C`. If the low byte is zero, it compares
 `message+0x10` with the nested-message sentinel at `0x1DFC030`; a match takes
 the nested path. Otherwise, a non-null callback-context `+8` receiver is
 passed the unchanged message pointer at `0x81BB90`. The actual QWORD values
-are runtime input and no sample stream was supplied, so none of the six
-classes can be assigned to one of these callback branches statically.
+are runtime input and no sample stream was supplied. The Vehicle route admits
+the more specific conditional inference below; the other classes are not
+assigned to a callback branch here.
+
+An independent static check of the pinned active `FirefallClient.exe`
+(SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+finds that the input QWORD key selects the parser route at raw
+`0x81CC80..0x81CCA6` using the byte table at raw `0x82180C`: only key low
+bytes `0x1A..0x1F` map to route 3. The Vehicle `AbilityActivated` constructor
+copies that key to message `+0x18/+0x1C`. Thus, if the constructed message
+reaches callback `0x7FDC60` with that key unchanged, the low-byte test at
+`0x7FDC86` branches to `0x7FDD56` and calls `0x800420`, bypassing the
+sentinel comparison and direct `0x81BB90` call. `0x800420` may look up a
+runtime registry receiver and indirectly invoke its slot `+4`; this does not
+establish delivery, its concrete class, or whether it forwards downstream.
+Runtime forwarding and the final receiver remain unknown.
 
 The nonzero-key branch is backed by two ordered, QWORD-keyed trees embedded in
 the `tfGameSocketHandler` object. At raw `0x7FD670`, its constructor calls
@@ -458,9 +472,10 @@ subobject offset zero; no secondary vtable group was observed for this class.
 On the conditional `0x81BB90` path, selector `0x53` indexes slot `+0xD0`,
 target VA `0xECB180` / raw `0xACA580`. That method reads `message+0x34`.
 Consequently, a `Vehicle::AbilityActivated` object of allocated size `0x30`
-would have an apparent extent mismatch if it reached this slot; the unknown
-envelope-key branch means that runtime path has not been established. This is
-an unresolved conditional observation, not a claim that the parser routes
+would have an apparent extent mismatch if it reached this slot. As noted
+above, an unchanged route-3 key takes the callback's `0x800420` branch rather
+than its direct `0x81BB90` call; downstream forwarding is unknown. This
+extent conflict remains hypothetical, not a claim that the parser routes
 Vehicle messages to that method.
 
 The original executable (`FirefallClient.exe.original`, 40,197,848 bytes,
