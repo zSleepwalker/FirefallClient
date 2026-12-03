@@ -9,12 +9,14 @@ This C# code reconstructs the **SDB block envelope and schema metadata**, not th
 | `0x12EE010` | Reads the NUL-terminated block name. |
 | `0x12F16D0` | FNV-1a name hash with additional integer mixing for the stream seed. |
 | `0x12E2F70`, `0x12E3080`, `0x1317410` | MT19937 and payload XOR, one 32-bit output per word and one output per trailing byte. |
-| `0x13172C0` | zlib payload preceded by decoded size and a zero word; decoded-size limit `0x10000000`. |
+| `0x13172C0` | Expects a zlib payload preceded by a decoded-size DWORD and zero DWORD; checks input length is at least 8, the second DWORD is zero, and declared size is at most `0x10000000`, then initializes/calls output helpers and processes inflate. |
 | `0x13106F0` | Parses record marker `1002`, a `u16` table count, table headers, per-table field headers, and sorted row offsets/counts. |
 | `0x1311BD0`, `0x1311100` | Maps fields by hash and converts values into runtime structures. The fallback data transform and identical-layout pass-through decision are reconstructed; the differing-layout path's row-buffer allocation, per-row initializer, conversion-status bitset, and final callback flow are documented below. |
 | `0x1310600` | Compares two runtime table layouts to choose the identical-layout fast path. The checked descriptor subset is reconstructed in `SdbRuntimeLayout.cs`. |
 
 All multibyte values are little-endian. File header is two `u32`s; each block starts `u32 payloadLength`, `u32 flags`, two presently unidentified `u32`s, a NUL-terminated single-byte build identifier, padding to the next `0x80`-byte file boundary, then payload. The loader compares that identifier to `prod-1962` at PE VA `0x1C15EAC` (raw `0x1814AAC`); the adjacent binary string says `Firefall (v1.5.1962)`. Decoded records start with `u32 1002`, `u16 tableCount`; each table header reads `u32 nameHash`, `u16 rowStride`, `u16 fieldCount`, `u16 nullBitmapOffset`, `u8 unknownC`; each field header reads `u32 nameHash`, `u16 valueOffset`, `u8 nullBit`, `u8 type`. An array of `u32 rowOffset, u32 rowCount` pairs follows, then a `u32` trailing-data offset. The table and field offset names are supported by parser assignments at raw `0x13107xx`–`0x1310Axx` and row mapper accesses at `0x1311C23`, `0x1311E65` and `0x1311E71`; the meaning of `unknownC` and the two envelope words remains unresolved.
+
+Within native `Sdb_InflatePayload` at raw `0x13172C0`–`0x13173FF`, no direct cumulative output-length cap or exact comparison of produced length with the declared size appears. Effects of the output helpers it calls remain unknown; this does not establish that native lacks indirect enforcement. Separately, managed `SdbDatabase.Inflate` enforces cumulative output length at most `MaximumDecodedLength` and requires produced length to equal the declared size as offline safety checks.
 
 Flag `0x08` influences the original parser's runtime allocation path after the descriptors have been read; this offline parser retains the flag but does not emulate that runtime state.
 
