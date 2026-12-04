@@ -120,6 +120,41 @@ producer, and indirect replay serializer/recipient identities also remain
 unresolved. Do not claim packet delivery, a completed callback, or ownership
 solely from static call shapes.
 
+## Live continuation: selector 0x74 (December 4)
+
+The pinned sample remained SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+IDA read the `+0x154` vtable pointer at flat file offset `0x1870C14` as bytes
+`40 E9 EC 00`, confirming VA `0xECE940`. Its disassembly at raw `0xACDD40`
+and Ghidra pseudocode for `0xECE940` confirm the accessor/owner check,
+message reads at `+0x28/+0x30/+0x34`, keyed lookup and absent-key insertion,
+stores at record `+0x18/+0x1C`, and call to formatter `0x909B40`.
+The formatter's observed payload construction sets tag `1`, passes record
+`+0x18` to the payload helper, and dispatches numeric code `230`; no use of
+record `+0x1C` appears in this formatter. Field and event semantics remain
+unknown. Ghidra Evidence IDs and their facets are recorded in
+`docs\MatrixSecondaryGameProtocol.md`.
+
+The Ghidra address mapper returned decimal file offset `11328832`, which is
+hex `0xACDD40`; it agrees with the PE `.text` delta and IDA's flat file offset.
+A previous conversational conversion incorrectly rendered that decimal as
+`0xACE340`; it was a transcription error, not a binary or document conflict.
+The 0x74 review pair agreed on this correction from repository context, but
+neither reviewer had live REA/IDA access, so that pair is not an independent
+binary cross-check. The pinned IDA reads and Ghidra records above are primary
+evidence. The earlier selector `0x69` paired review remains the basis for using
+MAI Code 2 Flash as the default agent model.
+
+REA's first cold Ghidra query exceeded the default 330,000 ms startup deadline.
+After reading the startup-deadline recovery guidance, the runtime budget was
+raised to 1,800,000 ms; the focused receiver query and address mapping then
+returned. The original executable and IDA database were not modified or run.
+Continue the audit from `files\audit-section-coverage.md`; it still reports
+996 unchecked and 237 partial units across 61 files. Do not treat this selector
+cross-check as completion of the corpus. Prioritize a bounded partial-unit
+reconciliation next, then continue the remaining unchecked sections; only
+after the audit is complete should the earlier reverse-engineering work resume.
+
 The most recent coding-agent build and binary-verifier run passed; individual
 audit batches often inspected focused checks without running them. The full
 startup runner previously exceeded 11 minutes, so do not equate direct binary

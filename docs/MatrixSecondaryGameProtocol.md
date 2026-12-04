@@ -113,9 +113,26 @@ dialog slots already verified at `0x78`–`0x7A`.
   `+0x2C`, inserting a record when absent. The first two DWORDs at message
   `+0x30/+0x34` are copied to the selected record `+0x18/+0x1C`; these remain
   opaque state words. Helper `0x909B40` builds a tag-`1` application payload
-  using the record value and calls the global `uiManager` (`0x1E002B8`)
-  dispatch slot `+0xAC` with numeric code `230` and null dispatch arguments.
+  from the record's `+0x18` value and calls the global `uiManager`
+  (`0x1E002B8`) dispatch slot `+0xAC` with numeric code `230` and null
+  dispatch arguments. This formatter does not read the stored `+0x1C` word.
   No event name is assigned to `230`.
+
+The focused December 4 cross-check confirms the selected vtable entry bytes at
+flat IDA file offset `0x1870C14` are `40 E9 EC 00`, yielding receiver VA
+`0xECE940`. IDA's flat-segment disassembly at raw `0xACDD40` and Ghidra's
+receiver pseudocode agree on the owner field, message offsets, keyed lookup or
+insertion, record stores, and call to `0x909B40`. Ghidra maps VA `0xECE940` to
+decimal file offset `11328832`, which is `0xACDD40`; the `.text` mapping also
+gives `0xECE940 - 0x400C00 = 0xACDD40`. The exact Ghidra records are
+`ev_ef36c39a02d7d5f7bd3240b335f7cb06c87343bcd1d55c13e8ebe18a51862572`
+(address mapping), `ev_0e692bea472ae1bf108d6535c9050d8ab151e52d8176735fffddf2150f7a7fe1`
+(receiver), `ev_7dd4307f3f38af1d70310f9ecd6aea91086b669b1ca05d02d5de30262e7912ff`
+(keyed lookup), `ev_2944519f60571199ab2cd77cfa2155b12cd5331d346849f4c88b98bd21c17ce8`
+(insertion), and
+`ev_fa25df406b98a330182cd45bb9bee064379435c9a2259570e4e79b5537bab003`
+(formatter). The key's meaning, both stored words' semantics, and runtime
+effects remain unknown.
 * **`0x75 AbilityFailed` → `0xACDDE0`.** It uses the same accessor and asserted
   owner field `+0x43C8`, then passes the *addresses* of message fields `+0x28`
   and `+0x30` to `0x909C60`. That helper resets/initializes a per-owner tree,
