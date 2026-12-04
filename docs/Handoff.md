@@ -619,6 +619,28 @@ from application HTTP drain, readiness from manager admission, and returned
 VM-stack cleanup from the earlier partial-parse callable-selection effect.
 All remain static evidence, not observed runtime behavior.
 
+## ClientApi timer active-target cross-check
+
+Rounds 26-27 now distinguish the pinned active `FirefallClient.exe`
+(SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+from `FirefallClient.exe.original`
+(SHA-256 `e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`).
+Coordinator REA/Ghidra assembly confirms the active sample's reset timer,
+request-link/submit tick sequence, worker branch merge and pre-callback tick
+stores. Round 27's tick reads are indirect calls through the worker's
+stack-local pointer loaded from the `timeGetTime` IAT; the open-request call is
+a separate direct import call. The active PE import table resolves timer and
+WinHTTP imports. CompanionTools assertions reviewed here load `.original`;
+they check reset bytes and lifecycle stores, not worker call/branch bytes.
+Tests were not run, and field semantics/runtime timing remain unresolved.
+
+The two Round 27 agent reports were comparable local-static analyses; MAI Code
+2 Flash provided at least equal evidence detail to GPT-6 Luna. Round 26 was not
+a comparable pair because Luna could not access the binary outside its
+workspace. Use MAI Code 2 Flash for future subagents when the assigned work is
+comparable; retain Luna only where the comparison condition is not met or the
+task needs a different capability.
+
 ## Archived research notes
 
 Detailed historical investigation notes are split by original section order:

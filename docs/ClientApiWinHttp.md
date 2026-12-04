@@ -174,16 +174,21 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   `timeGetTime` at `0xBC1367` and writes the returned 32-bit tick at request
   offset `+0x68`. It then decrements EAX and writes that value to offsets
   `+0x6C`, `+0x70`, and `+0x74` (`0xBC136D` through `0xBC1377`).
-- The sample is
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`.
-  Its PE-mapped code VA for IDA `0xBC1367` is `0x00FC1F67` under the already
-  validated `raw + 0x400C00` code mapping. Bytes there are
-  `FF 15 24 4D AC 01 89 47 68 48 89 47 6C 89 47 70 89 47 74`, confirming the
-  import call and four destination offsets. The IAT slot `0x1AC4D24` resolves
-  to `WINMM.dll!timeGetTime`.
+- Ghidra assembly for the pinned active sample confirms the call at VA
+  `0xFC1F67`, the `+0x68` store, `DEC EAX`, and all three predecessor stores
+  (`ev_41c90663b7cac5dbdf8a247a9bf9f1944a971a593861b6fa9d1be04405175afe`).
+  Active PE import Evidence identifies IAT slot `0x1AC4D24` as
+  `WINMM.dll!timeGetTime`
+  (`ev_69cb517e3682b1474c16471eb457fa2e257ed48d34631bd96e217e36c4e7443a`).
+  A paired local static comparison reports the same bounded call/store bytes
+  in `FirefallClient.exe.original`; its distinct SHA-256 is
+  `e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`,
+  while the pinned active target is
+  `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
 - `ClientApiRequestTimerDefaults` models the tick and its predecessor with
   unsigned 32-bit wraparound. CompanionTools covers both ordinary and zero
-  tick behavior and checks the sample import and instruction bytes.
+  tick behavior; its binary assertion loads `.original`, not the pinned active
+  target. These checks were inspected but not run during this audit.
 
 ## Interpretation and unresolved details
 - The initialized fields likely participate in request timeout/elapsed-time
@@ -199,18 +204,28 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   the tracker at `0xBC4503`, then calls the import at `0xBC4508` and stores the
   result at request `+0x6C` (`0xBC4512`).
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) calls the `WinHttpOpenRequest`
-  thunk at `0xBC2DB7` when a URL is available, then calls `timeGetTime` at
-  `0xBC2DD5` and stores the result at request `+0x70` (`0xBC2DE1`). When no URL
+  IAT at `0xBC2DB7` when a URL is available. The worker loads the
+  `timeGetTime` IAT entry into a stack-local function pointer at `0xBC2B9D`;
+  both URL branches converge on an indirect call through that pointer at
+  `0xBC2DD5` and store the result at request `+0x70` (`0xBC2DE1`). When no URL
   is available, the branch still samples the tick before the handle check.
 - In the worker's response-completion path, after response processing and
   immediately before acquiring the request callback pair, it samples the same
-  import at `0xBC37C9` and stores the result at request `+0x74` (`0xBC37D5`).
-- The sample is
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`.
-  The validated code-VA mapping is `IDA address + 0x400C00`. The byte stores
-  are `89 46 6C` at mapped VA `0xFC5112`, `89 41 70` at `0xFC39E1`, and
-  `89 41 74` at `0xFC43D5`. CompanionTools checks these stores in addition to
-  the reset initialization and import identity.
+  stack-local pointer at `0xBC37C9` and stores the result at request `+0x74`
+  (`0xBC37D5`).
+- Ghidra assembly for the pinned active executable confirms the dispatch call
+  order (request-link helper, `timeGetTime` IAT call, then `+0x6C` store), the
+  worker's indirect tick calls and `+0x70` store, and the completion tick call
+  and `+0x74` store (`ev_634946e8c003fa34bfa71ae7f69f6ee18620ce7c5853a6b4fbf902a599a20327`,
+  `ev_3a6b5d1d001a18dc73b075bf4b909a2aef61c6c6cb52a125b32198e06d09dd77`).
+  Active PE import Evidence confirms `WINMM.dll!timeGetTime`,
+  `WINHTTP.dll!WinHttpOpenRequest`, and `WINHTTP.dll!WinHttpCloseHandle`
+  (`ev_69cb517e3682b1474c16471eb457fa2e257ed48d34631bd96e217e36c4e7443a`).
+  A paired local static comparison reports the same bounded lifecycle bytes
+  and import identities in `.original`; its identity remains distinct from
+  the active target. CompanionTools loads `.original` and checks the reset
+  sequence and three lifecycle store bytes, but not the lifecycle call/branch
+  instructions. Those assertions were inspected but not run during this audit.
 
 ## Interpretation and unresolved details
 - The stores provide request tracking, open-branch, and pre-callback tick
