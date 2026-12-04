@@ -751,6 +751,25 @@ are recorded in `docs/StartupConfig.md`. Static evidence establishes that the
 parsed `Download-Path` is stored before per-file requests, but not which
 candidate root is selected for each request or the final URL/destination.
 
+IDA raw-offset pseudocode resolves the wrapper's selector sequence: it passes
+`0` on the primary attempt and first fallback, then `1` on the final fallback.
+With selector `0`, the route composes candidates from outer manager `+0x30`
+and `+0x34` with the level and separate arguments; `+0x34` is where the
+downloader copied `[Hotfix] Download-Path`. Selector `1` instead uses the
+nested object's `+0x24` path value as the second candidate's base. The
+`http://` check on the nested path chooses the HTTP vs. local-copy dispatcher.
+Ghidra `analyze_function` Evidence for the route is
+`ev_e9d99130250f750e60bc10dbf6e4ef7dd8fe6bb6270b17aa4f267798c6c6aff0`.
+
+The `[Hotfix] Base-Path` helper VA `0x812E00` (raw `0x412200`) runs on the
+downloader's nested object at outer `+0x24` and assigns its constructed text
+through nested member `+0x14`. No direct dataflow from that member to outer
+`+0x30` or the nested `+0x24` route value is established. Which attempt
+succeeds, the exact relationship between `Base-Path` and the final local
+destination, and the resulting effective URL remain unresolved. `Base-Path`
+and `Download-Path` remain distinct. No target execution or network behavior
+was observed.
+
 The paired Luna/MAI HTTP reports did not provide a fair model comparison:
 Luna could not access the target or REA/IDA, while MAI used local byte and
 Capstone inspection. The coordinator's direct providers resolved the fetcher
