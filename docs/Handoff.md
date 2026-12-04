@@ -39,13 +39,13 @@ is a precondition, not a reconstruction of native failure behavior.
 
 Recent bounded evidence covers World chat identity inputs, UI initialization
 and angle correction, selected Matrix messages 35 and 38–68, and combat
-selectors 0x5D–0x72. The 0x5D/0x5E docs now distinguish allocation-failure
+selectors 0x5D–0x73. The 0x5D/0x5E docs now distinguish allocation-failure
 paths, field-width mismatches, and the 0x5E conversion split. Focused IDA reads
 confirmed 0x5F parser-helper/consumer extents, the 0x60 consumer's four gated
 metric calls, the 0x61/0x62 reader and receiver offsets, the 0x63 pointer
 fields, the 0x64 gated blob helper and receiver arguments, and the 0x65
 receiver's helper arguments. Ghidra additionally confirmed receiver paths for
-0x66–0x72; it reports two unresolved calls in the 0x67 receiver. The 0x68
+0x66–0x73; it reports two unresolved calls in the 0x67 receiver. The 0x68
 receiver's output labels and the 0x69 receiver's 64-byte copies and static
 null-return path were also cross-checked; the 0x6A receiver path was
 corroborated, the 0x6B and 0x6D wrapper arguments match, and the 0x6C wrapper
@@ -54,7 +54,10 @@ fields; the 0x6F receiver pseudocode identifies its literal marker label.
 The 0x70 receiver pseudocode also corroborates its `encounter` label and
 conditional object call. Selector 0x71's receiver label and event ID, plus
 helper `0xC24780`'s conditional record operations, were corroborated with Ghidra.
-Selector 0x72's owner-state check and list walk were also corroborated.
+Selector 0x72's owner-state check and list walk were also corroborated. For
+0x73, Ghidra confirms the receiver arguments and helper's list/table walks,
+numeric code `0xD5`, and `playVO` label. The lookup target uses populated
+`0x54`-byte vector entries; their semantic identity remains unknown.
 Several parser dispatcher routes and nested
 callees were not re-derived in this pass; all static size discrepancies remain
 runtime-unknown. Native malformed-input and refill behavior, runtime delivery,

@@ -633,17 +633,17 @@ dispatcher; selector RTTI alone is not used to infer their behavior.
 | `0x70` | `+0x144` / `0xACDFF0` | Passes message DWORD reads at `+0x28/+0x2C` to `0xC245A0`. It then treats the DWORD at `+0x30` as a virtual object, probes slot `+0x0C`, and conditionally invokes slot `+0x18` and helper `0xC24780`. Dispatches numeric application/UI code `363` through global `0x1E002B8`, vtable slot `+0xAC`. |
 | `0x71` | `+0x148` / `0xACE130` | Passes the address of message `+0x28` to `0xC24780`, whose first operation calls the vtable at the first DWORD's slot `+0x0C`; if active, it copies the following state. Dispatches numeric application/UI code `365` through the same manager slot. |
 | `0x72` | `+0x14C` / `0xACAA70` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43C8` (diagnostic `1651` if null), then passes the address of message `+0x28` to list walker `0x9090A0`. It visits nodes, passes each node's DWORDs at `+0x10/+0x14` to updater `0x909120`, and has no numeric event dispatch in this receiver method. |
-| `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, merges list entries against existing 20-byte records, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. Missing records may be materialized as 84-byte records from lookups; their semantics remain unknown. |
+| `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, compares incoming nodes against existing 20-byte-stride entries, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. A lookup path calls `0xCECF40`, which fills entries using a `0x54`-byte stride; its relation to the incoming node remains unknown. |
 
 Further static inspection of helper VA `0x1025380` (file offset `0xC24780`)
 shows that it first calls the nested state's vtable slot `+0x0C`. On a
-nonzero result it obtains a record from `0x1026E60`, writes `7` to its first
+nonzero result it obtains a pointer from `0x1026E60`, writes `7` to its first
 DWORD, passes the nested-state address plus 4 to `0x16CCAA0`, and conditionally
 calls `0x16CC8B0` when the observed modulo check is nonzero. It stores the
-third argument in the record byte at `+0x18`, passes the first argument to
-`0x6EDE50`, and submits the record through `0x1024A30`. The literal argument
-`1` and label pointer are observed, but their semantics and the resulting
-runtime behavior remain unknown.
+third argument in the pointed-to byte at `+0x18`, passes the first argument
+to `0x6EDE50`, and calls `0x1024A30` with a stack buffer and the pointer. The
+literal argument `1` and label pointer are observed, but their semantics and
+the resulting runtime behavior remain unknown.
 
 REA/Ghidra maps selector `0x72`'s receiver VA `0xECB670` to file offset
 `0xACAA70`. Its pseudocode corroborates the owner-state check at `+0x43C8`,
@@ -652,6 +652,27 @@ with message `+0x28`. The walker VA maps to file offset `0x9090A0`; its
 pseudocode iterates sentinel-linked nodes and calls updater VA `0xD09D20`
 (file offset `0x909120`) with each node's DWORDs at `+0x10/+0x14`. Neither
 the field semantics nor runtime effects are established.
+
+REA/Ghidra maps selector `0x73`'s receiver VA `0xECB6C0` to file offset
+`0xACAAC0`. Its pseudocode corroborates the owner-state check at `+0x43B8`,
+diagnostic `0x66E` on the null path, and the helper call with the DWORD at
+message `+0x28` and address of `+0x2C`. Ghidra maps helper VA `0xCEE910` to
+file offset `0x8EDD10`. The helper pseudocode shows a walk over existing
+20-byte-stride entries, a comparison using each linked node's DWORD at `+8`,
+a search of a separate 36-byte-stride table using its DWORD at `+0x1C`, and
+a conditional write of `3` at `+4` of a lookup result. It also calls helper
+`0x1024FE0` with literal label `playVO` and a flag derived from a time
+comparison against `300`, then dispatches numeric `0xD5` (213) through the
+manager slot. The label, key fields, time units, and runtime effects remain
+unresolved.
+
+The lookup function VA `0xCECF40` maps to file offset `0x8EC340`. Its
+pseudocode calculates vector length using `0x54`-byte entries, requests space
+for an additional indexed entry, writes fields into that entry, and destroys
+entries with the same stride. This corroborates the 84-byte stride but does
+not identify the entry's semantic type or prove it represents the input node.
+Its result is conditionally used by the caller to write `3` at result `+4`;
+the meaning of that field and value remains unknown.
 
 These receiver paths have verified producer-consumer layout discrepancies; no
 conversion or repair step was found in the traced dispatch path:
