@@ -219,6 +219,56 @@ The identical-evidence review pair is concurrence, not independent binary
 verification. Documentation updated; no tests run (documentation-only).
 Neither binary nor IDB was modified, and the executable was not run.
 
+## Live continuation: Character selector 0x76 (December 4)
+
+The pinned sample remains SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+IDA's flat-file bytes at raw `0x5265B0` show the `AbilityCooldowns`
+constructor installing vtable `0x1C67038`, then initializing message `+0x28`
+with `0x1C80CC4` and zeroing `+0x2C`, `+0x30`, and `+0x34`. Reader
+`0x5EEE60` passes the state at `+0x28` to virtual slot `+0x10`. Shared reader
+`0x12CB9D0` checks the blob storage pointer at `+4` before copying. The
+receiver at raw `0xACE210` computes `(message[+0x2C]-message[+0x28]) >> 6`
+and walks records with a `0x40` stride. These are static producer/consumer
+layout observations; blob semantics, runtime reachability, and runtime outcome
+remain unknown.
+
+Ghidra mapped VA `0x9261B0` to raw `0x5265B0`
+(`ev_e1e8be2be6a4467ccecfac8dc45fc81008ba0687d3acb5d47e770e347fe01f8e`),
+VA `0xECEE10` to raw `0xACE210` (function Evidence
+`ev_460eac9dbbe5e861a533be81cfcde31323d66c4171cb2a7fb504eab0f5582914`),
+VA `0x9EFA60` to raw `0x5EEE60` (function Evidence
+`ev_1c2709049fe5b7b805f836d95bcaeb320ac179d8c86e2449fee2e765fd396937`),
+and VA `0x16CC5D0` to raw `0x12CB9D0` (function Evidence
+`ev_38ad7808787c0d5b52d19ae17d48f475849cd46a677882b72f6578fc589c7295`).
+The Ghidra constructor-function boundary did not match the direct IDA entry,
+so only the address mapping, not Ghidra's constructor pseudocode, is cited for
+that constructor. The previous callback-route assertion was removed because
+this audit did not independently verify pointer preservation along that route.
+Neither the executable nor IDA database was modified or run.
+
+## Live continuation: BinaryLayout switch mapping (December 4)
+
+The pinned sample's function at raw `0x1311100` is IDA-named
+`Sdb_ConvertFieldValueByType`; Ghidra analyzed its corresponding VA
+`0x1711D00` under the same SHA-256. The IDA disassembly references a byte
+table at VA-like operand `0x17124C4`. Ghidra mapped that VA to file offset
+`19,994,820` (`0x13118C4`), where direct IDA bytes contain the ordered type
+indices; bytes at flat raw address `0x17124C4` are unrelated `.rdata` data.
+Similarly, VA `0x1C5A3B8` maps to raw `0x1858FB8`, not flat raw address
+`0x1C5A3B8`. The Ghidra pseudocode shows the conversion's nested type
+dispatches, corroborating the correct PE-backed mapping context. Evidence:
+Ghidra function `ev_95874da7b5ba6325247611794b49dad23258ccf651799b9ac84247a258ed5f66`;
+mapping VA `0x17124C4` `ev_5f7521f8cf030c8da6a30f82c1888b07b64ab05be3d79006b1a3b1c2d014a0d7`;
+mapping VA `0x1C5A3B8`
+`ev_70ea0cd6836925ccb9650f3f478e9d46fbef9dc23f0f998aabc5c8b40b0c8810`.
+The nested type dispatches are visible in pseudocode view
+`ev_a094180f76985e1e2179c065b19615ef8d2c29bb0f20ff18b03511ab8d6e7ae5`.
+IDA's decompiler query for raw `0x1311100` failed, so the exact historical
+decompilation failure was not independently reproduced. PE header and section
+values plus the three published mapping examples were also re-read; the target
+was neither executed nor modified.
+
 ## Current dispatcher/parser suffix review
 
 New reviewed coverage now includes:

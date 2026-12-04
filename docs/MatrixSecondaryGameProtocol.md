@@ -54,11 +54,11 @@ storage-object pointer before copying from that object's `+4` data field. The
 `AbilityCooldowns` receiver instead computes
 `(message[+0x2C] - message[+0x28]) >> 6` and walks records beginning at
 `message+0x28`; those positions are respectively the initialized `slBlob`
-vtable and its storage-object pointer in the parser's layout. The parsed
-pointer reaches the receiver unchanged on the traced callback route, and no
-intervening conversion is established. This is a static layout/consumer
-mismatch; runtime consequences are not established. The blob contents'
-semantics and allocation failure consequences remain unresolved.
+vtable and its storage-object pointer in the parser's layout. No intervening
+conversion is established by the inspected constructor, reader, and receiver.
+This is a static parser/receiver layout discrepancy; runtime reachability and
+outcome remain unknown. The blob contents' semantics and allocation-failure
+consequences remain unresolved.
 
 ### Selector 0x77: `NPCInteraction`
 
