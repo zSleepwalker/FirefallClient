@@ -7,18 +7,18 @@ the earlier reverse-engineering tasks. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
 comparisons, limitations, and worklist. The current retained REA export is
-`files\firefall-evidence-bundle-audit-latest.json` (309 records, no tracked
+`files\firefall-evidence-bundle-audit-latest.json` (331 records, no tracked
 unknowns). The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,270 bounded units: 999 unchecked, 271
+currently covers 61 files and 1,272 bounded units: 998 unchecked, 274
 partial, and 0 complete. Its revision is
-`8559e1e377124f3118fb38e90fd944a12525db8e`. Coverage counts are section-level
+`1ddeb2668783cf13e2bced76feec7416f12b954d`. Coverage counts are section-level
 indicators, not verified claim counts; the tracker deliberately does not mark
 sections complete. If these artifacts are unavailable, reconstruct coverage
 rather than assuming the audit is complete.
 
-## Latest audit pass: scripting-object teardown
+## Latest audit passes: scripting-object teardown and fingerprints
 
 The first unchecked Startup unit was cross-checked against the pinned
 `FirefallClient.exe` SHA-256 below. Ghidra maps VA `0x1033C60` to raw
@@ -50,9 +50,23 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,270 bounded units (999 unchecked, 271 partial,
-0 complete). The latest retained REA export contains 309 records and no
+tracker covers 61 files and 1,272 bounded units (998 unchecked, 274 partial,
+0 complete). The latest retained REA export contains 331 records and no
 tracked unknowns.
+
+The sorted adapter-address MD5 and Windows-drive storage-serial MD5 units
+received focused static cross-checks. Adapter Ghidra Evidence is recorded in
+the ledger; IDA confirms the GetAdaptersInfo gates, type/length filters,
+registry/PnP filtering, declared-length copies, sorting and MD5 sequence.
+Windows-drive Ghidra dossiers `ev_219a31d859bcbb20ea44675012ffdf1f5627861a94a090db4a16bb6b8c87fa7b`
+and `ev_154427f6635dc480a3f4a66679cfdbcf5813ab7d25dc8d8f61a5841057362050`
+cover VA `0x167D330`/raw `0x127C730` and VA `0x167D150`/raw `0x127C550`.
+IDA confirms the directory prefix, `CreateFileW` arguments, two storage-query
+gates and MD5 input; it also confirms fallthrough where Ghidra marks cleanup
+calls no-return. Both are static-only; no adapter, registry, directory, drive
+handle or storage serial was queried. The full `Startup.Checks` run against
+the pinned SHA-256 is still running in shell `7990`; record its final result
+and refresh this handoff/tracker before closing the units.
 
 The pinned active sample and address-mapping rules are recorded below. A
 different `.original` file must not be used as evidence for it. The current

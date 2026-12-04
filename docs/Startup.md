@@ -128,7 +128,7 @@ not establish a World-mode transition.
 ## Sorted adapter-address MD5 (offline projection)
 
 `src\Startup\NativeAlgorithms\NativeAdapterAddressFingerprint.cs` saves
-raw`0x127D0C0`. Original PE import-table mapping proves slot VA`0x1AC412C`
+raw `0x127D0C0`. Original PE import-table mapping proves slot VA `0x1AC412C`
 is `IPHLPAPI.DLL!GetAdaptersInfo`; reading that VA as a raw IDA offset
 would yield unrelated bytes. The first call has null buffer/zero size and
 must return111 (`ERROR_BUFFER_OVERFLOW`); the allocated-buffer call must
@@ -175,6 +175,20 @@ does not reject the already-selected branch. See the saved
 `MatrixSynchronizationModeZeroDigestSlots` projection; the first helper's
 `0x127C730` algorithm is saved below. Downstream activation semantics remain separate.
 
+Focused static cross-checks: Ghidra dossiers for VA `0x167DCC0` (raw
+`0x127D0C0`), the registry filter at VA `0x167D8D0` (raw `0x127CCD0`), the
+PnP-prefix helper at VA `0x167D720` (raw `0x127CB20`), and the registry
+subkey enumerator at VA `0x167D580` (raw `0x127C980`) are Evidence
+`ev_024b5c192c2411247272cb0892ce21d24cb4464a9df200d51b8696af36880dc3`,
+`ev_0c7970b523366237448cc51e1d13ac38e079c1e7883983811590d3c44a09d920`,
+`ev_32304f7ef7d0b7fb7d85eb0cfe2b23f27146b1a358935153823123b21ce91c57`,
+and `ev_06ff9c05469ae5c73a031e83fdd069f9770b00d899369c5c159e30b5ba6f49a0`.
+IDA raw-offset disassembly corroborates the field accesses. Ghidra marks the
+shared cleanup backend no-return at some sites; IDA disassembly is the
+fallthrough evidence. The managed tests do not include an accepted address
+longer than six bytes; `StartupBinaryEvidence` anchors the native
+declared-length copy. No live adapter or registry state was read.
+
 ## Windows-drive storage serial MD5 (offline projection)
 
 `NativeWindowsDriveSerialFingerprint.cs` saves helper`0x127C730` and
@@ -216,3 +230,12 @@ slot at`+4` and the independently captured adapter-address slot at`+14`.
 False helpers retain initialized zero slots; unknown helpers remain unknown.
 No real directory, drive handle, storage serial or device-control request
 is queried or opened.
+
+Static cross-checks: Ghidra dossiers for the builder at VA `0x167D330` (raw
+`0x127C730`) and query helper at VA `0x167D150` (raw `0x127C550`) are Evidence
+`ev_219a31d859bcbb20ea44675012ffdf1f5627861a94a090db4a16bb6b8c87fa7b` and
+`ev_154427f6635dc480a3f4a66679cfdbcf5813ab7d25dc8d8f61a5841057362050`.
+IDA confirms the directory-prefix, `CreateFileW`, and two `0x2D1400` ioctl
+gates; it shows cleanup-call fallthrough at raw `0x127C5EF`, `0x127C699`, and
+`0x127C6A4`, which Ghidra's no-return flags omit. Static only; no device query
+or target execution occurred.
