@@ -220,24 +220,34 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 28: ClientApi WinHTTP callback close transitions
 
 ## Observed
-- `ClientApi_WinHttpStatusCallback` at IDA address `0xBC26E0` first checks
-  that callback handle `a1` equals the handle in its context at `a2+0`.
-- For status `0x800`, the callback sets the response-kind word at
-  `*(a2+0x18)+8` to 3 only when that field is zero, clears the context handle,
-  and, when context byte `+0x11` is set, invokes the object at `a2+0x18` with
-  argument 1 and clears that pointer before releasing the callback context.
+- Coordinator Ghidra pseudocode and assembly for the pinned active sample
+  (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+  identify VA `0xFC32E0` as the callback (`0xBC26E0` under the repository's
+  `.text` mapping). It compares the callback handle with the context handle;
+  a mismatch reports a diagnostic and then continues. For status `0x800`,
+  it sets response-kind at context `+0x18`, offset `+8`, to 3 only when zero,
+  clears the context handle, and, when byte `+0x11` is set, invokes the object
+  at `+0x18` with argument 1 and clears that pointer. It then calls helper VA
+  `0x16C9960` on that byte-set path; Ghidra flags the call as no-return, which
+  is not an independent proof of its runtime return behavior. Evidence:
+  `ev_e5db79123e4ad4b8c62482336646f0fec00bfe8a1a3838c8020accfd8526e0c8`,
+  `ev_fa2b34801d3cd000b54c5f6ba0baf7c9b0dbc2fa529c6a9f3e7ee8c73b15a302`,
+  `ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`.
 - For other statuses, dispatch is skipped once context `+0x14` is nonzero.
-  Otherwise it calls `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`). A nonzero
-  return is saved to context `+0x14` if still empty, response kind is set to 4
-  only if unset, and the callback closes `a1` through the IAT slot at
-  `0x1AC4CF8`, resolved as `WINHTTP.dll!WinHttpCloseHandle`.
-- In the sample
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`,
-  IDA `0xBC26E0` maps to code VA `0x00FC32E0` under `IDA + 0x400C00`. The
-  comparison for status `0x800` is at `0xFC330C`; the response-kind 3 and
-  handle-clear stores are at `0xFC331D` and `0xFC3328`. Response-kind 4 and
-  the indirect close call are at `0xFC337D` and `0xFC3385`. CompanionTools
-  checks these instructions and the import slot.
+  Otherwise the callback calls dispatcher VA `0xFC29A0` (`0xBC1DA0` under
+  the same mapping). A nonzero result is saved to context `+0x14` if still
+  empty, response kind is set to 4 only if unset, and the callback closes
+  the original handle through IAT slot `0x1AC4CF8`. The pinned PE import
+  table identifies that slot as `WINHTTP.dll!WinHttpCloseHandle`
+  (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`).
+  Ghidra pseudocode for the dispatcher is retained as
+  `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`;
+  it exposes several status branches but does not complete the status map.
+- The previous bounded local audit of
+  `FirefallClient.exe.original` reported the same callback store/call
+  addresses, and CompanionTools checks those instructions and the import
+  slot in `.original`. Those checks are not independent checks of the pinned
+  active file; the Ghidra evidence above is.
 
 ## Interpretation and unresolved details
 - The callback has explicit handle-closing and close-after-dispatch paths,

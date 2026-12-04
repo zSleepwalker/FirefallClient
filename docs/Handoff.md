@@ -445,6 +445,34 @@ describe these callsites and formatting; those guards target
 identity with the `request+0x20` map, complete request-object layout, and
 runtime header/network outcomes remain unresolved.
 
+## ClientApi round 28: callback close transitions
+
+Coordinator Ghidra directly analyzed the pinned active sample at SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Callback VA `0xFC32E0` corresponds to raw `0xBC26E0` under the repository's
+`.text` mapping. Pseudocode
+`ev_e5db79123e4ad4b8c62482336646f0fec00bfe8a1a3838c8020accfd8526e0c8`
+and assembly
+`ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`
+confirm handle comparison, diagnostic continuation on mismatch, status
+`0x800` response-kind `3` guard/store at VA `0xFC331D`, handle clear at
+`0xFC3328`, optional callback through context `+0x18`, pointer clear, and
+cleanup-helper call at `0xFC3346`. Ghidra marks that helper no-return; this
+is a provider classification, not proof of runtime non-return. For other
+statuses the callback gates on context `+0x14`, calls dispatcher VA
+`0xFC29A0` / raw `0xBC1DA0`, then on nonzero result conditionally stores
+response-kind `4` and calls the close-handle IAT at `0x1AC4CF8`. The pinned
+PE import Evidence
+`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`
+identifies it as `WINHTTP.dll!WinHttpCloseHandle`.
+
+Dispatcher pseudocode
+`ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`
+is a partial status-path snapshot, not a complete status map. The meanings
+of response-kind values `3` and `4`, runtime callback effects, and full
+dispatcher semantics remain unresolved. Prior `.original` checks are
+supporting only; the new Ghidra evidence is bound to the pinned active sample.
+
 ## Current dispatcher/parser suffix review
 
 New reviewed coverage now includes:
