@@ -635,6 +635,16 @@ dispatcher; selector RTTI alone is not used to infer their behavior.
 | `0x72` | `+0x14C` / `0xACAA70` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43C8` (diagnostic `1651` if null), then passes the address of message `+0x28` to list walker `0x9090A0`. It visits nodes, passes each node's DWORDs at `+0x10/+0x14` to updater `0x909120`, and has no numeric event dispatch in this receiver method. |
 | `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, merges list entries against existing 20-byte records, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. Missing records may be materialized as 84-byte records from lookups; their semantics remain unknown. |
 
+Further static inspection of helper VA `0x1025380` (file offset `0xC24780`)
+shows that it first calls the nested state's vtable slot `+0x0C`. On a
+nonzero result it obtains a record from `0x1026E60`, writes `7` to its first
+DWORD, passes the nested-state address plus 4 to `0x16CCAA0`, and conditionally
+calls `0x16CC8B0` when the observed modulo check is nonzero. It stores the
+third argument in the record byte at `+0x18`, passes the first argument to
+`0x6EDE50`, and submits the record through `0x1024A30`. The literal argument
+`1` and label pointer are observed, but their semantics and the resulting
+runtime behavior remain unknown.
+
 REA/Ghidra maps selector `0x72`'s receiver VA `0xECB670` to file offset
 `0xACAA70`. Its pseudocode corroborates the owner-state check at `+0x43C8`,
 diagnostic `0x673` on the null path, and the call to list walker VA `0xD09CA0`

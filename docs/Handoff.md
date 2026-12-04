@@ -53,7 +53,8 @@ call was confirmed. Ghidra assembly also cross-checks the 0x6E float/key
 fields; the 0x6F receiver pseudocode identifies its literal marker label.
 The 0x70 receiver pseudocode also corroborates its `encounter` label and
 conditional object call. Selector 0x71's receiver label and event ID, plus
-selector 0x72's owner-state check and list walk, were corroborated with Ghidra.
+helper `0xC24780`'s conditional record operations, were corroborated with Ghidra.
+Selector 0x72's owner-state check and list walk were also corroborated.
 Several parser dispatcher routes and nested
 callees were not re-derived in this pass; all static size discrepancies remain
 runtime-unknown. Native malformed-input and refill behavior, runtime delivery,
