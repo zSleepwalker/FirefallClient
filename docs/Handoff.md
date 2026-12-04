@@ -790,35 +790,57 @@ IDA raw-offset pseudocode corroborates the call and stride chain. This does
 not establish that the Base-Path string supplies any route root or which
 candidate succeeds.
 
-The Base-Path value is not isolated from per-file state. In IDA raw-offset
-pseudocode, the configured value is composed into the Base-Path object's
-`+0x14`, then with its `+0x0C` into `+0x1C` (`0x41229E–0x4123E4`). That
-`+0x1C` value is passed to the section-record initializer at raw `0x4109C0`
-from `0x412593`, stored at record `+0x0C`, and used by the per-child helper
-at raw `0x410F60` to compose child fields `+0x28` and `+0x2C`. Ghidra
-Evidence for the initializer and child helper is
-`ev_6ea1a24b3af1a3e442128587398fb3372e454bb18d0957da31d0b01999e5aff9` and
-`ev_4871481b5b7f9d71a6412eb84523d75aa39073d972c590de6190ab261477f90b`.
-This confirms Base-Path influence on per-file child path state; it does not
-show that those fields become the 32-byte route entry's shared-text argument
-or a selected route root.
+The configured Base-Path is composed into nested member `+0x14`, then with
+nested `+0x0C` into `+0x1C` (IDA raw `0x41229E–0x4123E4`). That value is passed
+to the section-record initializer at raw `0x4109C0` from `0x412593` and stored
+at record `+0x0C`. However, the earlier claim that the per-child helper at raw
+`0x410F60` composes record `+0x0C` and a byte into child `+0x28/+0x2C` is
+withdrawn. Ghidra pseudocode for the same VA `0x811B60` shows `%u` formatting
+of the input byte at `+0x08` into input-structure `+0x28`, another shared-text
+value copied to `+0x2C`, and `+0x30` cleared. It does not show the claimed
+record-field composition.
 
-The two reverse-engineering agents did not have REA/IDA access despite the
-connection details in their prompts. One produced a local Capstone trace of
-the record-to-route chain; the other relied on existing documentation. The
-coordinator verified the call/field chain directly with REA/Ghidra and IDA.
-The first agent's model was not identified in its result, so this was not a
-verified Luna-versus-MAI comparison; there is no evidence to switch the
-subagent preference to MAI Code 2 Flash. The reports also do not establish
-which route candidate succeeds or the final destination; those remain open.
+Callbacks VA `0x8117F0` and `0x811A10` copy four dwords from their incoming
+optional values at `+0x08` into local fields `+0x18..+0x24` and set a presence
+flag at `+0x10`, then call `0x811B60`. Insertion helper `0x811D50` constructs
+and inserts a copy. Assembly resolves the object-base adjustment: `0x818E00`
+copies the record to a wrapper at `+0x08`; `0x818E80` passes that wrapper to
+`0x81C7C0`, which stores the shared-text pointer at new-node `+0x08` and calls
+`0x8199B0` with source `wrapper+0x08` and destination `node+0x10`.
+`0x8199B0` preserves source dwords `[6..9]`, so the callback's four dwords
+at record `+0x18..+0x24` land at linked child-node `+0x28..+0x34`. The
+consumer at VA `0x812250` walks that node list and conditionally reads the
+same four dwords (`piVar5[10..13]`) when its flag at `+0x20` is set. The
+optional value's byte-for-byte path into the consumer is established; its
+semantic meaning and any derivation from Base-Path remain unknown. Assembly
+and field-offset evidence is recorded in `docs/StartupConfig.md`.
 
-Next pass: determine whether the Base-Path-derived child path fields feed the
-32-byte route entry's shared-text argument or any route root, and resolve the
-route's argument-to-root selection. Which attempt succeeds and the effective
-URL/destination remain unknown. Then resume the broader coverage tracker. The
-session-only generator in the session's `files` directory documents
-regeneration; its counts are inventory status, not evidence that the audit is
-complete.
+The route argument mapping is now clearer: wrapper VA `0x788E30` passes its
+third explicit argument (the optional pointer from the downloader) as route
+VA `0x788F30`'s fourth explicit argument; the route passes that value as the
+HTTP handler VA `0x7897D0`'s third explicit argument. The route's sixth
+explicit argument is the retry selector, set by the wrapper as `0`, `0`, then
+`1`; it is not the optional payload. The HTTP handler compares an optional
+16-byte value and reports `Bad md5sum: expected %s for %s`; this supports
+MD5-related handling at the HTTP layer, not that the callback value is a
+computed MD5 or derived from the Base-Path string. The handler's exact
+response-derived value relationship remains unknown. Evidence for the
+callbacks, builder, insertion/copy, consumer, wrapper, route, HTTP handler,
+and formatter is recorded in `docs/StartupConfig.md`.
+
+The earlier delegated agents did not have REA/IDA access despite connection
+details in their prompts. The current REA-agent attempt also reported no MCP
+tools in its session; its result was limited to the evidence supplied here.
+The coordinator verified the changed field behavior directly in Ghidra.
+The previous Luna-versus-MAI reports were similar but neither independently
+verified the binary, so they do not justify switching the subagent preference
+to MAI Code 2 Flash.
+
+Next pass: resume the broader coverage tracker and continue the unfinished
+hotfix route-candidate/effective-destination analysis. The optional callback
+payload's meaning, which route attempt succeeds, and the effective URL/local
+destination remain unknown. The tracker counts are documentation-inventory
+status, not proof that the audit is complete.
 
 ## Archived research notes
 
