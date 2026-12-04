@@ -3,10 +3,15 @@
 ## Observed
 - 0x1318400 (`__thiscall`) logs the AssetDB search paths. Output is a banner of asterisks, "Search paths in order of access", "Ordinary search paths" (list at this+8), then "AssetDB search paths" (list at this+16), each printed as `%2i) %s`. Lists are circular doubly-linked, with the head sentinel at the list pointer. It also takes a lock at this+24.
 - The singleton is `dword_1DFFF5C`. 0x13178B0 and 0x1319520 are called on it from startup (see round 3 and 4).
-- Generic file open candidate: 0x12BA030 (also used by the LMTD pak loader).
+- Generic UTF-8 file-open wrapper: 0x12BA030 calls `_wfopen`; the separate
+  `lowmiptextures.pak` loader uses it, but that does not establish an
+  AssetDB reader or format. Evidence: `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`
+  and caller inventory `ev_7791abca2192fc6eb40c46328d0af8ce236b703523fb1078300ce1abf6ee6e3d`.
 
 ## Interpreted
-- The object keeps two ordered search-path lists, "ordinary" (loose files) and "AssetDB" (packed database), consulted in order.
+- The logger labels two distinct path lists "Ordinary" and "AssetDB", but
+  their lookup order and use by a reader are not established by the logging
+  routine.
 
 ## Unresolved
 - The asset DB file format, the code that populates the two lists, and the name-to-file open path. Not decompiled this round.
