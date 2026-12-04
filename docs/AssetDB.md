@@ -16,7 +16,7 @@
 - 0x13178B0 (on the AssetDB singleton) gets a base path from `VIBE_LoadBasePathFromSystemWideApi` (0x12B6E90) and passes it to 0x1317810.
 - 0x1317810 logs `Setting file search root directory to "%s"`, stores the string at this+0, converts `/` to `\`, and appends a trailing `\` if missing. An empty argument logs an error instead.
 - 0x1319520 resolves a relative name to directories. It converts `/` to `\`. If the name starts with `!`, it strips that character and returns a single-entry result without searching. Otherwise it walks the ordinary list (this+8), appends the name to each root, converts the path from UTF-8 to wide, calls GetFileAttributes-like `dword_1AC4318`, and keeps entries whose attributes include the directory bit (0x10). The result is a 3-dword vector, and the list is guarded by a lock at this+24.
-- 0x12BA030 `(path, mode)` converts both UTF-8 arguments to wide (code page 65001, 1024 and 256 wide-char buffers) and calls a wide file-open function (`dword_1AC4704`). Callers use modes such as `"wb"`.
+- 0x12BA030 `(path, mode)` converts both UTF-8 arguments to wide (code page 65001, 1024 and 256 wide-char buffers) and calls `_wfopen` through IAT `dword_1AC4704`. Callers use modes such as `"wb"`.
 
 ### Interpreted
 - Loose files are found by joining a root from the ordinary list with the relative name. `!` marks a name that bypasses the search.
@@ -24,8 +24,26 @@
 
 ### Unresolved
 - The AssetDB database file format and the "AssetDB" list (this+16) population, since 0x1319520 only reads the ordinary list (this+8). Other readers and writers of the lists were not located.
-- The name of import `dword_1AC4704` (inferred from signature only).
 - Scope: only the functions above were read; a different open path may exist elsewhere.
+
+### Ghidra cross-check
+
+- VA `0x1719000` (raw `0x1318400`) prints the ordinary and AssetDB lists
+  separately, walking manager offsets `+8` and `+0x10`; each item is formatted
+  as `%2i) %s`.
+- VA `0x171A120` (raw `0x1319520`) normalizes `/` to `\`. A leading `!`
+  yields a single-entry result; otherwise it walks the ordinary list at `+8`,
+  constructs each candidate path, converts UTF-8 to UTF-16 with code page
+  `0xFDE9`, and keeps paths for which `GetFileAttributesW` reports the
+  directory bit `0x10`.
+- Raw `0x12BA030` maps to VA `0x16BAC30`. That routine converts its two
+  UTF-8 arguments into 1024- and 256-character wide buffers and calls
+  `_wfopen`. Evidence: `ev_24ee727dc002e6285c5913c8b9b1f51add4f42c2948eb4e8f2df171511b21d71`
+  and `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`.
+- These are static cross-checks only. They do not identify the AssetDB file
+  format, show runtime filesystem results, or establish that a different
+  AssetDB open path is absent.
+
 ## Round 8: search-path writers and asset-path config loader
 
 **Observed**
@@ -39,6 +57,35 @@
 **Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to the AssetDB-list add route is supported by the observed control flow. Although `0x38B310` also reads `FilePaths`, its direct-call CFG does not establish that `FilePaths` populates the ordinary list; unresolved indirect calls leave that mapping open.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
+
+### Ghidra cross-check
+
+- On the pinned sample, Ghidra 12.1.2 decompiles VA `0x78BF10` (raw
+  `0x38B310`) clearing the ordinary and AssetDB lists through VA `0x1718B80`
+  and `0x1718F00`, then reading `FilePaths.AssetPath` with default
+  `system/assetdb`. The value passes through VA `0x78DEB0` (raw `0x38D2B0`),
+  which directly calls the AssetDB add routine at VA `0x1718C80` (raw
+  `0x1318080`). That routine calls the shared normalizer at VA `0x17186D0`
+  before inserting into the manager list at `this+0x10`, count `+0x14`.
+  Evidence: `ev_30125cf0ce9a76f42195c66ffab181ede4433d1418587f473bfe2f6a03fa0c02`,
+  `ev_32c89bd8c0f70deaa46e3b7fd2126177464848cdbe98c5db0c38680dbd86d535`,
+  `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`.
+- Ghidra decompiles the ordinary-list add at VA `0x1718900` (raw
+  `0x1317D00`) inserting at `this+8`, count `+0xC`; wrapper VA `0x12577D0`
+  calls it. Recovered direct callers of that wrapper are VAs `0x1252F70` and
+  `0x14D9640`. The recovered direct caller of the AssetDB add is VA
+  `0x78DEB0`; Ghidra reports caller discovery as unknown, so these results
+  do not prove exhaustive xref counts. Evidence:
+  `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`,
+  `ev_99795db4706992cfe927ff8e4656a6221c40808659f0b0cc212c23d5d55f0916`,
+  `ev_9df0da164f1852e5ae566f00f53bb60c7542c0a5ffe4c95516b79416ee4e4b46`,
+  `ev_3fc26a3c2e3a8d2964d71dd7e53a29848707f6f2794cc90d00b4632f94e60081`,
+  `ev_4dd685f743fcc5778de925e1b8298b282a5b16e634f4b6dabfc28e0825150b62`.
+- This corroborates the `AssetPath`-to-AssetDB-list route only. It does not
+  show `FilePaths` populating the ordinary list, establish runtime list
+  contents, or resolve the on-disk format. Ghidra pseudocode and caller
+  results are static observations, not runtime behavior.
+
 ## Round 9: ini directives, hotfix path, AssetDB RTTI
 
 **Observed**

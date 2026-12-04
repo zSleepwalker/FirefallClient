@@ -86,6 +86,38 @@ Use MAI Code 2 Flash when the task and tool access are comparable to the
 successful Luna comparison; later MAI reports without binary/REA access were
 not comparable for binary verification.
 
+## Live continuation: AssetDB root and path routes
+
+The pinned `FirefallClient.exe` was inspected with Ghidra 12.1.2. At VA
+`0x78BF10` (raw `0x38B310`), the decompilation clears the ordinary and
+AssetDB path lists, reads `FilePaths.AssetPath` with fallback
+`system/assetdb`, and sends that value through VA `0x78DEB0` to AssetDB add
+VA `0x1718C80`. The add method invokes the shared normalizer at
+`0x17186D0`, then inserts into the manager list at `this+0x10`, count
+`+0x14`. Ordinary add VA `0x1718900` inserts at `this+8`, count `+0xC`,
+through wrapper `0x12577D0`.
+
+Evidence: loader pseudocode `ev_30125cf0ce9a76f42195c66ffab181ede4433d1418587f473bfe2f6a03fa0c02`,
+helper pseudocode `ev_32c89bd8c0f70deaa46e3b7fd2126177464848cdbe98c5db0c38680dbd86d535`,
+list writer decompilations `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`,
+and caller queries `ev_9df0da164f1852e5ae566f00f53bb60c7542c0a5ffe4c95516b79416ee4e4b46`,
+`ev_3fc26a3c2e3a8d2964d71dd7e53a29848707f6f2794cc90d00b4632f94e60081`,
+`ev_4dd685f743fcc5778de925e1b8298b282a5b16e634f4b6dabfc28e0825150b62`.
+Ghidra recovered caller lists do not establish exhaustive discovery; the
+ordinary-list mapping from `FilePaths`, runtime list contents, and AssetDB
+on-disk format remain unresolved. No runtime behavior was observed.
+
+The same Ghidra pass cross-checked the root logger at VA `0x1719000`, the
+directory resolver at VA `0x171A120`, and raw `0x12BA030` (VA `0x16BAC30`),
+which converts UTF-8 path/mode arguments and calls `_wfopen`. Evidence:
+`ev_24ee727dc002e6285c5913c8b9b1f51add4f42c2948eb4e8f2df171511b21d71`
+and `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`.
+The ordinary-list directory filtering is supported statically; no filesystem
+results or runtime path values were observed.
+
+Continue the incomplete coverage tracker from the session files; this
+cross-check does not complete the AssetDB section or the wider audit.
+
 ## Evidence audit handoff (November 21)
 
 The evidence audit is **incomplete**. Continue verifying accumulated claims
