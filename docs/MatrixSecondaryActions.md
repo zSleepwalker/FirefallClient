@@ -357,6 +357,12 @@ The parser requests `0x40` bytes. The receiver's `+0x28` DWORD and the
 helper's access to the pair at `+0x2C/+0x30` remain within that extent; no
 allocation-boundary mismatch is apparent in this path.
 
+REA/Ghidra maps receiver VA `0xECEBA0` to file offset `0xACDFA0`. Its
+pseudocode corroborates the wrapper call to VA `0x867390` (file offset
+`0x466790`) with the DWORD at message `+0x28`, constant `0xC`, zero, and the
+address of `+0x2C`. This does not independently verify the helper's manager
+context branches or semantics.
+
 ### Selector 0x6D: `WarnLockTargeted`
 
 Entry26 maps selector `0x6D` to VA `0xC1E017` / raw case `0x81D417`. It
