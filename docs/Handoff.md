@@ -122,6 +122,15 @@ and `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`.
 The ordinary-list directory filtering is supported statically; no filesystem
 results or runtime path values were observed.
 
+The low-mip `LMTD` reader is a separate texture-pack path, not evidence for the
+generic AssetDB format. Ghidra confirms raw `0xEB38B0` / VA `0x12B44B0`
+checks the four-byte `LMTD` header at raw `0x17E73D8`, then calls the
+decompressor at raw `0xEB3840` / VA `0x12B4440` and writes entries to
+in-memory rows with a `0x90` stride. This stride does not establish an
+on-disk record layout. Evidence: `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
+`ev_eb83dbb013740970ee366c0ffea4dc50d8a54d986d8711df0d4d28a5f6db4430`,
+and `ev_9d9c5dac283dcd6539b14d842cbabca7407198869f16452f344e22e032dcaec0`.
+
 Continue the incomplete coverage tracker from the session files; this
 cross-check does not complete the AssetDB section or the wider audit.
 

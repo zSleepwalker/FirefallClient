@@ -37,6 +37,22 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - Pak: Initialize 0x307040-0x3070E6 calls 0x10D8A40 (engine init, one caller 0x30705A), then composes `[Development]InstallDir` + `system/vt/lowmiptextures.pak` and calls 0xEB38B0 (this=`dword_1E00178`, call site 0x3070E6). 0xEB38B0 opens the file, checks magic `LMTD` (raw 0x17E73D8), reads two uint32 (compressed/uncompressed sizes), decompresses via 0xEB3840, and reads an entry count. Its bounded entry loop computes in-memory destination rows as `[this+0x20] + index*0x90` (raw 0xEB3C48-0xEB3C51); that is not evidence of an on-disk record stride. It builds a name->entry map and a blob at this+0x2C, with a lock at this+0x38. Errors: "Wrong magic number.", "Could not decompress texture pak.".
 - Hotfix 0x386D90 (wrapper 0x386D80): strings `hotfix.ini`, `[Hotfix]Download-Path`, "Hotfix download starting: level %u", "...finished: level %u" and failure messages (master ini open/write, path conflict, level not found, missing files).
 
+### Coordinator Ghidra cross-check
+- VA `0x12B44B0` (raw `0xEB38B0`) opens the low-mip texture pack, checks its
+  four-byte header against `LMTD`, calls decompressor VA `0x12B4440` (raw
+  `0xEB3840`), reads an entry count, and writes parsed entries into in-memory
+  rows at `[this+0x20] + index*0x90`. The header bytes are at VA `0x1BE87D8`,
+  which Ghidra maps to raw file offset `0x17E73D8`; the bytes are
+  `4C 4D 54 44 00 00 00 00`. Evidence:
+  `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
+  `ev_eb83dbb013740970ee366c0ffea4dc50d8a54d986d8711df0d4d28a5f6db4430`,
+  `ev_9d9c5dac283dcd6539b14d842cbabca7407198869f16452f344e22e032dcaec0`,
+  and `ev_1268b92631387da10bd65c436c2d80e746b11a4fa053e591f77c885ec364a878`.
+- `index*0x90` is the in-memory destination stride, not evidence of an
+  on-disk entry stride. This is a separate texture-pack reader and does not
+  resolve the generic AssetDB file format. Static analysis only; no runtime
+  file behavior was observed.
+
 ### Interpreted
 - 0x1361890 = `ExpandCfgFilesInSearchPaths`; 0x12B6C60 = `ListDirectoryFiles`; 0xEB38B0 = `LowMipTextureDb::LoadPak`; 0x10D8A40 = engine init; 0x386D90 = level-keyed hotfix downloader writing a master `hotfix.ini`.
 - `dword_1E004FC` is the command-line switch/option registry; the listed switch names are looked up in it. (Section, key) pairings in Initialize are likely, not each proven.
