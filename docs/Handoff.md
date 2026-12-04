@@ -39,17 +39,18 @@ is a precondition, not a reconstruction of native failure behavior.
 
 Recent bounded evidence covers World chat identity inputs, UI initialization
 and angle correction, selected Matrix messages 35 and 38–68, and combat
-selectors 0x5D–0x69. The 0x5D/0x5E docs now distinguish allocation-failure
+selectors 0x5D–0x6A. The 0x5D/0x5E docs now distinguish allocation-failure
 paths, field-width mismatches, and the 0x5E conversion split. Focused IDA reads
 confirmed 0x5F parser-helper/consumer extents, the 0x60 consumer's four gated
 metric calls, the 0x61/0x62 reader and receiver offsets, the 0x63 pointer
 fields, the 0x64 gated blob helper and receiver arguments, and the 0x65
 receiver's helper arguments. Ghidra additionally confirmed receiver paths for
-0x66–0x69; it reports two unresolved calls in the 0x67 receiver. The 0x68
+0x66–0x6A; it reports two unresolved calls in the 0x67 receiver. The 0x68
 receiver's output labels and the 0x69 receiver's 64-byte copies and static
-null-return path were also cross-checked. Several parser dispatcher routes
-and nested callees were not re-derived in this pass; all static size
-discrepancies remain runtime-unknown. Native malformed-input and refill
+null-return path were also cross-checked; the 0x6A receiver path was
+corroborated. Several parser dispatcher routes and nested callees were not
+re-derived in this pass; all static size discrepancies remain runtime-unknown.
+Native malformed-input and refill
 behavior, runtime delivery, and most field semantics remain unresolved.
 Ghidra independently resolved the 0x63 receiver and narrowed its type-string
 branches: one compares against an unresolved static sequence, the other the

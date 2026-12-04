@@ -262,6 +262,12 @@ the QWORD at message `+0x28` and constant `12`. That helper branches on the
 signed QWORD and routes through distinct manager-side helpers; their meanings
 remain unknown.
 
+REA/Ghidra maps receiver VA `0xECEAD0` to file offset `0xACDED0`. Its
+pseudocode corroborates the global-pointer guard, QWORD key rejection tests,
+low-byte clearing, lookup, conditional virtual call, and final helper
+arguments from message `+0x28/+0x2C` with constant `12`. This is static
+cross-checking; the helper and record semantics remain unresolved.
+
 The parser requests `0x30` bytes and reads a QWORD at `+0x28`. The receiver's
 lookup key is a QWORD at `+0x30`, entirely beyond the requested extent. This
 is a static extent mismatch and does not establish actual runtime capacity or
