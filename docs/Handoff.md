@@ -161,9 +161,9 @@ downloader-to-apply sequencing remain unresolved. This was documentation
 reconciliation, not a fresh binary analysis.
 
 Round 11 now records a Ghidra cross-check of the `*.cfg` expander at raw
-`0x1361890`: it tokenizes comma/space/tab-delimited six-field records and
-updates matching 36-byte entries. Field meanings and caller-side application
-remain unknown; this is static evidence only.
+`0x1361890`: it tokenizes comma/space/tab-delimited text and processes up to
+six tokens to update matching 36-byte entries. Field meanings and caller-side
+application remain unknown; this is static evidence only.
 
 Continue the incomplete coverage tracker from the session files; this
 cross-check does not complete the AssetDB section or the wider audit.
