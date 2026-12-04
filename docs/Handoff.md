@@ -16,10 +16,14 @@ different `.original` file must not be used as evidence for it. The current
 IDA MCP health probe and survey confirmed the active `FirefallClient.exe`
 database and pinned SHA-256. Its IDB presents one flat segment at base zero;
 direct IDA addresses in this pass are file offsets, not loaded PE VAs. REA's
-Ghidra import timed out at both 330,000 ms and 900,000 ms; no out-of-memory
-failure was confirmed. Use the connected IDA MCP for focused read-only
-inspection rather than repeating an unchanged Ghidra startup. Do not execute
-the sample or modify the executable or IDB.
+Ghidra import timed out at 330,000 ms and then at 900,000 ms, with no confirmed
+out-of-memory failure. The runtime startup budget was raised from 900,000 to
+1,800,000 ms; subsequent Ghidra segment, address-mapping, and function queries
+succeeded. REA's `address_to_file_offset` verified the mapping for focused
+cross-checks; use provider-normalized Ghidra addresses there and flat file
+offsets for direct IDA queries. REA's IDA adapter remains unconfigured, but the
+separate IDA MCP is available. Do not execute the sample or modify the
+executable or IDB.
 
 Recent committed corrections include case 12's owner-count/map comparison
 model (`db854a5`), conditional Vehicle selector evidence (`11ee3f8`,
@@ -35,15 +39,22 @@ is a precondition, not a reconstruction of native failure behavior.
 
 Recent bounded evidence covers World chat identity inputs, UI initialization
 and angle correction, selected Matrix messages 35 and 38–68, and combat
-selectors 0x5D–0x60. The 0x5D/0x5E docs now distinguish allocation-failure
+selectors 0x5D–0x64. The 0x5D/0x5E docs now distinguish allocation-failure
 paths, field-width mismatches, and the 0x5E conversion split. Focused IDA reads
-confirmed the 0x5F parser helper/consumer field extents and the 0x60 consumer's
-four independently gated metric calls; the 0x5F parser dispatcher route was
-not re-derived in this pass. Native malformed-input and refill behavior,
-runtime delivery, and field semantics remain unknown. Some model checks were
-inspected but not run. A two-model trial was inconclusive: GPT-6 Luna agents
-lacked IDA MCP access while MAI Code 2 Flash agents had it, so retain GPT-6
-Luna as the default until both models can be compared with the same tools.
+confirmed 0x5F parser-helper/consumer extents, the 0x60 consumer's four gated
+metric calls, the 0x61/0x62 reader and receiver offsets, the 0x63 pointer
+fields, and the 0x64 gated blob helper and receiver arguments. Several parser
+dispatcher routes and nested callees were not re-derived in this pass; all
+static size discrepancies remain runtime-unknown. Native malformed-input and
+refill behavior, runtime delivery, and most field semantics remain unresolved.
+Ghidra independently resolved the 0x63 receiver and narrowed its type-string
+branches: one compares against an unresolved static sequence, the other the
+literal `"announce"`. Its log format is consistent with a 64-bit field at
+`+0x28/+0x2C`, but that interpretation remains an inference.
+Some model checks were inspected but not run. A two-model trial was
+inconclusive: GPT-6 Luna agents lacked IDA MCP access while MAI Code 2 Flash
+agents had it, so retain GPT-6 Luna as the default until both models can be
+compared with the same tools.
 
 ## Evidence audit handoff (November 21)
 

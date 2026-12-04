@@ -662,12 +662,18 @@ The outer handler switch maps selector `0x63` through VA `0xC1D2B1` / raw case
 `0x81C6B1`, then invokes slot `+0x110` at raw `0x81C6D0`. The vtable entry at
 raw `0x1870BD0` contains VA `0xECD7E0`, mapped to receiver raw `0xACCBE0`.
 The receiver reads a type-string pointer from message `+0x34` and a text
-pointer from `+0x30`; it compares the type string against two static byte
-sequences. For either match, it obtains the current chat through `0x6F4540`
-and posts a notification through `0x6E3460`, using the text pointer or an
-empty-string fallback. If neither comparison matches, it logs values that
-include the DWORD at `+0x28`. The comparison bytes and field semantics remain
-unresolved.
+pointer from `+0x30`. Ghidra pseudocode compares the type against a static
+sequence at VA `0x1BAEBEC` and the literal `"announce"`; the first sequence
+remains unresolved. On the first match it checks the current-chat helper
+`0x6F4540` and posts through `0x6E3460` with `"notification"` and
+`"EncounterDebug"` arguments. The `"announce"` match uses the same helpers
+with `"broadcast"` and `"EncounterDebug"`. Both paths select the text pointer
+or a global fallback when it is null. For other values, the receiver logs
+`"Got encounter 0x%016llx debug notification (display=%s): %s"` using the
+fields at `+0x28`, `+0x2C`, `+0x34`, and `+0x30`. The format and varargs are
+consistent with `+0x28/+0x2C` forming a 64-bit value and `+0x34/+0x30`
+providing display/text strings; these field labels are inferred, not proven
+semantics.
 
 The parser allocates `0x30` bytes and writes only the DWORD at `+0x28`. The
 receiver's pointer fields at `+0x30` and `+0x34` therefore extend eight bytes
