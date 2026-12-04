@@ -540,8 +540,10 @@ semantics or event payload meaning.
 REA/Ghidra maps receiver VA `0xECEBF0` to file offset `0xACDFF0`. Its
 pseudocode corroborates the typed `encounter` value from `+0x28/+0x2C`, the
 conditional nested-object calls at virtual slots `+0x0C/+0x18`, helper use
-with the message `+0x30` object, and event `0x16B` (363). The static match
-does not establish the field or event semantics.
+with the message `+0x30` object, and event `0x16B` (363). The helper call
+passes a pointer to `DAT_01BAEDE4`, the object pointer, and value 1; Ghidra
+maps helper VA `0x1025380` to file offset `0xC24780`. The static match does
+not establish the field or event semantics.
 
 ### Selector 0x71: `ForcedMovement`
 
