@@ -131,6 +131,23 @@ on-disk record layout. Evidence: `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee
 `ev_eb83dbb013740970ee366c0ffea4dc50d8a54d986d8711df0d4d28a5f6db4430`,
 and `ev_9d9c5dac283dcd6539b14d842cbabca7407198869f16452f344e22e032dcaec0`.
 
+The loader's bounded decompressed-stream layout is now traced in
+`docs/StartupConfig.md` under “Coordinator Ghidra stream-layout trace
+(static).” After the magic, the first positive 32-bit size is the output
+buffer size and the second is the compressed input size. The decompressor
+wrapper skips five leading compressed bytes before its internal decoder; that
+prefix and the codec identity remain unknown. The decompressed stream starts
+with a 32-bit entry count; each entry has a NUL-terminated byte string followed
+by 88 fixed bytes copied into the 0x90-byte destination row. The final row
+dword at offset 0x8C is summed to size a trailing payload buffer. Other field
+semantics and any post-payload bytes remain unresolved. Evidence:
+`ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`,
+`ev_a65edc80c6f9574aceafcf0098c4c987e2224be606229746b58dba11c31e4bb7`,
+`ev_98b4161fd1d3e8f9e178d18b45f303e4a474f77fe03bf02a982ed7239c53b877`,
+and `ev_f2e940f8fc524ed78543d414fcf5f6ca86279726424cfadc14b50af2f88cb3e3`.
+This remains a separate texture-pack reader and does not resolve generic
+AssetDB file semantics.
+
 Continue the incomplete coverage tracker from the session files; this
 cross-check does not complete the AssetDB section or the wider audit.
 

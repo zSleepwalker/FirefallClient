@@ -53,6 +53,39 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   resolve the generic AssetDB file format. Static analysis only; no runtime
   file behavior was observed.
 
+### Coordinator Ghidra stream-layout trace (static)
+- After `LMTD`, the loader reads two positive 32-bit sizes: the first sizes the
+  decompressed output buffer; the second sizes and reads the compressed input
+  buffer. The decompressor wrapper at VA `0x12B4440` (raw `0xEB3840`) requires
+  at least six input bytes, then passes the input after its first five bytes
+  and length minus five to an internal decoder. The five-byte prefix and codec
+  identity remain unknown. Evidence:
+  `ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`,
+  `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
+  `ev_0bb9eaba0dbc2e099a36f2fdebbb08ff55705cae29cb3730d0922d70c99cd891`,
+  `ev_489001f80fa254bdebf0c0d27c936ce0d8cf10f9b2f7094e612955943c379704`,
+  and `ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`.
+- The decompressed stream begins with a 32-bit entry count. Each entry starts
+  with a NUL-terminated byte string read into the row's leading string member;
+  the helper consumes it in chunks of up to 256 bytes until the terminator.
+  Then the stream supplies 88 fixed bytes: six 32-bit values stored at row
+  offsets `0x08`, `0x10`, `0x0C`, `0x18`, `0x14`, `0x1C`; 32 bytes at `0x4C`;
+  16 bytes at `0x6C`; and four 32-bit values at `0x80`, `0x84`, `0x88`, and
+  `0x8C`. The reader helper advances its cursor and decreases its remaining
+  byte count on each read. Evidence:
+  `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
+  `ev_a65edc80c6f9574aceafcf0098c4c987e2224be606229746b58dba11c31e4bb7`,
+  `ev_98b4161fd1d3e8f9e178d18b45f303e4a474f77fe03bf02a982ed7239c53b877`,
+  and `ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`.
+- The value stored at row offset `0x8C` is checked positive and accumulated
+  across entries. The loader resizes its trailing byte vector to that sum,
+  then reads exactly that many bytes from the decompressed stream. The other
+  fields' meanings and any bytes remaining after this payload are not
+  established. Evidence:
+  `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
+  `ev_f2e940f8fc524ed78543d414fcf5f6ca86279726424cfadc14b50af2f88cb3e3`,
+  and `ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`.
+
 ### Interpreted
 - 0x1361890 = `ExpandCfgFilesInSearchPaths`; 0x12B6C60 = `ListDirectoryFiles`; 0xEB38B0 = `LowMipTextureDb::LoadPak`; 0x10D8A40 = engine init; 0x386D90 = level-keyed hotfix downloader writing a master `hotfix.ini`.
 - `dword_1E004FC` is the command-line switch/option registry; the listed switch names are looked up in it. (Section, key) pairings in Initialize are likely, not each proven.
