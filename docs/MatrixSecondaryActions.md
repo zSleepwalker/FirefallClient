@@ -302,6 +302,12 @@ vtable entry at raw `0x1870BF0` contains VA `0xECEB70`, mapped to receiver raw
 `0xACDF70`. That wrapper calls `0x368EA0` with the address of message `+0x30`,
 the QWORD at `+0x28`, constant `12`, and duration value `0x3C`.
 
+REA/Ghidra maps receiver VA `0xECEB70` to file offset `0xACDF70` and helper
+VA `0x769AA0` to file offset `0x368EA0`. Its pseudocode corroborates the
+wrapper arguments: message `+0x30`, DWORDs at `+0x28/+0x2C`, `0xC`, and
+`0x3C`. It does not independently verify the shared helper's deeper branches
+or callback semantics.
+
 The shared helper treats the bytes at `+0x30/+0x34/+0x38` as three floats,
 updates position-related state when manager byte `+0xE1` is set, and can
 compute their Euclidean distance from the global vector at VAs
