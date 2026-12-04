@@ -432,7 +432,7 @@ Coordinator follow-up also checked the UI payload producer gate against the pinn
 
 Coordinator Ghidra also cross-checked the 16-byte append/growth chain against the active sample. Append helper VA `0x1097F80` maps to raw `0xC97380` (`ev_65d9613469518ff5306c6cb598afd82981fe3da5bdc05fd55adbb403ea473bd6`); pseudocode `ev_2a0698c6aa2c63dc0561ce7f6b35f867bae49ad4ded7cee00fce6f62060fad79` and assembly `ev_42489f38f8c93ee59ff467e4af5583df182722ff75d54127881d46bebdc6ae36` confirm the `[begin,end,capacity]` pointer fields, alias-range test, 16-byte-down alignment/rebase after growth, conditional four-DWORD copy, and unconditional `end += 0x10`. Capacity helper VA `0x10984F0` maps to raw `0xC978F0` (`ev_6f4f9ce5eaa8788e61817039ab0db0330924421e863ecea24d7f53d3ea101186`); pseudocode `ev_a367109b97678477c584fef97310d537041268856f0287dfc320faa1caafa970` confirms the used-count limit and growth arithmetic. Its growth helper VA `0x1098BA0` maps to raw `0xC97FA0` (`ev_18453cbae32995f02c0e2e375784b3fdaca54ffbb7553238f1672c8ca3d2a298`); pseudocode `ev_dfe5396578fb74cb301cf1bbda59751f9003d77be89766e35646f9d80c4ecf7a` and assembly `ev_0a7803f4e3f15a9371546f01c2637a3887419c86416b5125e8f148b8d00251d1` confirm the count bound, `count << 4` allocator request, zero-result `_Xbad_alloc` call, and subsequent pointer-field updates if control reaches them. The size allocator wrapper VA `0x16B8BB0` maps to raw `0x12B7FB0` (`ev_65997a82ab2a10939b5239e76fefcb75879b4649863c04ff927abc0000ce00a7`); pseudocode `ev_c4967622a2a72cdf9791bd901ae33ccffd83a606dcb26ed34126a4c86759d4c0` and assembly `ev_b8334243cdb689c4f739ffd9c7a4c7de673fdeb15a4b322eea95d4101e0eeb01` show it calls size-based allocator VA `0x16C9620` / raw `0x12C8A20` and a diagnostic on a null result. This corroborates the documented static sequence, not valid pointers, successful allocation, external helper behavior, or ownership.
 
-Next pass: continue with the remaining partial UI payload claims in this document and `docs/StartupUiManager.md`, especially the post-append recursive callers, then work through the remaining units using the session's generated audit-coverage tracker and evidence ledger. The regenerated tracker currently covers 1,245 units: 998 unchecked, 247 partial, 0 complete. This is a static audit; do not promote callback, allocator, ownership, or runtime semantics without evidence that establishes them.
+Next pass: continue with the remaining partial UI payload claims in this document and `docs/StartupUiManager.md`, especially the post-append recursive callers, then work through the remaining units using the session's generated audit-coverage tracker and evidence ledger. Regenerate the tracker after documentation changes; it deliberately emits no complete statuses. This is a static audit; do not promote callback, allocator, ownership, or runtime semantics without evidence that establishes them.
 
 ## ClientApi round 25: signature header key
 
@@ -678,6 +678,54 @@ a comparable pair because Luna could not access the binary outside its
 workspace. Use MAI Code 2 Flash for future subagents when the assigned work is
 comparable; retain Luna only where the comparison condition is not met or the
 task needs a different capability.
+
+## Live continuation: hotfix HTTP fetcher
+
+Coordinator REA/Ghidra and IDA verified the Round 7 hotfix route against the
+pinned active sample (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+Correct `.text` mapping is raw + `0x400C00`: raw `0x388330` maps to VA
+`0x788F30`, and raw `0x388BD0` maps to VA `0x7897D0`. The earlier proposed VA
+`0x7887D0` was an address-arithmetic error.
+
+At raw `0x388330`, IDA disassembly confirms the `http://` comparison and calls
+to `0x388BD0` / `0x388800`; Ghidra pseudocode independently shows the
+7-byte `strncmp`. The HTTP routine spans raw `0x388BD0` through the
+`RET 0x10` at `0x389003` (Ghidra VA `0x7897D0` through `0x789C03`).
+Ghidra listing/pseudocode plus IDA disassembly confirm the readiness check,
+request creation, callback attachment, 100 ms-to-5000 ms wait-interval ramp
+(then repeated at 5000 ms), status-200
+and nonempty-body gates, optional 16-byte digest comparison, `wb` output in
+0x2000-byte chunks, close, and `_wunlink` on short writes. The direct calls
+include raw `0x3843F0` (request constructor), `0xBC39B0` (readiness helper),
+`0xBC43C0` / `0xBC4550` (request submission/pump helpers), `0x12F14A0`
+(digest helper), `0x12BA030` (UTF-8-to-wide `_wfopen` wrapper), and
+`0x12B76A0` (`_wunlink` wrapper). The digest chain seeds the standard MD5
+state and performs block buffering/padding; the compression transform at
+`0x170D150` remains unanalyzed.
+
+Evidence: route selector Ghidra parent/view
+`ev_7631120d5a731d3b789f94787f5d3c604e4d8ec7c6e50a075d0bee5d8e864b4c` /
+`ev_431bc16951057fcf5b8a0bfc365bce98da1d0b128eadb00e80920245f363f011`;
+HTTP route pseudocode/assembly
+`ev_0f9d689d9c6758e60ec348bb2e88c261be64cacff416a5bcd7b2037ba6edbe14` /
+`ev_16a4b5d80662a39a0259c38344150602071d2306ed565a1b5594e8bbd2d57d8e` /
+`ev_cb625070e07979bd9a9f72c38fb468f03794f589eb81d24dc6f70022edd4348d`.
+Helper pseudocode IDs are recorded in `docs/StartupConfig.md` Round 7. These
+are static observations; HTTP outcomes, callback behavior and runtime file
+effects were not observed.
+
+The paired Luna/MAI HTTP reports did not provide a fair model comparison:
+Luna could not access the target or REA/IDA, while MAI used local byte and
+Capstone inspection. The coordinator's direct providers resolved the fetcher
+claims; do not treat either subagent report as independent provider
+corroboration or change the subagent model preference from this pair.
+
+Next pass: continue the remaining StartupConfig unknowns (hotfix.ini schema,
+base URL source and the unfinished `0x386D90` path), then resume the broader
+coverage tracker. The session-only generator in the session's `files`
+directory documents regeneration; its counts are inventory status, not
+evidence that the audit is complete.
 
 ## Archived research notes
 
