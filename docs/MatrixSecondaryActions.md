@@ -406,6 +406,12 @@ case. The receiver nevertheless reads a DWORD at `+0x28` (four bytes beyond
 the allocation) and a Boolean byte at `+0x38` (17 bytes beyond its end). These
 are static extent mismatches, not proof of actual runtime capacity or impact.
 
+REA/Ghidra maps receiver VA `0xECEBC0` to file offset `0xACDFC0` and helper
+VA `0x866940` to file offset `0x465D40`. Its pseudocode corroborates the
+global manager-pointer guard and helper arguments: key DWORD at `+0x28`,
+constant `0xC`, manager pointer, and Boolean normalization of byte `+0x38`.
+It does not independently establish the helper's manager-entry semantics.
+
 ### Selector 0x6E: `CurrentPoseUpdate`
 
 Entry27 maps selector `0x6E` to VA `0xC1E054` / raw case `0x81D454`. It
