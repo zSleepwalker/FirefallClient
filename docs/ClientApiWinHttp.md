@@ -99,42 +99,73 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 22: ClientApi request signatures
 
 ## Observed
-- Builder `0x12E4100` applies the CryptoAPI SHA-1 construction to the inner
-  query twice, with separate keys from object fields at `+0x3C` and `+0x40`.
-  The helper at `0x12EEAD0` hashes keys longer than 64 bytes, zero-pads the
-  key block, and hashes its XOR-with-`0x36` inner pad. `0x12EECF0` appends the
-  query bytes. `0x12EED70` completes the inner SHA-1 digest, hashes the
-  key-block XOR `0x5C` plus that digest, and obtains the outer digest.
+- Code coordinates in this round are flat IDA/raw file offsets. The hex table
+  operand is PE VA `0x1C58590`, which maps to raw `0x1857190`; the mapped bytes
+  are `0123456789abcdef`.
+- Builder `0x12E4100` enters a CryptoAPI SHA-1 construction using the key
+  pointer at object `+0x3C`; a null pointer is replaced with the empty-string
+  buffer and length zero before the helper call. The helper reports a null or
+  shorter-than-eight-byte key, but whether that reporter returns is unknown.
+  It enters a second construction using `+0x40` only when that pointer is
+  nonnull and its measured length is nonzero. Otherwise, the second digest
+  buffer remains initialized empty and is passed as the third `%s` field.
+  Import evidence identifies `CryptCreateHash`, `CryptHashData`,
+  `CryptGetHashParam`, and `CryptDestroyHash`; the hash-algorithm argument is
+  `0x8004` (CALG_SHA1). Helper `0x12EEAD0` reduces keys longer than 64 bytes
+  to the 20-byte hash, zero-pads the key block, then hashes its XOR-with-`0x36`
+  inner pad. `0x12EECF0` appends the query bytes. `0x12EED70` completes the
+  inner SHA-1 digest, hashes the key-block XOR `0x5C` plus that digest, and
+  obtains the outer digest.
 - `0x12EE800` converts each 20-byte digest to 40 lowercase hexadecimal
   characters using the table at VA `0x1C58590`. The two strings become the
   first and third fields of `"Red5 %s %s %s"`, surrounding the query.
-  `CaptureClientApiRequestSignature` models the byte-level HMAC-SHA1 and
-  lowercase-hex conversion; a known-vector test and sample import/table guards
-  cover the model.
+  `CaptureClientApiRequestSignature` models byte-level HMAC-SHA1 and
+  lowercase-hex conversion. Its known-vector test uses synthetic inputs; the
+  import/table guards inspect the separate `FirefallClient.exe.original`,
+  not the pinned active executable.
 
 ## Unresolved
-- The source and semantics of both signing keys, including whether either can
-  be absent, and the native text encoding used when hashing the query remain
-  unresolved.
+- Runtime sources and semantics of both signing keys, whether the `+0x3C`
+  empty/short-key path is reached, whether its diagnostic returns, and the
+  native text encoding used when hashing the query remain unresolved. The
+  `+0x40` second construction is explicitly gated by a nonnull pointer and
+  nonzero measured length; its runtime source remains unknown.
 
 # Round 25: ClientApi signature header key
 
 ## Observed
-- `0xBC1990` inserts the string produced by `0x12E4100` into the request map
-  at `this+0x20` using key VA `0x1BB5328`. The PE-mapped sample string is
-  `"X-Red5-Signature"`, now modeled as
-  `ClientApiRequestSignatureHeaderName`.
+- Active-sample Ghidra pseudocode and assembly for VA `0xFC2590` (raw
+  `0xBC1990` under the repository's `.text` mapping) show the request value
+  being built by `0x16E4D00`, key VA `0x1BB5328` passed to the string helper,
+  and a map lookup/insert using the head at `this+0x20`. The returned value
+  slot is conditionally replaced with the new signature. Ghidra's source
+  mapping places the key bytes at raw file offset `0x017B3F28`, where the
+  literal is `"X-Red5-Signature"`; it is modeled as
+  `ClientApiRequestSignatureHeaderName`. Evidence:
+  `ev_9209cc2e507772fe2f38e5c16bc209f4b63be89ca8f8178a32f460fb2e1abf2d`,
+  `ev_372434fcd356e70b2347ca8acd045ef197b5cf6f3cecb1575d7006ce970c7a8c`,
+  `ev_235273ce9f1ec65afe5632d37560a4859f96ee609440c08be46e15122e506c68`,
+  and `ev_c7ca3bed052a06c88b23d76d672e9fc0af3acb77afe13d18f6033397ed4315e4`.
 - The header-shaped key supports interpreting the signed query as an HTTP
-  request header. `ClientApi_PumpRequestWorker` traverses a name/value tree,
-  formats each pair as `"%s: %s\r\n"`, and calls
-  `WinHttpAddRequestHeaders`; a separate call adds the `Content-Type` header.
-  `CaptureClientApiRequestHeaderLine` models the map-entry format, and
-  CompanionTools checks the native format, imports, and both worker callsites.
+  request header. Coordinator Ghidra confirms
+  `ClientApi_PumpRequestWorker` calls through slot `0x1AC4CF4` at worker VAs
+  `0xFC3C69` and `0xFC3D7E`
+  (`ev_ad69c04b9939bd921e7b35a9a97d30ba707573a0be403fb30bdc8b0404e9bce3`,
+  `ev_942fc070a17de6c6dcc80284beeb04a6c547db8ddba294cad9987c9270c0c904`).
+  The pinned PE import table identifies the slot as
+  `WINHTTP.dll!WinHttpAddRequestHeaders` (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`),
+  and Ghidra's string inventory identifies VA `0x1C736C8` as
+  `"%s: %s\r\n"` (`ev_3ed3f8b5d41a5f9356f8c4cd7ed6644831719443b10e96ca3ae8ec2f3cc7dd8d`).
+  The agent's bounded local observations and the CompanionTools binary
+  guards independently describe both worker callsites, but those guards load
+  `FirefallClient.exe.original`, not the pinned active sample.
+  `CaptureClientApiRequestHeaderLine` models the map-entry format.
 
 ## Unresolved
 - The worker tree's precise relation to the map object at `request+0x20` is
   inferred from the matching name/value layout and store path; a full request
-  object type has not been reconstructed.
+  object type has not been reconstructed. Runtime header submission and
+  callback/network outcomes were not observed.
 
 # Round 26: ClientApi request timer defaults
 

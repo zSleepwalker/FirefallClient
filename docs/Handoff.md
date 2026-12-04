@@ -325,6 +325,126 @@ addresses returns no string, so use the mapped file offsets. The agents had no
 REA/IDA tools; their reports are supporting static observations, not live
 provider verification. No target execution or modification occurred.
 
+## Live continuation: ClientApi round 22
+
+IDA pseudocode for builder raw `0x12E4100` shows the first HMAC path using
+object field `+0x3C`, then a second path using `+0x40` only when its pointer
+and measured length are nonzero. REA/Ghidra independently maps VA `0x16E4D00`
+to raw `0x12E4100` (`ev_9c0e9cab8fa02018bc337df06097ae7e6117ea460a87914cc9869f056099840a`);
+its builder pseudocode (`ev_24b2e241c44ed080889d8cfb540d403f9e3ef173ffad58761f542e932bb856e7`)
+shows the same optional second-key branch and `"Red5 %s %s %s"` wrapper. A null
+first-key pointer is replaced with the empty-string buffer and length zero
+before the helper call. The second digest buffer is initialized empty and
+remains so when the `+0x40` branch is skipped.
+
+Ghidra helper pseudocode supports the construction: `0x16EF6D0`
+(`ev_87bf026e43868381530d09562854dc83f52204b5171e45f95b8e9edb21c2d0a6`)
+normalizes keys longer than 64 bytes with SHA-1, forms the inner `0x36` pad,
+and creates a SHA-1 hash; `0x16EF8F0`
+(`ev_c42ff01a46bd54eb0de9f82b46f739e6145d80ca65fbebc38bee6c252727ef9b`)
+feeds query bytes; `0x16EF970`
+(`ev_753f3aaceb25455eb6a51e75ba5701ebb7bf7ec8568ebbed56e329b0da315449`)
+finishes the inner digest and hashes the outer `0x5C` pad plus the 20-byte
+inner digest; `0x16EF400`
+(`ev_b689500f0d9b300bb72621f478c0bbb3301ec7583bdb1fdb901fd7389cf88269`)
+converts 20 bytes to 40 lowercase hex digits. The key helper emits a diagnostic
+for null/short input, but whether that reporter returns is not established.
+Active-file PE import Evidence
+`ev_1f7b34da09dc9c75fc4db724dfad1842e2be8b52ef85512a67e28a98213b8e09`
+identifies the ADVAPI32 imports at VAs `0x1AC4038`, `0x1AC402C`, `0x1AC4010`,
+and `0x1AC4030`. The 20-byte digest formatter uses VA table `0x1C58590`,
+mapped to raw `0x1857190` (`ev_819cfd05cf3e3f9ccababf10a43e7298883a80fef0a3dc252ba8265c990ac003`);
+IDA reads `0123456789abcdef` there. Runtime key sources/values, whether the
+first-key empty/short path is reached, reporter behavior, native query encoding,
+and runtime behavior remain unknown. The synthetic known-vector test validates
+only the managed HMAC projection; binary import/table guards target
+`FirefallClient.exe.original`, not the pinned active sample.
+
+## Agent audit relay: Startup UI manager and shader pool reset
+
+Two MAI Code 2 Flash reverse-engineering reports checked nonoverlapping
+documentation scopes against the pinned active executable, both confirming
+its size and SHA-256. The UI-manager pass covered `docs/StartupUiManager.md`
+lines 3–40; the shader-pool pass covered `docs/StartupShaderPools.md` lines
+61–101. Both agents reported that REA/IDA were unavailable to them, so their
+local PE/disassembly and byte observations are supporting evidence, not live
+provider verification; neither modified repository files or ran tests.
+
+The UI-manager report supports the constructor/initializer byte gates,
+descriptor callback/store sequence, cursor state/cache predicates, and
+old-pair callback-gate slices. It leaves caller reachability, callback/API
+outcomes, and object lifetime unresolved; some nested traversal/payload
+details were not fully re-disassembled in its bounded pass. The shader-pool
+report supports the documented function-entry bytes, arithmetic and dispatch
+boundaries, reset callback call shape, and storage/helper sequences. It
+explicitly does not establish allocator/reporter return behavior, callback
+targets or effects,
+memory validity, ownership, thread safety, or whole-loop termination.
+Continue coordinator REA verification before treating either report as
+complete; no audit unit is certified complete by these reports.
+
+Coordinator Ghidra has now cross-checked the UI initializer: VA `0xFFBF10`
+maps to raw `0xBFB310` (`ev_200ded2b1b64d62db6f044a0d7fcdf68a63dc62d011411d74eb687a2cb3d9676`),
+and pseudocode (`ev_da8ec2556711b1fae71cc8b3b30b19999824a2d2c00c924ead94ece57778cd28`)
+shows the vtable `+4` guard, partial-ready `+0x671` write, descriptor callback
+through slot `+0x30`, store at `+0xA08`, state-sync slot `+0xB0`, and ready
+write at `+0x672`. For the shader singleton destructor, Ghidra maps VA
+`0x16CCE80` to raw `0x12CC280` (`ev_5827924860421c133fb93812556ec3ece055795f2698c568392a9f40dda1e803`);
+its pseudocode (`ev_5993d20ffdb872e776cc84495bfaca70e1f8533270c9671669bb5928aee3fe63`)
+confirms vptr replacement and `+8/+0xC` clears. Its helper target VA
+`0x16C9960` maps to raw `0x12C8D60`
+(`ev_d7c383962d8c9a02d83d1514f64dff28d1d35689584d4aa52dc9decbd5bf0e8f`);
+helper pseudocode `ev_29308e586b60fccdf6bc9bf2d173609a3024a5b3ec240411763e1b56155303bd`
+shows `VirtualQuery`/`VirtualFree` and abort paths. Ghidra flags this call
+target no-return at the destructor callsite, while the agent's raw-byte pass
+reports a following `RET 4`; treat deletion-path completion as unresolved.
+The shader paragraph was corrected to avoid claiming allocator identity or a
+proven deleting-path return. The rest of both agent scopes still needs
+coordinator-level verification.
+
+The UI-manager report's `0x30B1B4` pointer-arithmetic claim is now verified
+and corrected to identify distinct instructions: Ghidra's containing-function
+resolution places VA `0x70BB50` around the raw `0x30B1B4` sequence
+(`ev_8edcfd6ca0adb5d525fbf5642ffa4326bfa43afd8905035b3bd48d08cdb14b4f`).
+Instruction Evidence `ev_7ae0dd4c90e2894e7f568c5b87ac312de2966acd83aa91b66f85618b223e88a6`
+shows an indirect call at raw `0x30B1B4`, followed by `ADD EAX, 0x48` at raw
+`0x30B1D8`; the adjusted pointer is pushed as an argument to a later virtual
+call. The concrete source object and its semantics remain unresolved.
+
+## ClientApi round 25: signature header key
+
+The MAI Code 2 Flash report checked `docs/ClientApiWinHttp.md:134–147`
+against the pinned 40,197,848-byte sample
+(`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+The agent had no REA/Ghidra/IDA access and did not run tests, so its local
+byte observations remain supporting evidence. Coordinator Ghidra then
+verified VA `0xFC2590` as the active-sample function corresponding to raw
+`0xBC1990`: pseudocode and assembly show the HMAC builder result, key VA
+`0x1BB5328`, and lookup/insert through the map head at `this+0x20`, followed
+by replacing the returned value slot. Evidence:
+`ev_9209cc2e507772fe2f38e5c16bc209f4b63be89ca8f8178a32f460fb2e1abf2d`
+and `ev_372434fcd356e70b2347ca8acd045ef197b5cf6f3cecb1575d7006ce970c7a8c`.
+Ghidra's source mapping resolves key VA `0x1BB5328` to raw file offset
+`0x017B3F28` (`ev_c7ca3bed052a06c88b23d76d672e9fc0af3acb77afe13d18f6033397ed4315e4`),
+and the decompiled literal is `"X-Red5-Signature"`. Helper pseudocode
+`ev_235273ce9f1ec65afe5632d37560a4859f96ee609440c08be46e15122e506c68`
+supports the tree lookup/insert interpretation.
+
+For `ClientApi_PumpRequestWorker`, coordinator Ghidra confirms the two
+indirect calls through slot `0x1AC4CF4` at VA `0xFC3C69` and `0xFC3D7E`
+(`ev_ad69c04b9939bd921e7b35a9a97d30ba707573a0be403fb30bdc8b0404e9bce3`,
+`ev_942fc070a17de6c6dcc80284beeb04a6c547db8ddba294cad9987c9270c0c904`).
+The pinned PE import-table inspection identifies that slot as
+`WINHTTP.dll!WinHttpAddRequestHeaders`
+(`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`),
+and Ghidra's string inventory identifies VA `0x1C736C8` as `"%s: %s\r\n"`
+(`ev_3ed3f8b5d41a5f9356f8c4cd7ed6644831719443b10e96ca3ae8ec2f3cc7dd8d`).
+The agent's bounded local observations and repository guards independently
+describe these callsites and formatting; those guards target
+`FirefallClient.exe.original`, not the pinned active file. Worker-tree
+identity with the `request+0x20` map, complete request-object layout, and
+runtime header/network outcomes remain unresolved.
+
 ## Current dispatcher/parser suffix review
 
 New reviewed coverage now includes:
