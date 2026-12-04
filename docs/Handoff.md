@@ -177,6 +177,12 @@ batch ledger is in this session's `files\evidence-audit-ledger.md`; it records
 coverage, corrections, unresolved claims and which checks were only inspected.
 If that session artifact is unavailable, reconstruct coverage from the
 committed documentation and binary checks rather than assuming a full audit.
+A delegated reverse-engineering agent could not access REA/Ghidra; its Hotfix
+response summarized existing documentation only and was not treated as fresh
+binary evidence. The coordinator used the connected REA session for this pass.
+The tracker in the session files covers 61 files and 1,262 units: 997
+unchecked, 265 partial, and 0 complete; its JSON revision field is authoritative
+after regeneration.
 
 The active `FirefallClient.exe` is 40,197,848 bytes, SHA-256
 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
