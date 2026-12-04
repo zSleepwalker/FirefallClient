@@ -1290,3 +1290,33 @@ The existing checks cover retry capacities, return/error ordering, selector
 outputs, split failures and unresolved captures. Static analysis does not
 establish actual module-path results, API behavior on a running client, or
 downstream folder enumeration.
+The previously started full Startup.Checks run against the pinned executable
+completed with exit code 0: 6,532 checks passed and none failed. The build
+emitted nullable warning CS8629 at
+`NetworkDispatcherFencedPublicationProjection.cs:385`; no test failure was
+reported.
+
+## Latest focused AssetDB list-writer cross-check
+
+The active IDA MCP instance was `FirefallClient.exe`; the corresponding REA
+session remained bound to the pinned SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Fresh IDA decompilation at raw `0x1318080` shows the add routine calling the
+normalizer at `0x1317AD0`, then inserting through `this[4]` and incrementing
+`this[5]` (the manager offsets `+16` and `+20`). Wrapper `0x38D2B0` passes
+`dword_1DFFF5C` as the manager and calls the add routine. Loader `0x38B310`
+has four direct wrapper call sites at `0x38B4DD`, `0x38B7A4`, `0x38B9C0`,
+and `0x38BA3A`; it also clears the `+8` and `+16` lists under the `+24` lock.
+These raw function offsets independently match the existing Ghidra evidence
+for the `AssetPath`-to-AssetDB-list route:
+`ev_30125cf0ce9a76f42195c66ffab181ede4433d1418587f473bfe2f6a03fa0c02`,
+`ev_32c89bd8c0f70deaa46e3b7fd2126177464848cdbe98c5db0c38680dbd86d535`,
+and `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`.
+
+The global operand `0x1DFFF5C` is a PE VA, not an IDA-flat function address;
+continue to use `docs\BinaryLayout.md` for absolute data-reference mapping.
+Runtime path values, additional writers, the `FilePaths`-to-ordinary-list
+relationship, the on-disk format, and the full name-to-file open path remain
+unresolved. A delegated agent lacked IDA/REA access and contributed no new
+binary evidence; the cross-check above was performed in the coordinator's
+active IDA session.

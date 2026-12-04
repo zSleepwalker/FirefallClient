@@ -10,11 +10,16 @@
 
 ## Interpreted
 - The logger labels two distinct path lists "Ordinary" and "AssetDB", but
-  their lookup order and use by a reader are not established by the logging
-  routine.
+  the later rounds establish that the ordinary-list resolver reads `this+8`
+  and that the `AssetPath` configuration route writes to the AssetDB list at
+  `this+16`. The logger itself does not establish lookup order or file-opening
+  behavior.
 
 ## Unresolved
-- The asset DB file format, the code that populates the two lists, and the name-to-file open path. Not decompiled this round.
+- The on-disk AssetDB format and a complete name-to-file open path remain
+  unresolved. `AssetPath` population of the `this+16` list is established in
+  Round 8; the mapping from `FilePaths` to the ordinary `this+8` list remains
+  unresolved.
 ## Round 7: search roots and file opening (static)
 
 ### Observed
