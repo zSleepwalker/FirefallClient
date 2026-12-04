@@ -7,16 +7,16 @@ the earlier reverse-engineering tasks. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
 comparisons, limitations, and worklist. The current retained REA export is
-`files\firefall-evidence-bundle-audit-latest.json` (331 records, no tracked
+`files\firefall-evidence-bundle-audit-latest.json` (355 records, no tracked
 unknowns). The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,272 bounded units: 998 unchecked, 274
-partial, and 0 complete. Its revision is
-`513b4c16259bfa0b735fff1de01139abd7099c47`. Coverage counts are section-level
-indicators, not verified claim counts; the tracker deliberately does not mark
-sections complete. If these artifacts are unavailable, reconstruct coverage
-rather than assuming the audit is complete.
+currently covers 61 files and 1,273 bounded units: 995 unchecked, 278
+partial, and 0 complete. The tracker revision field records repository HEAD
+at generation time. Coverage counts are section-level indicators, not verified
+claim counts; the tracker deliberately does not mark sections complete. If
+these artifacts are unavailable, reconstruct coverage rather than assuming
+the audit is complete.
 
 ## Latest audit passes: scripting-object teardown and fingerprints
 
@@ -50,8 +50,8 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,272 bounded units (998 unchecked, 274 partial,
-0 complete). The latest retained REA export contains 331 records and no
+tracker covers 61 files and 1,273 bounded units (995 unchecked, 278 partial,
+0 complete). The latest retained REA export contains 355 records and no
 tracked unknowns.
 
 The sorted adapter-address MD5 and Windows-drive storage-serial MD5 units
@@ -70,6 +70,24 @@ emitted nullable warning CS8629 at
 `CapacityFinalCalleeAlternateShiftedFrameGateProjection.cs:222`; no check
 failed. Both fingerprint units remain partial because the broader claims and
 runtime behavior are not fully reconciled.
+
+The legacy Windows-version code in `docs\MatrixCollectionAndSync.md` also
+received a focused static cross-check. Ghidra's VA `0x1680CF0` maps to raw
+`0x12800F0` (dossier `ev_517100f0269b5cc496fad93cbd013f06724686d58efebef09efd58f6617c7bd4`);
+IDA confirms the `GetVersionExW` size/field packing and its mode-zero caller
+passes zero, including service-pack bits. `Startup.Checks` validates the
+projection and binary anchors; no host version API was queried. The broader
+mode-zero descriptor/framing unit remains only partially reconciled.
+
+The adjacent compressed-descriptor path was cross-checked at raw
+`0x11E8910`, `0x1256370`, `0x124BC10`, and builder `0x124E720`. Ghidra
+confirms zlib 1.2.8, default level 6, method 8, window 15, memory 8,
+strategy 0, and flush 4. The version-string VA `0x1C7DF28` maps to file
+offset `0x187CB28` (data mapping is address-specific, unlike the `.text`
+rule); IDA reads `1.2.8` at that offset. Native code appends the original
+length before hashing the compressed bytes plus footer, then appends the
+digest. The synthetic framing check passed; no native compression was run.
+This focused cross-check does not complete the broader mode-zero unit.
 
 The pinned active sample and address-mapping rules are recorded below. A
 different `.original` file must not be used as evidence for it. The current
@@ -358,10 +376,11 @@ REA's first cold Ghidra query exceeded the default 330,000 ms startup deadline.
 After reading the startup-deadline recovery guidance, the runtime budget was
 raised to 1,800,000 ms; the focused receiver query and address mapping then
 returned. The original executable and IDA database were not modified or run.
-Continue the audit from `files\audit-section-coverage.md`; it still reports
-998 unchecked and 237 partial units across 61 files and 1,235 bounded units.
-The increase reflects the added selector 0x75 documentation, not audit
-progress. Do not treat this selector cross-check as completion of the corpus.
+At that earlier checkpoint, `files\audit-section-coverage.md` reported 998
+unchecked and 237 partial units across 61 files and 1,235 bounded units.
+The increase reflected added selector 0x75 documentation, not audit progress.
+The current tracker counts are at the top of this handoff. Do not treat this
+selector cross-check as completion of the corpus.
 Prioritize a bounded partial-unit reconciliation next, then continue the
 remaining unchecked sections; only after the audit is complete should the
 earlier reverse-engineering work resume.
@@ -1158,10 +1177,10 @@ Detailed historical investigation notes are split by original section order:
 - [Handoff archive 14](Handoff-Archive-14.md) (45 KB)
 - [Handoff archive 15](Handoff-Archive-15.md) (55 KB)
 
-## Latest audit checkpoint
+## Earlier audit checkpoint: CrashHandler and UI manager
 
-The latest REA export, `files\firefall-evidence-bundle-audit-latest.json`, contains 309
-records and no tracked unknowns. All 15 Evidence IDs cited in
+At that checkpoint, the REA export `files\firefall-evidence-bundle-audit-latest.json`
+contained 309 records and no tracked unknowns. All 15 Evidence IDs cited in
 `docs/CrashHandler.md` were found in that export. The
 `SetUnhandledExceptionFilter` IAT cross-check now has matching 14-reference
 results from Ghidra and IDA MCP: querying IDA at VA `0x1AC417C` returns the
@@ -1189,10 +1208,10 @@ A bounded repository/check audit of `StartupUiManager.md` and
 `StartupShaderPools.md` found broad projection-level checks for shader reset,
 but no clear dedicated checks for UI-manager initialization, angle correction,
 or concrete append/growth/recursive-range behavior. This was a source/check
-coverage review only, not binary evidence. The audit remains incomplete; the
-current coverage tracker reports 999 unchecked and 271 partial units.
-Continue from those units before resuming the earlier reverse-engineering
-backlog.
+coverage review only, not binary evidence. At that checkpoint, the tracker
+reported 999 unchecked and 271 partial units. The current counts are at the
+top of this handoff. Continue the evidence audit before resuming the earlier
+reverse-engineering backlog.
 
 A separate static UI-manager anchor was found through Ghidra: the
 `.?AVuiManager@@` TypeDescriptor at VA `0x1E2CC90` has class-hierarchy

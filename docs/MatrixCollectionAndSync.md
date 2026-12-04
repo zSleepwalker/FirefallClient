@@ -240,14 +240,35 @@ other packed values greater than60200 map13, other values map0.
 This legacy API result can be compatibility-dependent; it is not a claim
 about the actual host OS, which was not queried.
 
-`0x11E8910` replaces the serialized stream with zlib output (native literal
-version1.2.8, default level-1→6, deflate8, window15, memory8, strategy0,
-finish4), then appends the **original uncompressed byte length** as LE32.
-`0x124BC10` appends MD5 of the compressed bytes **and that length footer**.
-`NativeZlibBufferFraming.AppendLengthAndMd5` reconstructs the framing from
-captured zlib bytes; it does not assume managed compression is byte-identical
-to the native1.2.8 engine. Synthetic independent zlib fixtures are labeled
-as such, not captured game traffic.
+Static audit: Ghidra dossier/pseudocode for VA `0x1680CF0` (raw `0x12800F0`)
+is Evidence `ev_517100f0269b5cc496fad93cbd013f06724686d58efebef09efd58f6617c7bd4` /
+`ev_ce6b8ce763eec42654e76761b93d9cb60e340d13f85c41b8149abcdacd58bcc6`.
+IDA confirms the `GetVersionExW` import at VA `0x1AC42E8`, size 284, packing
+and lookup thresholds; the mode-zero caller at raw `0x124B91D` passes zero,
+so that path includes service-pack bits. `Startup.Checks` covered all twelve
+codes and the binary anchors (6,532 passes, 0 failures). Static only; no host
+API was queried.
+
+`0x11E8910` compresses the serialized vector's `[begin,end)` span through
+`Zlib_CompressIntoOwningByteVector` at raw `0x1256370`, then appends the
+**original uncompressed byte length** as LE32. Ghidra's helper pseudocode
+passes zlib version `"1.2.8"`, level `-1` (mapped by the wrapper to default
+level 6), method 8, window 15, memory 8, strategy 0, and finish/flush 4
+(Evidence `ev_0c408f49b337e62f1576a4d16a3b70fc120f40c3378e8219d86f7ed40b27f22a`,
+`ev_d5f76fe7adecdea8b31fc51c950edb14a422f5d269d1ec34e77454f9a7f923c0`).
+Ghidra maps the version-string VA `0x1C7DF28` to raw file offset
+`0x187CB28`; IDA reads `"1.2.8"` there. This data mapping is distinct from
+the `.text` mapping and must be obtained per address (Evidence
+`ev_7a6c9477c3985b5a6c82d20be7053b62ee7e3bca89def9babe9ba574b9c15256`).
+`0x124BC10` hashes the current vector contents, including the length footer,
+then appends the 16-byte digest. Builder raw `0x124E720` serializes optional
+descriptor fields, compresses, appends MD5, and copies the result on success.
+`NativeZlibBufferFraming.AppendLengthAndMd5` reconstructs framing from
+captured zlib bytes; its passing fixture is synthetic, not captured game
+traffic, and does not claim byte-for-byte equivalence with a managed
+compressor (compression/MD5 Evidence `ev_51f25eb7f057495c5a7b6da6a256c86f7d91a1267132ffa055506d7d24db6efa`,
+`ev_89fea837d49410ebfd3e9a4b434d04e977ab4a22d03cc93d250b3494111ed80b`,
+`ev_2ff0c3bbd614f74cebbb89a9618959fb11911d89f5afce143cce92b81d52ed5b`).
 
 `0x124E010` calls either the explicit provider's+10 function pointer or
 the owner's+28 provider's+10 pointer with the mutable framed buffer and
