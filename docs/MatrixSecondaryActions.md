@@ -83,6 +83,10 @@ per-item effects remain unknown. Both key DWORDs are within the parser's
 requested `0x30`-byte allocation; the parser itself reads only the WORD at
 `+0x28`.
 
+REA/Ghidra independently confirms the receiver's null-context check,
+diagnostic `0x5B`, and continued call to its helper with the address of message
+`+0x28`.
+
 ### Selector 0x67: `Respawned`
 
 Entry20 maps selector `0x67` to VA `0xC1DE71` / raw case `0x81D271`. It
@@ -115,6 +119,12 @@ unknown. For an empty range it instead builds shared text from message
 `+0x28`. After aggregating, it conditionally appends shared text from `+0x2C`
 and a nonzero byte at `+0x8C`, then dispatches event `167`; event semantics are
 unresolved.
+
+REA/Ghidra independently maps receiver VA `0xECD9F0` to file offset
+`0xACCDF0` and corroborates the `0x10`-byte stride, three handled kinds,
+empty-range path, and dispatch value `0xA7` (167). It also observes the literal
+field label `"banner_type"` for the nonzero byte at `+0x8C`; this label alone
+does not establish the field's semantics.
 
 The parser requests only `0x30` bytes and writes the WORD at `+0x28` and bytes
 at `+0x2A/+0x2B`. Thus the receiver's vector begin/end header starts at and
