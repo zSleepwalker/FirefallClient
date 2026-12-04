@@ -491,6 +491,12 @@ looks it up in registry `0x1E5A4F0`; a usable entry is converted to text by
 `0x13122D0` and appended. It dispatches event `239` through the object at
 global `0x1E002B8`, vtable slot `+0xAC`, then releases the payload.
 
+REA/Ghidra maps receiver VA `0xECE400` to file offset `0xACD800`. Its
+pseudocode corroborates the `+0x28/+0x2C` typed value, exposes the literal
+label `"encounterMarkerId"`, reads the optional key at `+0x30`, and dispatches
+event `0xEF` (239). The observed label does not establish the field's full
+semantic meaning.
+
 The parser requests `0xC0` bytes; all receiver reads described here are within
 that allocation. The relationship between the receiver's three DWORD view
 and the parser's conditional record layout, plus the event's meaning, remains
