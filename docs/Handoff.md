@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,273 bounded units: 995 unchecked, 278
+currently covers 61 files and 1,274 bounded units: 995 unchecked, 279
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,273 bounded units (995 unchecked, 278 partial,
+tracker covers 61 files and 1,274 bounded units (995 unchecked, 279 partial,
 0 complete). The latest retained REA export contains 366 records and no
 tracked unknowns.
 
@@ -1243,3 +1243,23 @@ Ghidra's per-address source mappings, matched the RTTI pointer fields at raw
 offsets `0x18CD31C`/`0x18CD38C` and the singleton RTTI fields at
 `0x189762C`/`0x1897838`; no code-level references were established. The
 UI-manager implementation remains an unresolved audit item.
+
+## Latest focused metadata-tail cross-check
+
+The metadata text tail was cross-checked against the same pinned image.
+Ghidra evidence `ev_760bcd050f7305e243a0eb7fe1e4a4b7b8ba8d5893ad7332e7c695f3e9e0b1e0`,
+`ev_ce90f3ea7fd8774d4c2a223856bcaee01839cf982e10d03c9f3d36227cc892e4`,
+`ev_2590333f4cb79b5756003a538bd9e1aac4fa371badf401eb784614c22ddc79c3`,
+and `ev_3747946e8e0c5cdc0db52b2de2e58a51f0c88b7e4b2539d8889a99a3afefbe9c`
+cover Ghidra VAs `0x1674130`, `0x1684320`, `0x1659870`, and `0x1659A90`.
+IDA independently confirms raw offsets `0x1273530`, `0x1283720`,
+`0x1258C70`, and `0x1258E90`. The converter attempts folder aliasing, falls
+back to the original input on no match, applies locale `towlower`, shortens
+only strings over 64 UTF-16 code units to first31 + `...` + last30, then
+encodes strict UTF-8. Valid surrogate pairs combine; malformed pairs take the
+native exception path, with a mismatched pair first diagnosing its following
+code unit. The scalar encoder rejects surrogate values and values above
+`0x10FFFF`; embedded NUL is encoded, with no BOM or trailing terminator.
+These checks corroborate the representation algorithm only: locale-dependent
+mapping, opaque source-field meaning, exception effects, and runtime behavior
+remain unresolved.
