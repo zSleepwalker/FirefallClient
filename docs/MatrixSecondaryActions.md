@@ -36,6 +36,12 @@ The `+0x30` object's returned byte sequence is also traversed, including
 eight-byte reads and special `0xFF` handling; the exact record meaning remains
 unresolved.
 
+REA/Ghidra independently maps receiver VA `0xECD970` to file offset
+`0xACCD70` and confirms the null-context diagnostic followed by a call with
+addresses `+0x28`, `+0x30`, and `+0x40`. Its analysis of helper VA `0xD78350`
+(file offset `0x977750`) reports five unresolved call targets, so it does not
+independently establish every helper path.
+
 The parser requests `0x30` bytes and writes only the WORD at `+0x28`. The
 receiver's `+0x30` object starts at the end of that declared allocation, while
 its `+0x40` object starts `0x10` bytes beyond it; the helper's virtual calls
