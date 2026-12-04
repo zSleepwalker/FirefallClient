@@ -403,13 +403,14 @@ shared parser body does not establish semantic equivalence with selector
 ### Selector 0x5D: `AnimationUpdated`
 
 Entry10 maps selector `0x5D` to VA `0xC1DBAB` / raw case `0x81CFAB`. It
-allocates `0x30` bytes, stores local DWORD `0x65` (role unknown), then calls
-constructor `0x525570` and body reader `0x5F30F0`. The constructor passes
+requests a `0x30`-byte allocation and stores local DWORD `0x65` (role unknown).
+Only the nonnull-allocation path invokes constructor `0x525570`, which passes
 `0x5D` to `0x5A0880` and installs vtable VA `0x1C671D8` (RTTI
-`firefall::Character::AnimationUpdated`). The reader stores a WORD at object
-`+0x28` followed by a byte at `+0x2A`, nominally consuming three input bytes.
-The field meanings remain unknown; the RTTI name does not establish
-animation-related semantics.
+`firefall::Character::AnimationUpdated`). Both null and nonnull paths call
+reader `0x5F30F0` with an object-derived destination; the consequences of a
+failed allocation are unknown. The reader writes a WORD at object `+0x28`
+followed by a byte at `+0x2A`, nominally three bytes. The field meanings remain
+unknown; the RTTI name does not establish animation-related semantics.
 
 #### Selector 0x5D post-parse consumer
 
@@ -419,21 +420,25 @@ vtable entry at raw `0x1870BB8` contains VA `0xECCB40`, mapped to receiver raw
 `0xACBF40`.
 
 The receiver returns when handler context `+8` is null. Otherwise it reads a
-DWORD at context `+8` as the reference counter, then combines that value's
-high 16 bits with the two message WORDs at `+0x28` and `+0x2A`. Each candidate
-is moved by one `0x10000` period when the distance exceeds `0x8000`, producing
-two extended values near the reference counter. These are arithmetic
-observations; the code does not establish whether they represent ticks,
-sequence numbers, or another domain.
+DWORD at context `+8` as the reference counter, then reads WORDs at message
+offsets `+0x2A` and `+0x28`, and bytes at `+0x2C` and `+0x2D`. The `+0x2A`
+WORD includes adjacent `+0x2B`, beyond the three nominal bytes written by the
+parser. The bytes at `+0x2C` and `+0x2D` are not parser-written or
+constructor-initialized in the inspected path. These accesses remain within
+the requested `0x30`-byte allocation. The consumer combines the two WORDs
+with the reference counter's high 16 bits and applies a `0x10000` period
+adjustment when the distance exceeds `0x8000`. These are static arithmetic
+observations; they do not establish runtime delivery or whether the values
+represent ticks, sequence numbers, or another domain.
 
-The receiver forwards the extended pair, message byte `+0x2C`, and a mode
-derived from byte `+0x2D` to relay helper `0x3343B0`. The relay accepts indices
-through 10, modes through 3, and only when its state byte `+6` is zero and
-byte `+5` is nonzero. It selects a 16-byte record at `this + 16*(mode+5)` and
-passes it to queue helper `0x334460`. That helper stores a 16-byte record
-containing the extended pair, the message index byte, and a selected endpoint
-of the pair; the endpoint choice is controlled by relay-state byte `+0x40`.
-The observed write cursor wraps modulo `0xBB8` (3000 records).
+The receiver passes the extended pair, byte `+0x2C`, and a value derived from
+byte `+0x2D` to relay helper `0x3343B0`. The relay accepts indices through 10,
+modes through 3, and only when its state byte `+6` is zero and byte `+5` is
+nonzero. It selects a 16-byte record at `this + 16*(mode+5)` and passes it to
+queue helper `0x334460`. That helper stores a 16-byte record containing the
+extended pair, the message index byte, and a selected endpoint of the pair;
+the endpoint choice is controlled by relay-state byte `+0x40`. The observed
+write cursor wraps modulo `0xBB8` (3000 records).
 
 The RTTI label and WORD/byte locations give no stronger semantic names for
 the transmitted values. Downstream record consumers and the precise domain
@@ -442,8 +447,9 @@ of the extended pair remain unresolved.
 ### Selector 0x5E: `RaiaNPCDebugging`
 
 Entry11 maps selector `0x5E` to VA `0xC1DBFC` / raw case `0x81CFFC`. It
-allocates `0x30` bytes, stores local DWORD `0x66` (role unknown), then calls
-constructor `0x5255F0`. The constructor passes `0x5E` to `0x5A08F0`, installs
+requests a `0x30`-byte allocation and stores local DWORD `0x66` (role unknown).
+Only the nonnull-allocation path invokes constructor `0x5255F0`. The constructor
+passes `0x5E` to `0x5A08F0`, installs
 vtable VA `0x1C671B8` (RTTI `firefall::Character::RaiaNPCDebugging`), and
 zeros object field `+0x28`.
 
@@ -451,9 +457,12 @@ The case branches to shared reader setup `0x81FB27`. The caller passes the
 input stream and the address of object `+0x28` to helper `0x12EE010`, also
 documented as the SDB block-name reader in `src/Serialization/README.md`.
 That helper consumes raw bytes through and including the first NUL, copies
-the preceding bytes into the shared-text field, and reads in chunks of at
-most `0x100` bytes using a `0x104`-byte temporary buffer. The chunk size is
-not an established total-string limit; no overall maximum or encoding is
+the preceding bytes into the shared-text field, and scans at most `0x100`
+bytes per pass; this is not an established total-string limit. The managed
+`SharedTextTemporaryBufferByteCount = 0x104` constant documents a buffer size,
+but the inspected active accesses do not establish that `0x104` bytes are used.
+The allocation-null path also reaches the reader with an object-derived
+destination; the consequences are unknown. No overall maximum or encoding is
 proven. The field’s text meaning remains unknown, and the RTTI name does not
 establish NPC-debugging semantics.
 
@@ -464,22 +473,24 @@ The outer handler switch maps selector `0x5E` through VA `0xC1D1DA` / raw case
 raw `0x1870BBC` contains VA `0xECCBE0`, mapped to receiver raw `0xACBFE0`.
 That receiver checks handler-context pointer `+8`, reads a counter through
 context `+8`, and consumes five WORDs at message offsets `+0x28`, `+0x2A`,
-`+0x2C`, `+0x2E`, and `+0x30`. Each value is extended around the same
-reference counter using the same `0x10000` wrap period and `0x8000` half-range
-seen in selector `0x5D`. Under gates on global state `0x1E0004C`, the receiver
-converts five signed differences to floats and passes them to `0x481430` with
-five distinct state/output locations.
+`+0x2C`, `+0x2E`, and `+0x30`; it loads `+0x2C` twice, for six WORD loads total.
+For the first three distinct WORDs, it applies wrap adjustment and subtraction
+relative to the counter. For the final two, it uses zero-extension followed by
+direct integer-to-float conversion, with no observed wrap adjustment or
+subtraction. Under gates on global state `0x1E0004C`, it makes five calls to
+`0x481430` with distinct state/output locations.
 
-This is a static parser/consumer mismatch: the selector-`0x5E` parser allocates
+This is a static parser/consumer mismatch: the selector-`0x5E` parser requests
 `0x30` bytes and reads one NUL-terminated shared-text field into `+0x28`,
 whereas this consumer treats the same message as at least five WORDs through
-`+0x30` (read end `+0x32`). The receiver's final WORD therefore extends two
-bytes past the declared allocation. The parser supplies a text field rather
-than five explicit WORD values; whether that field's storage overlaps the
-receiver's other WORD reads is unresolved. The constructor initializes base
-fields only through `+0x24`; whether the allocator initializes the remaining
-portion is not established. Do not assign semantics to these conflicting
-fields or infer runtime impact from the static mismatch alone.
+`+0x30` (read end `+0x32`), two bytes beyond the requested allocation. This is
+a static size discrepancy; runtime consequences are unknown. The parser
+supplies a text field rather than five explicit WORD values; whether that
+field's storage overlaps the receiver's other WORD reads is unresolved. The
+constructor initializes base fields only through `+0x24`; whether the
+allocator initializes the remaining portion is not established. Do not assign
+semantics to these conflicting fields or infer runtime impact from the static
+mismatch alone.
 
 ### Selector 0x5F: `WeaponProjectileFired`
 
@@ -514,11 +525,15 @@ location when global state `0x1E0004C` has byte `+4` set and byte `+5` clear.
 The parsed layout does not provide 13 WORD values: its fixed prefix is four
 WORDs, followed by a gate byte and an optional three-WORD tail. Its maximum
 body length is 15 bytes, and the allocated object is `0x38` bytes. The
-receiver's last WORD at `+0x40` reads through `+0x41`, ten bytes beyond that
-allocation; its `+0x38..+0x40` WORD reads are beyond the declared object too.
-Whether allocator padding or adjacent storage changes runtime consequences is
-not established. Preserve this as a static parser/consumer extent mismatch,
-not a runtime conclusion or an inferred projectile schema.
+receiver's WORD at `+0x30` spans the parser's one-byte marker and adjacent
+`+0x31`, which is not written by the inspected base/derived constructors or
+reader. Reads at `+0x32`, `+0x34`, and `+0x36` overlap the optional tail, which
+is populated only on the nonzero-gate path. The WORD at `+0x40` reads through
+`+0x41`, ten bytes beyond the allocation; its `+0x38..+0x40` WORD reads are
+also beyond the declared object. Whether allocator padding or adjacent storage
+changes runtime consequences is not established. Preserve this as a static
+parser/consumer extent mismatch, not a runtime conclusion or an inferred
+projectile schema.
 
 ### Selector 0x60: `AbilityProjectileFired`
 
@@ -555,8 +570,12 @@ and output-state offset; those identifiers are recorded in
 
 The receiver does not consume the parser's remaining four WORDs, its later
 DWORD/byte fields, or its optional QWORD as metrics. The input field meanings
-and metric descriptor semantics remain unknown; neither the RTTI name nor
-these downstream uses establish ability-projectile semantics.
+remain unknown. For the four calls, the observed descriptor/output-state
+offset pairs are `0x1DFABF0`/`+0x38C`, `0x1DFAC10`/`+0x39C`,
+`0x1DFAC30`/`+0x3AC`, and `0x1DFAC50`/`+0x3BC`; the global gate is tested
+separately for each value. These call arguments do not establish metric
+semantics, and neither the RTTI name nor downstream uses establish
+ability-projectile semantics.
 
 ### Selector 0x61: `ProjectileHitReported`
 

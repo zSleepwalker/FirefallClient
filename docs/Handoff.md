@@ -1,6 +1,6 @@
 # Reverse-engineering handoff
 
-## Evidence audit handoff (December 3)
+## Evidence audit handoff (December 4)
 
 The audit remains **incomplete**. Finish the evidence audit before resuming
 the earlier reverse-engineering tasks. The session artifacts
@@ -12,11 +12,14 @@ mark sections complete. If these artifacts are unavailable, reconstruct
 coverage rather than assuming the audit is complete.
 
 The pinned active sample and address-mapping rules are recorded below. A
-different `.original` file must not be used as evidence for it. IDA MCP's
-health probe failed to initialize its transport in this session; several
-agents had no external-file access, so their source-only comparisons are
-explicitly distinguished from independently hash-verified native reads.
-Do not execute the sample or modify the executable or IDB.
+different `.original` file must not be used as evidence for it. The current
+IDA MCP health probe and survey confirmed the active `FirefallClient.exe`
+database and pinned SHA-256. Its IDB presents one flat segment at base zero;
+direct IDA addresses in this pass are file offsets, not loaded PE VAs. REA's
+Ghidra import timed out at both 330,000 ms and 900,000 ms; no out-of-memory
+failure was confirmed. Use the connected IDA MCP for focused read-only
+inspection rather than repeating an unchanged Ghidra startup. Do not execute
+the sample or modify the executable or IDB.
 
 Recent committed corrections include case 12's owner-count/map comparison
 model (`db854a5`), conditional Vehicle selector evidence (`11ee3f8`,
@@ -31,12 +34,16 @@ on the documented static receiver-adjusted path; the managed null rejection
 is a precondition, not a reconstruction of native failure behavior.
 
 Recent bounded evidence covers World chat identity inputs, UI initialization
-and angle correction, and selected Matrix messages 35 and 38–55. The message
-41/42/45 chunked readers and text-helper continuation were checked statically;
-native malformed-input and refill behavior remains unknown. Some model checks
-were inspected but not run. The character observer gates and primary
-secondary-selector dispatch still need independent binary verification;
-their source-only agent reports are recorded in the ledger.
+and angle correction, selected Matrix messages 35 and 38–68, and combat
+selectors 0x5D–0x60. The 0x5D/0x5E docs now distinguish allocation-failure
+paths, field-width mismatches, and the 0x5E conversion split. Focused IDA reads
+confirmed the 0x5F parser helper/consumer field extents and the 0x60 consumer's
+four independently gated metric calls; the 0x5F parser dispatcher route was
+not re-derived in this pass. Native malformed-input and refill behavior,
+runtime delivery, and field semantics remain unknown. Some model checks were
+inspected but not run. A two-model trial was inconclusive: GPT-6 Luna agents
+lacked IDA MCP access while MAI Code 2 Flash agents had it, so retain GPT-6
+Luna as the default until both models can be compared with the same tools.
 
 ## Evidence audit handoff (November 21)
 
@@ -51,10 +58,12 @@ committed documentation and binary checks rather than assuming a full audit.
 The active `FirefallClient.exe` is 40,197,848 bytes, SHA-256
 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
 The separately hashed `.original` is not interchangeable. Code VAs in the
-audited `.text` ranges map to raw offsets by `+0x400C00`; use PE section
-mapping for other regions. Analysis was read-only: do not infer runtime
-execution, indirect-call effects, successful returns or historical IDA
-provenance from byte matches or synthetic projections.
+audited `.text` ranges are computed as `raw file offset + 0x400C00`; use PE
+section mapping for other regions. The current IDA database uses a flat
+file-offset segment at base zero, so IDA EAs in this pass are not those loaded
+PE VAs. Analysis was read-only: do not infer runtime execution, indirect-call
+effects, successful returns or historical IDA provenance from byte matches
+or synthetic projections.
 
 Audited batches include parser and IOCP receive paths; packet admission,
 outgoing fragments and SDB conversions; AssetDB, INI and hotfix paths; and
