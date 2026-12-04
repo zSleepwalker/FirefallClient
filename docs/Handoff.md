@@ -7,13 +7,13 @@ the earlier reverse-engineering tasks. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
 comparisons, limitations, and worklist. The current retained REA export is
-`files\firefall-evidence-bundle-audit-latest.json` (366 records, no tracked
+`files\firefall-evidence-bundle-audit-latest.json` (384 records, no tracked
 unknowns; four retained-closure links point to missing Evidence
 `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`).
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,274 bounded units: 995 unchecked, 279
+currently covers 61 files and 1,275 bounded units: 995 unchecked, 280
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,8 +52,8 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,274 bounded units (995 unchecked, 279 partial,
-0 complete). The latest retained REA export contains 366 records and no
+tracker covers 61 files and 1,275 bounded units (995 unchecked, 280 partial,
+0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
 The sorted adapter-address MD5 and Windows-drive storage-serial MD5 units
@@ -1263,3 +1263,30 @@ code unit. The scalar encoder rejects surrogate values and values above
 These checks corroborate the representation algorithm only: locale-dependent
 mapping, opaque source-field meaning, exception effects, and runtime behavior
 remain unresolved.
+
+## Latest focused module-path provider cross-check
+
+The adjacent module-path provider was cross-checked against the pinned image.
+Ghidra evidence `ev_fded775dbc5d841201e36b8f41d3e6093ab5d2d9b1aef30c3a1b51f05a04b0a2`
+and `ev_ce052d35e0915bd3e1407215a778add3559460b376e1604434e1563d01d9d578`
+cover VAs `0x166D7D0` and `0x166E5E0`; full pseudocode views are
+`ev_d19030cbbaf70cc590ff97db0b2b4e5b45c9889a154763f18f3a00b5e19ce82d`
+and `ev_e1a628d27be7437d6a380882b2930a475cfeed8f8f94ad43187fe90437fece29`.
+IDA independently confirms raw offsets `0x126CBD0` and `0x126D9E0`.
+The 16 bytes at raw `0x126CEE0` are four little-endian DWORDs containing
+PE VAs `0x166DA53`, `0x166D9EF`, `0x166DA01`, and `0x166DA27`; these map to
+the four IDA-flat switch targets listed in `docs\MatrixCollectionAndSync.md`.
+`GetModuleFileNameW(NULL, ...)` begins with 260 UTF-16 units and retries
+whenever the subsequent `GetLastError()` is 122, regardless of the return
+count; the next capacity is `260 + 4 * previous`. The terminal non-122 path
+requires a nonzero return and a successful `_wsplitpath_s` call. Its output
+buffers have capacities 3 for drive and 256 each for directory, filename, and
+extension. Selectors 0–3 yield full path, filename, filename plus extension,
+and drive plus directory; unsupported selectors are rejected only after the
+query and split gates. The C# projection consumes captured API/split results
+only and does not query host state.
+
+The existing checks cover retry capacities, return/error ordering, selector
+outputs, split failures and unresolved captures. Static analysis does not
+establish actual module-path results, API behavior on a running client, or
+downstream folder enumeration.

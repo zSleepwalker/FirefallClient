@@ -355,10 +355,12 @@ The selector is an enum, not flags:0 full module path,1 filename without
 extension,2 filename+extension,3 drive+directory. Unsupported selectors
 return false **after** query/split gates. Selector3 supplies alias254, whose
 trailing directory separator is removed by the alias routine. Missing
-attempt/error/split/text captures remain unresolved. Original PE switch
-table VA166DAE0 maps to raw126CEE0; correcting IDA's mistaken raw/VA table
-mapping and four cases recovered decompilation without changing any
-executable bytes.
+attempt/error/split/text captures remain unresolved. The original PE switch
+table at VA `0x166DAE0` maps to file offset `0x126CEE0`. Its four DWORD
+entries are PE VAs `0x166DA53`, `0x166D9EF`, `0x166DA01`, and `0x166DA27`,
+mapping to IDA-flat targets `0x126CE53`, `0x126CDEF`, `0x126CE01`, and
+`0x126CE27`. Reading the entries as VAs, not flat offsets, recovers the
+four-case switch above; no executable bytes were modified.
 
 ### Generated transformation provider: saved initialization prefix
 
