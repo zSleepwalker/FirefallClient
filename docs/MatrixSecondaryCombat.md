@@ -305,16 +305,19 @@ allocates `0x40` bytes, stores local DWORD `0x63` (role unknown), then calls
 constructor `0x525390` and reader `0x5F3350`. The constructor passes `0x5B`
 to `0x5A07A0`, installs vtable VA `0x1C671F8` (RTTI
 `firefall::Character::PublicCombatLog`), zeros byte `+0x28`, and initializes
-an embedded blob at `+0x2C` with vtable VA `0x1C80CC4`.
+an embedded blob at `+0x2C` with vtable VA `0x1C80CC4`. It also stores DWORDs
+at object `+0x30`, `+0x34`, and `+0x38` at raw `0x5253C0`, `0x5253C7`, and
+`0x5253CE`, respectively; their meanings are unknown.
 
 At this case's call site, the reader's `this` points to object `+0x28`, and
 the input stream is passed separately. The reader consumes a raw DWORD and
 continues only when its value is `1`; on that branch it calls
 `0x12EE170` with destination `this+4`, which maps to the embedded blob at
 object `+0x2C`. The helper reads a WORD length followed by that many bytes.
-Thus the nominal successful body is `[raw DWORD 1][WORD length][blob bytes]`,
-with minimum six bytes for a zero-length blob. Other DWORD values reach a
-diagnostic path whose exact failure/return behavior is not established.
+Thus, on the DWORD-1 branch, the observed body is
+`[raw DWORD 1][WORD length][blob bytes]`, with minimum six bytes for a
+zero-length blob. Other DWORD values take a diagnostic path that reaches
+`int3` at raw `0x5F33CC`; runtime trap handling is unknown.
 The reader does not store the raw DWORD into object `+0x28`; it is only the
 observed gate. Blob contents and field semantics remain unknown.
 
@@ -360,9 +363,10 @@ After construction, the case branches to the shared reader setup at raw
 `0x81CF5B`; it passes `this = object+0x28` and the input stream to the same
 reader `0x5F3350` used by selector `0x5B`. The reader's `this+4` destination
 therefore maps to object `+0x2C`, and its successful body format is the same
-observed DWORD-1 gate followed by a WORD-length-prefixed blob. Shared parsing
-does not prove that `PublicCombatLog` and `PrivateCombatLog` have identical
-semantics; the non-1 diagnostic path remains unresolved.
+observed DWORD-1 branch format followed by a WORD-length-prefixed blob. Shared
+parsing does not prove that `PublicCombatLog` and `PrivateCombatLog` have
+identical semantics; the non-1 diagnostic path reaches the `int3` described
+above, and runtime trap handling is unknown.
 
 #### Selector 0x5C post-parse consumer
 
@@ -372,23 +376,29 @@ The outer handler switch maps selector `0x5C` through VA `0xC1D184` / raw case
 The earlier tentative target at VA `0x859010` was based on the wrong vtable
 offset and is not this receiver.
 
-The receiver reads the parsed message's byte at `+0x28`, embedded blob object
-at `+0x2C`, blob data pointer at `+0x30`, WORD at `+0x34`, and byte at `+0x36`.
-It passes the `+0x2C` value to `0x391470`, which maps a numeric key through a
-global table and produces shared text; empty lookup uses a separate fallback
-path. A nonzero `+0x30` value is passed to the first method of global interface
-`0x1E00100`, then appended through `0xC23FE0`. The `+0x28` byte is used as a
-key for a 12-byte-stride global table; a matching entry conditionally
-contributes two more text values. The WORD at `+0x34` indexes a global table
-of floats and is passed to `0xC242F0`; the byte at `+0x36` is zero-extended
-and passed to `0xC243E0`.
+The receiver reads the parsed message's byte at `+0x28`, DWORD at `+0x2C`,
+blob data pointer at `+0x30`, WORD at `+0x34`, and byte at `+0x36`. The
+constructor initializes an embedded object's vtable at `+0x2C` to VA
+`0x1C80CC4`; after parsing, the DWORD there and its semantics are unknown.
+At raw `0xACB860`, the receiver passes the DWORD loaded from message `+0x2C`
+to lookup helper `0x391470`; this does not establish an independently parsed
+numeric-key field or its meaning. Separately, at raw `0xACB93A`, it passes
+that DWORD to the first method of interface `0x1E00100`, then appends the
+returned output via `0xC23FE0` at raw `0xACB951`. It also calls that interface
+method with `+0x30` when that value is nonzero. The interface method target
+and returned output are unknown. The `+0x28` byte is used as a key for a
+12-byte-stride global table; a matching entry conditionally contributes two
+more text values. The WORD at `+0x34` indexes a global table of floats and is
+passed to `0xC242F0`; the byte at `+0x36` is zero-extended and passed to
+`0xC243E0`.
 
-Finally, the receiver dispatches application event `122` through sink slot
-`+0xAC`. This connects the parsed `PrivateCombatLog` object to an application
-event path, but the encoded field labels and the higher-level meaning of the
-values remain unresolved. These observations are from the receiver's static
-data flow; the shared parser body does not establish semantic equivalence with
-selector `0x5B`.
+The receiver can also dispatch application event `122` through sink slot
+`+0xAC`; the sink target and runtime outcome are unknown. This identifies a
+static path from the parsed `PrivateCombatLog` object to an application event,
+but the encoded field labels and the higher-level meaning of the values remain
+unresolved. These observations are from the receiver's static data flow; the
+shared parser body does not establish semantic equivalence with selector
+`0x5B`.
 
 ### Selector 0x5D: `AnimationUpdated`
 
