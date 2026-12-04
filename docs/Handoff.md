@@ -97,6 +97,13 @@ VA `0x1718C80`. The add method invokes the shared normalizer at
 `+0x14`. Ordinary add VA `0x1718900` inserts at `this+8`, count `+0xC`,
 through wrapper `0x12577D0`.
 
+The base-root path also cross-checks: VA `0x17184B0` calls the base-path
+provider at VA `0x16B7A90`, then passes its result or a static fallback to
+setter VA `0x1718410`. The setter rejects an empty path, stores and logs the
+root, changes `/` to `\`, and appends `\` when needed. Evidence:
+`ev_d1f350d11639ee871571aa4d9322ed19dd2461917ee8c248c5d7fd7156ad919b`
+and `ev_148d6b28f618ecd8f4b7433368e93352e6a5ad9e3fa1ae8dce2b06a8885b8d99`.
+
 Evidence: loader pseudocode `ev_30125cf0ce9a76f42195c66ffab181ede4433d1418587f473bfe2f6a03fa0c02`,
 helper pseudocode `ev_32c89bd8c0f70deaa46e3b7fd2126177464848cdbe98c5db0c38680dbd86d535`,
 list writer decompilations `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`,

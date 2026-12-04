@@ -28,6 +28,13 @@
 
 ### Ghidra cross-check
 
+- VA `0x17184B0` (raw `0x13178B0`) receives the base-path string from VA
+  `0x16B7A90` (raw `0x12B6E90`) and calls setter VA `0x1718410` (raw
+  `0x1317810`), passing the returned path or a static fallback. The setter
+  rejects an empty path, logs and stores the root, converts `/` to `\`, and
+  appends `\` when the stored path lacks a trailing separator.
+  Evidence: `ev_d1f350d11639ee871571aa4d9322ed19dd2461917ee8c248c5d7fd7156ad919b`
+  and `ev_148d6b28f618ecd8f4b7433368e93352e6a5ad9e3fa1ae8dce2b06a8885b8d99`.
 - VA `0x1719000` (raw `0x1318400`) prints the ordinary and AssetDB lists
   separately, walking manager offsets `+8` and `+0x10`; each item is formatted
   as `%2i) %s`.
