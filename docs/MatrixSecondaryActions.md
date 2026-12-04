@@ -575,6 +575,12 @@ then dispatches event 365 through `uiManager` global VA `0x1E002B8`, slot
 `+0xAC`. The receiver does not directly inspect individual state fields;
 interpretation of the state and event remains unresolved.
 
+REA/Ghidra maps receiver VA `0xECED30` to file offset `0xACE130` and
+corroborates the helper call with the nested-state address, symbol
+`DAT_01BAEDDC`, and literal 1, followed by numeric dispatch `0x16D` (365).
+The static label and argument do not establish their semantics or runtime
+effect.
+
 ### Selector 0x72: `ForcedMovementCancelled`
 
 Entry31 maps selector `0x72` to VA `0xC1E1A3` / raw case `0x81D5A3`. It
@@ -628,6 +634,14 @@ dispatcher; selector RTTI alone is not used to infer their behavior.
 | `0x71` | `+0x148` / `0xACE130` | Passes the address of message `+0x28` to `0xC24780`, whose first operation calls the vtable at the first DWORD's slot `+0x0C`; if active, it copies the following state. Dispatches numeric application/UI code `365` through the same manager slot. |
 | `0x72` | `+0x14C` / `0xACAA70` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43C8` (diagnostic `1651` if null), then passes the address of message `+0x28` to list walker `0x9090A0`. It visits nodes, passes each node's DWORDs at `+0x10/+0x14` to updater `0x909120`, and has no numeric event dispatch in this receiver method. |
 | `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, merges list entries against existing 20-byte records, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. Missing records may be materialized as 84-byte records from lookups; their semantics remain unknown. |
+
+REA/Ghidra maps selector `0x72`'s receiver VA `0xECB670` to file offset
+`0xACAA70`. Its pseudocode corroborates the owner-state check at `+0x43C8`,
+diagnostic `0x673` on the null path, and the call to list walker VA `0xD09CA0`
+with message `+0x28`. The walker VA maps to file offset `0x9090A0`; its
+pseudocode iterates sentinel-linked nodes and calls updater VA `0xD09D20`
+(file offset `0x909120`) with each node's DWORDs at `+0x10/+0x14`. Neither
+the field semantics nor runtime effects are established.
 
 These receiver paths have verified producer-consumer layout discrepancies; no
 conversion or repair step was found in the traced dispatch path:
