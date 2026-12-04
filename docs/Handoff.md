@@ -770,24 +770,55 @@ destination, and the resulting effective URL remain unresolved. `Base-Path`
 and `Download-Path` remain distinct. No target execution or network behavior
 was observed.
 
-The paired Luna/MAI HTTP reports did not provide a fair model comparison:
-Luna could not access the target or REA/IDA, while MAI used local byte and
-Capstone inspection. The coordinator's direct providers resolved the fetcher
-claims; do not treat either subagent report as independent provider
-corroboration or change the subagent model preference from this pair.
+The per-file path is now traced one step further. The nested Base-Path object
+stores 120-byte section records in its `+0x2C..+0x30` vector; the downloader
+selects each record and calls the consumer at VA `0x812250` (raw `0x411650`).
+That consumer walks the record-relative `+0x14` child list, checks the
+child-relative `+0x3C` UTF-8 path with `_wstat64i32`, and emits 32-byte entries
+for stat failures or directory results. Each output entry carries child
+`+0x10` shared text, `+0x18` byte, `+0x20` flag, and an optional 16-byte payload
+at `+0x28`. The downloader walks these entries in `0x20` strides and calls the
+route wrapper at VA `0x788E30` with the entry text, byte, optional payload
+pointer, and level predicate. Thus per-file child entries reach route argument
+construction, but the 120-byte parent records are not passed directly to the
+route. The Base-Path object's `+0x14` string and the record-relative `+0x14`
+child-list member are different fields. Ghidra Evidence for the consumer,
+append helper, and downloader is `ev_599ef59500c3181bd0a1e2b9e38141e6e7b609f830f74ba167db1a26fde75a50`,
+`ev_55580408ecaecc94796ef3355a2da223f4939f1ef7c7ae7144ce9890f7179592`, and
+`ev_d5c5fe4892754acba82d85d0165e10acba0f4203f38aa013ba9efeee2665e0e3`;
+IDA raw-offset pseudocode corroborates the call and stride chain. This does
+not establish that the Base-Path string supplies any route root or which
+candidate succeeds.
 
-The latest `reverse-engineer` assignment was given the active REA/Ghidra and
-IDA MCP connection details and the pinned target identity, but its runtime
-reported that those tools were not exposed. It supplied no independent binary
-verification; the continued trace below is from the coordinator's direct REA
-and IDA sessions.
+The Base-Path value is not isolated from per-file state. In IDA raw-offset
+pseudocode, the configured value is composed into the Base-Path object's
+`+0x14`, then with its `+0x0C` into `+0x1C` (`0x41229E–0x4123E4`). That
+`+0x1C` value is passed to the section-record initializer at raw `0x4109C0`
+from `0x412593`, stored at record `+0x0C`, and used by the per-child helper
+at raw `0x410F60` to compose child fields `+0x28` and `+0x2C`. Ghidra
+Evidence for the initializer and child helper is
+`ev_6ea1a24b3af1a3e442128587398fb3372e454bb18d0957da31d0b01999e5aff9` and
+`ev_4871481b5b7f9d71a6412eb84523d75aa39073d972c590de6190ab261477f90b`.
+This confirms Base-Path influence on per-file child path state; it does not
+show that those fields become the 32-byte route entry's shared-text argument
+or a selected route root.
 
-Next pass: trace `FUN_008115C0` and per-file records into wrapper `0x788E30`,
-resolve the route's argument-to-root selection, and establish whether/how the
-`Base-Path` helper's result reaches route field `+0x30`. Keep runtime behavior
-unknown. Then resume the broader coverage tracker. The session-only generator
-in the session's `files` directory documents regeneration; its counts are
-inventory status, not evidence that the audit is complete.
+The two reverse-engineering agents did not have REA/IDA access despite the
+connection details in their prompts. One produced a local Capstone trace of
+the record-to-route chain; the other relied on existing documentation. The
+coordinator verified the call/field chain directly with REA/Ghidra and IDA.
+The first agent's model was not identified in its result, so this was not a
+verified Luna-versus-MAI comparison; there is no evidence to switch the
+subagent preference to MAI Code 2 Flash. The reports also do not establish
+which route candidate succeeds or the final destination; those remain open.
+
+Next pass: determine whether the Base-Path-derived child path fields feed the
+32-byte route entry's shared-text argument or any route root, and resolve the
+route's argument-to-root selection. Which attempt succeeds and the effective
+URL/destination remain unknown. Then resume the broader coverage tracker. The
+session-only generator in the session's `files` directory documents
+regeneration; its counts are inventory status, not evidence that the audit is
+complete.
 
 ## Archived research notes
 
