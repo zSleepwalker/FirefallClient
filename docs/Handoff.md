@@ -736,9 +736,20 @@ routine at VA `0x787500` (raw `0x386900`), and the separate
 recognizes `Hotfix-<n>` sections and the keys `Id`, `Level`, `File-*`,
 `Asset-*`, `Description`, and `Description-*`, plus `[Hotfix] Level`. The
 downloader at VA `0x787990` (raw `0x386D90`) writes `.include "%u\%s"`
-entries for successfully fetched levels. Evidence and address details are
-recorded in `docs/StartupConfig.md`, Round 12. The effective overridden URL,
-exact root composition, and detailed field semantics remain unresolved.
+entries for successfully fetched levels. Further Ghidra analysis shows that
+after loading the fetched master INI, `0x787990` reads
+`[Hotfix] Download-Path` at VA `0x787FEE` (raw `0x3873EE`), uses an empty
+string fallback when absent, and copies the resulting shared-text reference
+into manager field `+0x34` at VA `0x788053` (raw `0x387453`). The later
+per-file loop calls wrapper VA `0x788E30` (raw `0x388230`), which calls route
+VA `0x788F30` (raw `0x388330`) and may retry with alternate arguments. The
+route formats a `%u` level component, composes path candidates from manager
+fields including `+0x30` and `+0x34` plus a nested path value, and chooses
+slash style based on whether that nested string starts with `http://`. It then
+dispatches to separate HTTP and local-copy paths. Evidence IDs and limitations
+are recorded in `docs/StartupConfig.md`. Static evidence establishes that the
+parsed `Download-Path` is stored before per-file requests, but not which
+candidate root is selected for each request or the final URL/destination.
 
 The paired Luna/MAI HTTP reports did not provide a fair model comparison:
 Luna could not access the target or REA/IDA, while MAI used local byte and
@@ -746,10 +757,18 @@ Capstone inspection. The coordinator's direct providers resolved the fetcher
 claims; do not treat either subagent report as independent provider
 corroboration or change the subagent model preference from this pair.
 
-Next pass: finish tracing how the config fields and per-file entries feed the
-`0x386D90` downloader, then resume the broader coverage tracker. The session-only
-generator in the session's `files` directory documents regeneration; its counts
-are inventory status, not evidence that the audit is complete.
+The latest `reverse-engineer` assignment was given the active REA/Ghidra and
+IDA MCP connection details and the pinned target identity, but its runtime
+reported that those tools were not exposed. It supplied no independent binary
+verification; the continued trace below is from the coordinator's direct REA
+and IDA sessions.
+
+Next pass: trace `FUN_008115C0` and per-file records into wrapper `0x788E30`,
+resolve the route's argument-to-root selection, and establish whether/how the
+`Base-Path` helper's result reaches route field `+0x30`. Keep runtime behavior
+unknown. Then resume the broader coverage tracker. The session-only generator
+in the session's `files` directory documents regeneration; its counts are
+inventory status, not evidence that the audit is complete.
 
 ## Archived research notes
 
