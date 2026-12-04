@@ -18,8 +18,8 @@
 ## Unresolved
 - The on-disk AssetDB format and a complete name-to-file open path remain
   unresolved. `AssetPath` population of the `this+16` list is established in
-  Round 8; the mapping from `FilePaths` to the ordinary `this+8` list remains
-  unresolved.
+  Round 8 through raw writer `0x1318080`; the mapping from `FilePaths` to the
+  ordinary `this+8` list remains unresolved.
 ## Round 7: search roots and file opening (static)
 
 ### Observed
