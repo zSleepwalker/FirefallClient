@@ -6,10 +6,53 @@ The audit remains **incomplete**. Finish the evidence audit before resuming
 the earlier reverse-engineering tasks. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
-comparisons, limitations, and worklist. Coverage counts are section-level
-indicators, not verified claim counts; the tracker deliberately does not
-mark sections complete. If these artifacts are unavailable, reconstruct
-coverage rather than assuming the audit is complete.
+comparisons, limitations, and worklist. The current retained REA export is
+`files\firefall-evidence-bundle-audit-latest.json` (309 records, no tracked
+unknowns). The earlier `files\firefall-evidence-bundle.json` has 657 records
+and retains prior app-mode queue Evidence still cited by the ledger; preserve
+both exports. The regenerated tracker
+currently covers 61 files and 1,270 bounded units: 999 unchecked, 271
+partial, and 0 complete. Its revision is
+`8559e1e377124f3118fb38e90fd944a12525db8e`. Coverage counts are section-level
+indicators, not verified claim counts; the tracker deliberately does not mark
+sections complete. If these artifacts are unavailable, reconstruct coverage
+rather than assuming the audit is complete.
+
+## Latest audit pass: scripting-object teardown
+
+The first unchecked Startup unit was cross-checked against the pinned
+`FirefallClient.exe` SHA-256 below. Ghidra maps VA `0x1033C60` to raw
+`0xC33060` (`ev_7abedf327e3d890aa055ad3188b4ca9c069686f55e99ab657bc8624f5694a22f`);
+its function analysis and pseudocode pages (`ev_77222b98d20e4366344a9f36768143fab183eac07da5e70c174169311e50c4c9`,
+`ev_8d182945a87c51d7af290a7f5dc7fd6ebbb920a91fd078c59db7722efffe76b0`,
+`ev_e2e5ac7754dfe8bae9785d84efb48efafcffb985a95d78894ca6f020939380a2`,
+`ev_1e9db61922243f3ee1ddeb4d9f1855414223058e81a2cd534e8b8ac6cdee7889`)
+corroborate the teardown sequence. Direct IDA disassembly confirms the call
+at raw `0xC33291` precedes the `+0xF0` loop; payload dispatch at `+0xE8` and
+`+0x118` uses virtual slot byte offset 0 with explicit argument 1. The separate
+callback walker at raw `0xC376A0` maps to VA `0x10382A0`
+(`ev_83d61828c5144523b9cb4161b9344172b20004940eb4e240b178c4bd3bec3add`);
+Ghidra pseudocode (`ev_eadda90f87040a23a66af024776aa2a6c60caac7d0a22c2e017981854f7f3f29`,
+`ev_11fe10589bc5e95502d5ec4301f8f6bf76d99d9e9ced97db0a74598154504f0c`)
+and IDA independently show that it instead dispatches through slot `+0x14`
+on the `+0xE8`, `+0x118`, and `+0x120` lists.
+
+The `+0x118` reset at raw `0xC33973..0xC33993` calls `0xC0BE90`, then resets
+the sentinel links and count. Ghidra maps VA `0x100CA90` to raw `0xC0BE90`
+(`ev_3ab340c14f1659f1fb4928fc9ab22ee8663f8944bd9f9241963b20e23ddd09ee`);
+its pseudocode (`ev_0de1685e93353da6591705ffafaaa5cc30de32f4481425393019a4df74e22878`,
+`ev_52a5e997a2509280d701fc38a25b7957ea0848153e7df7e5d598e6df7ff50b55`)
+shows recursion through node-relative `+8` and reference-count handling for
+nonzero `+0x10` values. At the call sites, Ghidra treats the shared raw
+`0x12C8D60` backend as no-return, but IDA shows caller fallthrough; do not
+infer runtime termination. Similarly, `0xC3FC10` passes the conditional
+container `+8` value, list-node addresses, and sentinel pointer to that backend;
+the wrapper does not dereference node-relative `+8`. The backend's effects,
+callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
+cleanup helpers and ownership claims remain unchecked. The regenerated
+tracker covers 61 files and 1,270 bounded units (999 unchecked, 271 partial,
+0 complete). The latest retained REA export contains 309 records and no
+tracked unknowns.
 
 The pinned active sample and address-mapping rules are recorded below. A
 different `.original` file must not be used as evidence for it. The current
@@ -160,10 +203,55 @@ identified, while destination/retry selection, complete failure behavior, and
 downloader-to-apply sequencing remain unresolved. This was documentation
 reconciliation, not a fresh binary analysis.
 
-Round 11 now records a Ghidra cross-check of the `*.cfg` expander at raw
+Round 11 records a Ghidra cross-check of the `*.cfg` expander at raw
 `0x1361890`: it tokenizes comma/space/tab-delimited text and processes up to
-six tokens to update matching 36-byte entries. Field meanings and caller-side
-application remain unknown; this is static evidence only.
+six tokens to update matching 36-byte entries. A further caller-side trace
+shows a selected entry's `+0x18` value rescaling caller fields `+0x4930` and
+`+0x492C` under a gate; semantic field names and runtime execution remain
+unknown. Evidence and limits are in `docs/StartupConfig.md` Round 11 and the
+session evidence ledger.
+
+A separate Ghidra cross-check of `0x304170` confirms the conditional
+`localassets/firefall.ini` path through the existing merge helper; this remains
+static evidence and does not establish runtime file contents or branch outcome.
+Another bounded trace shows raw `0xEE5030` (`FUN_012E5C30`) uses the ordinary
+search-root resolver with `engine/shadermodules`, builds `.shdmod` candidates,
+and checks them with `_wstat64i32`, then passes the selected path to a
+shader-module loader. The loader uses the generic `_wfopen` wrapper in `"rb"`
+mode, reads the reported size into a blob, and then parses it; this is not an
+AssetDB database-file read or generic `.pak` reader. See Round 12 in
+`docs/AssetDB.md`. A second resolver caller, raw `0xEE5790`, also passes
+`engine/shadermodules` and emits a shader-module-directory warning when no
+roots are returned. The third reported caller, raw `0xF04400`, passes
+`engine/autodetect` and continues into data processing; its caller discovery
+remains non-exhaustive and it is not evidence of an AssetDB file-open route.
+
+The RTTI follow-up (Round 13 in `docs/AssetDB.md`) identifies candidate
+`tsAssetDB` and `fsAssetDB` hierarchy records and adjacent vftables at VAs
+`0x1C7C298` and `0x1C7C2A0`; their first slots point to `0x14B3AD0` and
+`0x14C00B0`. A mapped IDA byte read matched the Ghidra bytes. Ghidra pseudocode
+labels a conditional cleanup-path vptr transition from `tsAssetDB` to
+`fsAssetDB`, consistent with inheritance, but the RTTI layout remains an
+inference and the broader virtual-method roles are unknown. `tfAssetDB` and
+the generic AssetDB file format/reader remain unresolved. A separate adjacent
+candidate table at `0x1C7C284` is linked to a descriptor named
+`.?AV?$_Ref_count@VComponentDef@vcs@@@std@@` and is not attributed to either
+AssetDB class. Constructor-like pseudocode at `0x14B3990` stores the
+`fsAssetDB` vptr, assigns `DAT_01E4B190`, then stores the `tsAssetDB` vptr;
+`0x1721A70` initializes an `fsAssetDB`-labeled object and the same global.
+These bodies show initialization, not the generic file reader or runtime
+reachability. Evidence IDs and limitations are recorded in the document and
+audit ledger.
+
+The audit also checked the capacity projection's shared raw target
+`0x12C8E76`: Ghidra maps it to VA `0x16C9A76` and decodes an indirect `CALL`
+through `0x01AC4A24`, which the complete PE import scan resolves to `abort`
+from `MSVCR120.dll`. The same import slot is used by a second call at
+`0x16C9A81`, guarded by a fresh ESI/stack comparison if the first call returns.
+Both guards reach their calls on equality; the static evidence does not establish
+runtime execution or returns. The preceding 49-byte window exactly matches the
+projection's captured bytes, but that does not verify its full semantic model.
+See the ledger and `StartupCapacityFinalCallee.md`.
 
 Continue the incomplete coverage tracker from the session files; this
 cross-check does not complete the AssetDB section or the wider audit.
@@ -180,9 +268,9 @@ committed documentation and binary checks rather than assuming a full audit.
 A delegated reverse-engineering agent could not access REA/Ghidra; its Hotfix
 response summarized existing documentation only and was not treated as fresh
 binary evidence. The coordinator used the connected REA session for this pass.
-The tracker in the session files covers 61 files and 1,262 units: 997
-unchecked, 265 partial, and 0 complete; its JSON revision field is authoritative
-after regeneration.
+At this earlier recorded snapshot, the tracker covered 61 files and 1,266
+units: 1,000 unchecked, 266 partial, and 0 complete. The current snapshot is
+summarized at the top of this handoff.
 
 The active `FirefallClient.exe` is 40,197,848 bytes, SHA-256
 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
@@ -944,21 +1032,50 @@ Startup callback follow-up: the hash-verified PE has no TLS directory
 calls through it at VA `0x176BA9F`. Ghidra lists the location as an
 `undefined4` with no bytes; its exact-reference list contains the guard, the
 address push, and the indirect call, with no direct write reference resolved.
-Thus the old label “dynamic TLS callback” is unsupported: this is a guarded
-indirect startup call of unknown identity/source, not a confirmed PE TLS
-callback. `docs/Startup.md` was corrected accordingly. Evidence:
+Fresh Ghidra analysis identifies the guard helper at VA `0x176BFA0` as the
+Visual Studio `__IsNonwritableInCurrentImage` library routine: it locates the
+containing PE section and returns true only when the section's write bit is
+clear. A read-only parse of the pinned sample (size 40,197,848; SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`) places
+VA `0x1F1B478` at RVA `0x1B1B478`, the final four bytes of `.data` virtual
+range `[0x19C5000, 0x1B1B47C)`. It is beyond `.data` raw backing
+(`0x71800` bytes), and `.data` has characteristics `0xC0000040` (write bit
+set). Therefore the helper predicate is false for this address under the
+sample's section map, so the combined indirect-call condition is not
+satisfied in the normal image mapping. No raw file value is present for the
+slot; zero-initialized virtual storage is consistent with the header but does
+not identify a source-level declaration or prove a runtime value. The old
+“dynamic TLS callback” label remains unsupported; the indirect target/source
+and any writer remain unknown. Evidence:
 `ev_b9827d78efd2db7ef934a9e23689c91ffae12a7a7d623fee2b7dada7b86ce3cf`
 (PE TLS/load-config), `ev_b8fedc790077c44314cb6b8fc79ce8d6200d788e7617cfd84b65c3e2d5611dca`
 (guard), `ev_dd1b640e97a788f91e17457ad6b5a88c8a3ad2b0535851fedb5549a160c2ee93`
 (indirect call), `ev_687b69ef34ca7649491924337447dcdda92c767727560edd1bcc5b03a20fdaea`
 (data slot), and `ev_87b8967b5146536d35e7a51be76f6407ce8cd388787144b7477ba862658d5902`
-(resolved references). This is static analysis; runtime initialization and the
-callback target remain unknown.
+(resolved references). New Ghidra evidence: entry function/pseudocode dossier
+`ev_dff3aee7e1760515a7753812cb11059e306670dea99c712a016dea19c725435e` /
+page `ev_71ee4d9e2b438c060d41f8a85685c3a629960c071a4f0402d27b754acb88ff98`,
+helper dossier `ev_5b669c3fed16244bed941bc86f9c6a461e5e81bf53da6c90dcf68889d9bc4a4b` /
+page `ev_8556339d1291c79acf4a222936253dd5bc7247bb79d3a775e41829a2114a1aab`.
+This is static analysis; no runtime initialization or call was observed.
 
-The earlier delegated agents did not have REA/IDA access despite connection
-details in their prompts. The current REA-agent attempt also reported no MCP
-tools in its session; its result was limited to the evidence supplied here.
-The coordinator verified the changed field behavior directly in Ghidra.
+The two delegated reverse-engineering agents (GPT-6 Luna and MAI Code 2 Flash)
+did not have REA/IDA access despite connection details in their prompts. Their
+reports were limited to prior documentation and were not treated as new binary
+evidence. The coordinator verified the startup helper and PE section mapping
+through the connected Ghidra session and a hash-verified local header parse.
+
+On the next comparison attempt, Luna and MAI were run sequentially, with MAI
+explicitly instructed to use REA and not substitute documentation. Both again
+reported that REA tools were unavailable; this rules out simultaneous requests
+as the sole observed cause but does not identify why child sessions lack REA.
+The coordinator continued the INI trace directly through the connected REA
+session. See Round 4 in `docs/StartupConfig.md` for the path setter, parser,
+the `dir`/`platform`/`preview-ini` option branches, and the still-unresolved
+parser path. Caller assembly shows `firefall.ini` is passed to the routine in
+EDX while `App+0xA6C` is passed in ECX; the string is consumed while the
+`config` option list is prepared, but a direct read of that exact path is not
+yet established.
 The previous Luna-versus-MAI reports were similar but neither independently
 verified the binary, so they do not justify switching the subagent preference
 to MAI Code 2 Flash.
@@ -997,12 +1114,12 @@ unresolved. Evidence: `ev_2155993d0130807619cc1f65002243343adeebfeaabd82f52df541
 (state-update helper pseudocode). This is static control-flow evidence, not
 proof that either branch executes at runtime.
 
-Next pass: resume the broader coverage tracker, then continue the unfinished
-hotfix destination investigation if relevant configuration or runtime evidence
-becomes available. The optional callback payload's meaning, the effective
-hotfix URL/local destination, and the startup pointer at VA `0x1F1B478` remain
-unknown. The tracker counts are documentation-inventory status, not proof
-that the audit is complete.
+Next pass: resume the broader coverage tracker from its remaining unchecked
+and partial units. The optional callback payload's meaning and effective
+hotfix URL/local destination remain unknown. The startup pointer's source and
+target remain unknown, though the writable-section guard is statically false
+for this sample. The tracker counts are documentation-inventory status, not
+proof that the audit is complete.
 
 ## Archived research notes
 
@@ -1023,3 +1140,52 @@ Detailed historical investigation notes are split by original section order:
 - [Handoff archive 13](Handoff-Archive-13.md) (46 KB)
 - [Handoff archive 14](Handoff-Archive-14.md) (45 KB)
 - [Handoff archive 15](Handoff-Archive-15.md) (55 KB)
+
+## Latest audit checkpoint
+
+The latest REA export, `files\firefall-evidence-bundle-audit-latest.json`, contains 309
+records and no tracked unknowns. All 15 Evidence IDs cited in
+`docs/CrashHandler.md` were found in that export. The
+`SetUnhandledExceptionFilter` IAT cross-check now has matching 14-reference
+results from Ghidra and IDA MCP: querying IDA at VA `0x1AC417C` returns the
+same sites as Ghidra after applying the documented `.text` mapping. IDA labels
+the edges `data`; they are static references, not proof of execution. A query
+at the computed raw IAT file offset `0x16C2D7C` returned no references, so use
+the VA query for this IDA xref check rather than interpreting that empty result
+as absence. `docs/CrashHandler.md` distinguishes temporary DLL-load guards
+from the two installer paths and retains the runtime-state limitations.
+
+A read-only PE load-config inspection independently confirmed that the pinned
+PE32 has no TLS directory (`tls: null`, zero callbacks examined) while the
+load-config directory is present. This supports only the absent
+`IMAGE_DIRECTORY_ENTRY_TLS`; it does not rule out callbacks implemented by
+other mechanisms. Evidence is recorded in the ledger.
+
+A PE32 header cross-check also verified `AddressOfEntryPoint=0x136B9B0` at raw
+`0x198`, `ImageBase=0x00400000` at `0x1A4`, and `SectionAlignment=0x1000` at
+`0x1A8`; Ghidra maps VA `0x176B9B0` to raw `0x136ADB0`. This corrected the
+OptionalHeader offset cited for ImageBase in `docs/StartupCapacityFinalCallee.md`.
+IDA also disassembled the entry thunk as `CALL 0x136B4A4` then `JMP 0x136ADBA`;
+this confirms only the static instruction sequence.
+
+A bounded repository/check audit of `StartupUiManager.md` and
+`StartupShaderPools.md` found broad projection-level checks for shader reset,
+but no clear dedicated checks for UI-manager initialization, angle correction,
+or concrete append/growth/recursive-range behavior. This was a source/check
+coverage review only, not binary evidence. The audit remains incomplete; the
+current coverage tracker reports 999 unchecked and 271 partial units.
+Continue from those units before resuming the earlier reverse-engineering
+backlog.
+
+A separate static UI-manager anchor was found through Ghidra: the
+`.?AVuiManager@@` TypeDescriptor at VA `0x1E2CC90` has class-hierarchy
+metadata whose two-entry base array names `uiManager` and `uiInterface`, a
+layout consistent with `uiManager` deriving from `uiInterface`. The same
+metadata includes `slSingleton<uiManager>` RTTI. This is a static RTTI
+interpretation only; no constructor, initialization path, vftable behavior,
+or UI append/growth/recursive-range behavior was traced. Details and Evidence
+IDs are in the session ledger. A focused IDA raw-byte cross-check, using
+Ghidra's per-address source mappings, matched the RTTI pointer fields at raw
+offsets `0x18CD31C`/`0x18CD38C` and the singleton RTTI fields at
+`0x189762C`/`0x1897838`; no code-level references were established. The
+UI-manager implementation remains an unresolved audit item.

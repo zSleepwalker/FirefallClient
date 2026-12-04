@@ -18,8 +18,24 @@ Addresses: file offsets (IDB addresses) unless marked VA. .text VA=raw+0x400C00,
 ## Unresolved
 - Callers/registration of the two dump writers and of hook `dword_1E4B09C`.
 - The in-process stream writer's broader lifecycle remains unresolved; companion-side metadata names are independently traced in [CompanionBinaryConnections](CompanionBinaryConnections.md). Import slot VA `0x1AC41B0` is verified as KERNEL32!RaiseException in the immutable original PE, not an assumed function-pointer type.
-- Why WinMain installs with filter NULL; other SetUnhandledExceptionFilter sites (0x2FAA55, 0xE54955.., 0xF05AD2, 0xF66347) not examined.
+- Why WinMain installs with filter NULL remains unresolved. Calls through computed pointers or runtime changes to the filter are not ruled out by the static import-reference inventory below.
 - Which condition adds each RedHanded argument; `last_crash.log` consumer (0xE5D04F) not analyzed.
+
+## `SetUnhandledExceptionFilter` import references (static cross-check)
+
+The pinned PE's standard import table includes `KERNEL32.dll!SetUnhandledExceptionFilter` at IAT RVA `0x16C417C`; the complete import parse examined 31 DLL descriptors and 1,024 imports, with no delay imports (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`). Ghidra reports 14 references to its VA `0x1AC417C` (`ev_9dfe4972ea192ed5a6b1caca93e1f3d19b1cae969a8bda7b9c8db0ab0b918ab9`). IDA MCP `xrefs_to("0x1AC417C")` independently reports the same 14 raw file-offset sites: `0x2EAED7`, `0x2FAA53`, `0xE54953`, `0xE54AC5`, `0xE54AE7`, `0xF05AD0`, `0xF05C83`, `0xF66345`, `0x12BD5C8`, `0x12C2E9B`, `0x12C2FA9`, `0x12C3269`, `0x12C37ED`, and `0x12C385C`. IDA labels these edges `data`; they establish references to the IAT slot, not by themselves executed calls. At raw `0x2FAA53`, Ghidra resolves the instruction as a direct load of that slot (`MOV EDI,[0x1AC417C]`, `ev_527115e0ab5fc3fd670b60966e15153e8d65f770305709c7e0b603744e300571`). The references establish provider-observed static uses, not runtime calls or completeness against computed references.
+
+The following Ghidra pseudocode bodies clear the filter, save the returned pointer, restore it, then load a DLL and restore the saved pointer again. Addresses below are raw file offsets derived from the documented `.text` mapping (`VA = raw + 0x400C00`):
+
+- `0x2EAE70` (application bootstrap) loads `user32.dll` before optionally resolving `SetProcessDPIAware` (`ev_8d713491ac39271dc3a762c42f5dd967d2f32851ea0de80553394ed8a4a5e6e6`).
+- `0x2FAA30` checks loaded modules for a `GameOverlayRenderer` prefix after loading `Psapi.dll` (`ev_899d83172a82c04ca61c56e7fe7241ba6bc539f181421667762e0c5556d8c79e`).
+- `0xE546F0` creates application windows and optionally resolves `ShutdownBlockReasonCreate` from `user32.dll` (`ev_d659af86ad4289e72812013c2bc246e2775449fd37d4ea4c9c11217f364549d4`); `0xE54AB0` optionally resolves `ShutdownBlockReasonDestroy` before destroying windows (`ev_e0e58c6a5210b63865af762382761173bedcb03d70ade13e53eaaf4cf577992d`).
+- `0xF05AB0` loads `ddraw.dll` and resolves DirectDraw enumeration/creation exports (`ev_6f011c974c9dfe27d4e3f69be29fa1aefdd8bc4bd6ef1eb1e245227f583160f0`); `0xF05C60` loads `dxgi.dll` and enumerates graphics adapters through `CreateDXGIFactory` (`ev_a2fb74f520d21b92954e12d2489812f6f3ae115d95172a5adda1692e3d01c2e6`).
+- `0xF66310` loads `D3DCompiler_43.dll` during shader/application initialization (`ev_f3e227c826388c16bbfe913dccd07856b302f22485cadfe67f634870538797e4`).
+- `0x12C2E70` is a `slDLL`-like library wrapper that validates a non-null name, loads it, stores the module handle, and logs on failure (`ev_eb17d89234f99ba6286b888b6778e211fad8da63f1c380fe517c3b4afbcbc49f`).
+- Dump writers `0x12C2F90` and `0x12C3250` temporarily clear/restore the filter before loading `dbghelp_red5.dll` and resolving `MiniDumpWriteDump` (`ev_035841f0252949175bffd1d73773de3f9806cda9f0e166bf9c76ea65bb5cb348`, `ev_730dd355c49000619d1d1fffca9c02469fa3e1cb763d6fde6c269140c8f2efac`). This corroborates their static preparation, not that either writer is called.
+
+Two other bodies are actual installer paths, distinct from those temporary load guards. `0x12BD5A0` registers a console-control handler and, only when the main module base matches, sets the unhandled-exception filter to null and installs the signal, purecall, and invalid-parameter handlers (`ev_0a86a4b60def7de003bb2bbfb0423e895da8338af31f3c6a8b0e32808ac0c26d`). `0x12C37D0` conditionally installs its incoming filter for the main module, sets the C++/CRT handlers, and on disable clears the module-gated handlers (`ev_c772a70bc46501b05f41b4a0a8ee1dccd1f05ac6c44491cadc08030d5a8db2f9`). These are static pseudocode observations; they do not establish that the paths execute or the resulting process-wide filter state.
 
 ## Hook setter, wrapper and RedHanded trigger (static pass)
 
