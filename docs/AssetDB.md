@@ -10,10 +10,10 @@
 
 ## Interpreted
 - The logger labels two distinct path lists "Ordinary" and "AssetDB", but
-  the later rounds establish that the ordinary-list resolver reads `this+8`
-  and that the `AssetPath` configuration route writes to the AssetDB list at
-  `this+16`. The logger itself does not establish lookup order or file-opening
-  behavior.
+  the later rounds establish that the ordinary-list resolver at raw
+  `0x1319520` reads `this+8` and that the `AssetPath` configuration route
+  writes through raw `0x1318080` to the AssetDB list at `this+16`. The logger
+  itself does not establish lookup order or file-opening behavior.
 
 ## Unresolved
 - The on-disk AssetDB format and a complete name-to-file open path remain
