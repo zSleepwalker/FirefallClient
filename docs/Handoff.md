@@ -700,9 +700,15 @@ and nonempty-body gates, optional 16-byte digest comparison, `wb` output in
 include raw `0x3843F0` (request constructor), `0xBC39B0` (readiness helper),
 `0xBC43C0` / `0xBC4550` (request submission/pump helpers), `0x12F14A0`
 (digest helper), `0x12BA030` (UTF-8-to-wide `_wfopen` wrapper), and
-`0x12B76A0` (`_wunlink` wrapper). The digest chain seeds the standard MD5
-state and performs block buffering/padding; the compression transform at
-`0x170D150` remains unanalyzed.
+`0x12B76A0` (`_wunlink` wrapper). The digest chain seeds the standard MD5 state and performs block
+buffering/padding. The compression transform at VA `0x170D150` (raw
+`0x130C550`) consumes 16 DWORDs, performs 64 rotate/mix steps across four
+rounds, and feeds the result back into the four state DWORDs. Ghidra
+pseudocode/view and assembly Evidence:
+`ev_66213bd0cd111621b015043bb76fb33425243d7cb3c1ca2c727bfc7b00c6eb7d` /
+`ev_3aa22086ef2674e1350ffd5d568cda642414fbb8e116ec264af15ff1049b90ce` /
+`ev_f2d95103292ee5cfb8361dc8ff87d30c456ea3f743eed28b885af05aee73dcf6`.
+No runtime digest was observed.
 
 Evidence: route selector Ghidra parent/view
 `ev_7631120d5a731d3b789f94787f5d3c604e4d8ec7c6e50a075d0bee5d8e864b4c` /
@@ -723,17 +729,27 @@ URI error path. Evidence parent/view:
 `ev_afc3803fdee9949b305d95c75a7091e115aa4f5f31c15248c879812fac7eaaf6`.
 No registry writes or URI launch were observed.
 
+Hotfix config follow-up (Round 12) verified the default
+`[Hotfix] Download-Path` as `http://dl.firefall.com/hotfix` in the setup
+routine at VA `0x787500` (raw `0x386900`), and the separate
+`[Hotfix] Base-Path` lookup in VA `0x812E00` (raw `0x412200`). The latter helper also
+recognizes `Hotfix-<n>` sections and the keys `Id`, `Level`, `File-*`,
+`Asset-*`, `Description`, and `Description-*`, plus `[Hotfix] Level`. The
+downloader at VA `0x787990` (raw `0x386D90`) writes `.include "%u\%s"`
+entries for successfully fetched levels. Evidence and address details are
+recorded in `docs/StartupConfig.md`, Round 12. The effective overridden URL,
+exact root composition, and detailed field semantics remain unresolved.
+
 The paired Luna/MAI HTTP reports did not provide a fair model comparison:
 Luna could not access the target or REA/IDA, while MAI used local byte and
 Capstone inspection. The coordinator's direct providers resolved the fetcher
 claims; do not treat either subagent report as independent provider
 corroboration or change the subagent model preference from this pair.
 
-Next pass: continue the remaining StartupConfig unknowns (hotfix.ini schema,
-base URL source and the unfinished `0x386D90` path), then resume the broader
-coverage tracker. The session-only generator in the session's `files`
-directory documents regeneration; its counts are inventory status, not
-evidence that the audit is complete.
+Next pass: finish tracing how the config fields and per-file entries feed the
+`0x386D90` downloader, then resume the broader coverage tracker. The session-only
+generator in the session's `files` directory documents regeneration; its counts
+are inventory status, not evidence that the audit is complete.
 
 ## Archived research notes
 

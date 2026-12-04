@@ -63,7 +63,7 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - The level key is the `%u` directory under the download root.
 
 ### Unresolved
-- The exact hotfix.ini section and key schema beyond `[Hotfix] Download-Path`, and the base URL value (config data, not a binary string).
+- The hotfix.ini schema beyond `[Hotfix] Download-Path` and the default URL are addressed in Round 12; the effective URL when configuration overrides the default and the relationship between `Base-Path` and `Download-Path` remain unresolved.
 - At this round, the bodies of 0x388BD0, 0x388800 and 0x389090 were unresolved; Round 7 below records the later fetcher analysis.
 ## Round 7: hotfix fetchers (static)
 
@@ -76,15 +76,15 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 ### Coordinator verification
 - The pinned sample is SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. The `.text` mapping is raw offset + `0x400C00`: raw `0x388330` maps to VA `0x788F30`, and raw `0x388BD0` maps to VA `0x7897D0`.
 - Ghidra 12.1.2 pseudocode and assembly for raw `0x388BD0` cover VA `0x7897D0` through the return at `0x789C03`; IDA's active database independently disassembles raw `0x388BD0` through `0x389003` (344 instructions). IDA confirms the direct call targets at raw `0x388C3F` (`0xBC39B0`), `0x388CAA` (`0x3843F0`), `0x388D70` (`0xBC43C0`), `0x388D9C` (`0xBC4550`), `0x388E6F` (`0x12F14A0`), `0x388F68` (`0x12BA030`), and `0x388FDB` (`0x12B76A0`).
-- The digest helper at `0x12F14A0` seeds the standard MD5 state, processes 64-byte blocks, pads with `0x80` and the bit length, then emits four 32-bit words. Its compression helper body at `0x170D150` was not expanded. The file helper at `0x12BA030` converts UTF-8 path/mode strings to wide strings before `_wfopen`; the cleanup helper at `0x12B76A0` converts the path and calls `_wunlink`.
+- The digest helper at `0x12F14A0` seeds the standard MD5 state, processes 64-byte blocks, pads with `0x80` and the bit length, then emits four 32-bit words. Compression function VA `0x170D150` (raw `0x130C550`) consumes 16 DWORDs, performs 64 rotate/mix steps across four MD5 rounds, and adds the result back to the four state DWORDs. Ghidra pseudocode and assembly confirm the transform; Evidence parent/view `ev_66213bd0cd111621b015043bb76fb33425243d7cb3c1ca2c727bfc7b00c6eb7d` / `ev_3aa22086ef2674e1350ffd5d568cda642414fbb8e116ec264af15ff1049b90ce`, assembly `ev_f2d95103292ee5cfb8361dc8ff87d30c456ea3f743eed28b885af05aee73dcf6`. The file helper at `0x12BA030` converts UTF-8 path/mode strings to wide strings before `_wfopen`; the cleanup helper at `0x12B76A0` converts the path and calls `_wunlink`.
 - Evidence: route selector Ghidra pseudocode `ev_7631120d5a731d3b789f94787f5d3c604e4d8ec7c6e50a075d0bee5d8e864b4c` / view `ev_431bc16951057fcf5b8a0bfc365bce98da1d0b128eadb00e80920245f363f011`; HTTP route pseudocode `ev_0f9d689d9c6758e60ec348bb2e88c261be64cacff416a5bcd7b2037ba6edbe14` / view `ev_16a4b5d80662a39a0259c38344150602071d2306ed565a1b5594e8bbd2d57d8e`; HTTP route assembly `ev_cb625070e07979bd9a9f72c38fb468f03794f589eb81d24dc6f70022edd4348d`.
 - Callee evidence: MD5 helper `ev_0863e3d9f666aa77aa4861d1dbfed0b628e973a8e5119f5f47872120c1ac0ecf` / view `ev_cc0af97e904ad1c204f4961aab1e18a6efe3289e9d98247d867245e90ab51db2`; update/finalization helpers `ev_ad2f5cae09509130919f59c320ebe28194ab8ab1f7439d8d5b22cf99392a53ea` / `ev_e40e521be361c9c21eebc8baef2bf7979620b7104ca062a340568abb7d1a9fb0` and `ev_affc5ba562a9e28185ddf213279977dda6a81fad95bfd7c9f2ccd2e51cf81ef6` / `ev_1f69186a2115e26220c0e723d02c266e0acb30fada2aa819f53bd2ed9b3c155b`; `_wfopen` helper `ev_a9acace260dfb6aee747ff456d12df291839ab526dc26a3f710a3d35ef783eb7` / view `ev_76cedb720bc494d25a7b10476ee6f0e6dd7d28e7f98cc42ee98d3323c4a85c32`; `_wunlink` helper `ev_b1bbf25c4d2619badaea2c4000c5e27432aacb0d17c23610dcd7e5cf453b72c9` / view `ev_362e1e37ded04a10ad0653c09a7e2eae8fef2960403e70ea944301cd589d2865`; local route `ev_0d5c479684e5799fd3283212a98ed31aaf3cc588f71ba4845f4477f2be0165bf` / view `ev_1d3ff640840d889a3f8f816ce95a7a3d7dd68e8c205ecb2aab29c87d8ada311b`.
 
 ### Interpreted
-- Hotfix files are fetched over the game's HTTP client API with MD5 verification, or copied from a local path. The digest is the 16 bytes from the per-file entry (stride 120 in 0x411650). The helper's standard MD5 state and padding support the algorithm identification; the compression transform itself remains unanalyzed.
+- Hotfix files are fetched over the game's HTTP client API with MD5 verification, or copied from a local path. The digest is the 16 bytes from the per-file entry (stride 120 in 0x411650). The standard state initialization, padding, 64-step compression transform and four-word output establish the MD5 implementation statically; no runtime digest was observed.
 
 ### Unresolved
-- The hotfix.ini key schema and the base URL value.
+- The remaining hotfix.ini schema details and default `Download-Path` are recorded in Round 12. The effective URL when configuration overrides the default and its relationship to `Base-Path` remain unresolved.
 ## Round 8: search-path writers and asset-path config loader
 
 **Observed**
@@ -150,3 +150,17 @@ downloader `0x386D90` to `0x3865C0`.
 **Interpreted**: slot 0 is probably invoked through a different register path or a helper (e.g. via `0xE4E660` chain); unproven.
 
 **Unresolved**: AssetDB on-disk format and fs/ts/tfAssetDB vtables (no constructor located; scoped to RTTI string/IDA xref search). The generic AssetDB `.pak` open path is not identified; the `0x1361890` `*.cfg` expander is not evidence for it.
+
+## Round 12: hotfix config schema and path roots (static)
+
+### Observed
+- The hotfix setup routine at VA `0x787500` (raw `0x386900`) calls `FUN_016dd2d0("Hotfix", "Download-Path", "http://dl.firefall.com/hotfix")`. This establishes the configured default, not the effective URL when an INI value overrides it. Ghidra pseudocode Evidence: `ev_7174cf983edd3e4fc5b2a7dd3222ac14ebd22fc11f8847b2df8f0b29cbd2db8f`.
+- The downloader at VA `0x787990` (raw `0x386D90`) opens `hotfix.ini`, calls the hotfix route for successive levels, and writes `.include "%u\%s"` lines for successful levels. It reads `[Hotfix] Download-Path` after this loop. Ghidra pseudocode pages: `ev_6b31bef650a83c816477c54627f2caf7e7f3b5131b5ba3092479903f7fa16079` and `ev_d84fd1c143f84d9cac29c967c9d7f702f18fde99fa65207c4622282621fe37b6`; direct-callee inventory: `ev_90f42b4ff1247cced6a5072399b5ddb1ac7201603a6047f9a6f737baf6e07685`.
+- The configuration helper at VA `0x812E00` (raw `0x412200`) reads `[Hotfix] Base-Path`, normalizes `/` to `\`, and constructs/logs a hotfix base path alongside the build value. Its fallback pointer at VA `0x1B74ACB` begins with NUL (empty string); this does not establish the final destination when other path state is applied. Ghidra function parent and pseudocode pages: `ev_42ff5cf4e5557851d146c9dab90e6b682e7a1e0d3709fa688df215001e6cd3ff`, `ev_809ce2ac05b21d65f70390ae7f002cbfb8e56151f2e1e1ec0ca44b664af1b6ba`, `ev_647de9d7f2c60c4154e01301b10faf49373ad66c0cee05468f95f0d1b2e251d9`, and `ev_edc0b1686c8d1df037e0cc68cfe8d5df0de913fed6b40d9343e5da011bc2bc10`.
+- The same helper scans section names beginning `Hotfix-`, parses the suffix numerically, reads `Id` and `Level`, recognizes `File-*` and `Asset-*`, handles `Description` and `Description-*`, and later reads `[Hotfix] Level`. The short `Id` key bytes at VA `0x1B4CB1C` are `49 64 00` (`Id\0`). Evidence for those bytes: `ev_3cb12929af2da72d40e90cd22ecb451760783fc1764e209f94da6cf1154e4dad`.
+
+### Interpreted
+- `Base-Path` and `Download-Path` are distinct configuration values: the former is consumed by the base-path/config helper; the latter has a default HTTP root and is read by the downloader. The key names and parser branches are established, but the exact mapping from each per-section value to a downloaded file or asset is not.
+
+### Unresolved
+- Effective URL and precedence when `Download-Path` is overridden; exact composition between `Base-Path`, build/level directories, and the download route; and full per-file/per-asset field semantics. These are static-analysis unknowns, not observed runtime outcomes.
