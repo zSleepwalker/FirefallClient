@@ -58,13 +58,19 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   decompressed output buffer; the second sizes and reads the compressed input
   buffer. The decompressor wrapper at VA `0x12B4440` (raw `0xEB3840`) requires
   at least six input bytes, then passes the input after its first five bytes
-  and length minus five to an internal decoder. The five-byte prefix and codec
-  identity remain unknown. Evidence:
+  and length minus five to an internal decoder. The internal path is strongly
+  LZMA1-compatible: VA `0x16AC690` computes a probability-model size of
+  `0x736 + (0x300 << (a+b))`, and VA `0x16ABF50` initializes a range decoder
+  from five bytes, requiring the first to be zero, setting range to
+  `0xFFFFFFFF`, and loading code from the remaining four. The exact codec
+  profile and meaning of the skipped five-byte prefix remain unknown. Evidence:
   `ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`,
   `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
   `ev_0bb9eaba0dbc2e099a36f2fdebbb08ff55705cae29cb3730d0922d70c99cd891`,
   `ev_489001f80fa254bdebf0c0d27c936ce0d8cf10f9b2f7094e612955943c379704`,
-  and `ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`.
+  `ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`,
+  `ev_db2188e563c8f64bc86cca42a9750b999c266aabaa17af0b1a9dbf19ac783596`,
+  and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
 - The decompressed stream begins with a 32-bit entry count. Each entry starts
   with a NUL-terminated byte string read into the row's leading string member;
   the helper consumes it in chunks of up to 256 bytes until the terminator.

@@ -135,16 +135,22 @@ The loader's bounded decompressed-stream layout is now traced in
 `docs/StartupConfig.md` under “Coordinator Ghidra stream-layout trace
 (static).” After the magic, the first positive 32-bit size is the output
 buffer size and the second is the compressed input size. The decompressor
-wrapper skips five leading compressed bytes before its internal decoder; that
-prefix and the codec identity remain unknown. The decompressed stream starts
-with a 32-bit entry count; each entry has a NUL-terminated byte string followed
-by 88 fixed bytes copied into the 0x90-byte destination row. The final row
-dword at offset 0x8C is summed to size a trailing payload buffer. Other field
-semantics and any post-payload bytes remain unresolved. Evidence:
+wrapper skips five leading compressed bytes before its internal decoder. Its
+internal model-sizing formula and range-decoder initialization are strongly
+LZMA1-compatible, but the exact codec profile and skipped-prefix meaning remain
+unknown. The decompressed stream starts with a 32-bit entry count; each entry
+has a NUL-terminated byte string followed by 88 fixed bytes copied into the
+0x90-byte destination row. The final row dword at offset 0x8C is summed to size
+a trailing payload buffer. Other field semantics and any post-payload bytes
+remain unresolved. Evidence for the stream layout:
 `ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`,
 `ev_a65edc80c6f9574aceafcf0098c4c987e2224be606229746b58dba11c31e4bb7`,
 `ev_98b4161fd1d3e8f9e178d18b45f303e4a474f77fe03bf02a982ed7239c53b877`,
 and `ev_f2e940f8fc524ed78543d414fcf5f6ca86279726424cfadc14b50af2f88cb3e3`.
+The LZMA1-compatible decoder identification is supported by
+`ev_db2188e563c8f64bc86cca42a9750b999c266aabaa17af0b1a9dbf19ac783596`,
+`ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`,
+and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
 This remains a separate texture-pack reader and does not resolve generic
 AssetDB file semantics.
 
