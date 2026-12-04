@@ -156,9 +156,18 @@ The outer handler switch maps selector `0x68` through VA `0xC1D388` / raw
 vtable entry at raw `0x1870BE4` contains VA `0xECE040`, mapped to receiver raw
 `0xACD440`. It reads the DWORD at message `+0x28` and looks it up in registry
 `0x1E5A830` through `0x327890`. If the lookup has no usable entry, it logs the
-key through `0x2FC4F0`. On a hit, it builds event `176` from several converted
-registry-entry values and message fields `+0x2C` and `+0x30`; the associated
-labels and field meanings remain unknown.
+key through `0x2FC4F0` with format `"Requested MoneyBombBanner %u is invalid"`.
+On a hit, it emits event `176` with converted registry DWORDs at indices `0`,
+`4`, and `2` under literal labels `title_label`,
+`sponsor_label`, and `brand_label`; registry DWORD index `1` is labeled
+`icon_id`. Message `+0x30` is labeled `duration`, and message `+0x2C` is
+passed as `sponsored_by_name`. These are observed output labels and sources;
+the underlying field semantics remain unresolved.
+
+REA/Ghidra maps receiver VA `0xECE040` to file offset `0xACD440`. Its
+pseudocode corroborates the lookup/miss flow and exposes the literal output
+labels and registry/message field sources above. The field names alone do not
+establish runtime meaning.
 
 The parser requests `0x30` bytes and writes a WORD at `+0x28` plus bytes
 `+0x2A/+0x2B`. The receiver reads a DWORD key at `+0x28` and accesses a DWORD
@@ -196,11 +205,23 @@ vtable entry at raw `0x1870BE8` contains VA `0xECE210`, mapped to receiver raw
 block at source `+0x30`.
 
 The receiver then adds the global float at VA `0x1C81CA8` to the copied float
-whose message source is `+0x60`. It obtains an owner through `0x49DDD0`; when
-the owner's byte at `+0x18C` is set and its pointer at `+0x14C8` is nonzero,
-the receiver sets byte `+0x108` on that pointed-to object and copies the
-modified `0x40`-byte block to its `+0xC8` field. The meanings of this copied
-record, the global adjustment, and the state fields are unknown.
+whose message source is `+0x60`. It calls `0x49DDD0`; if the result is
+nonzero, it reads a pointer at result `+0x4D20`, otherwise it uses zero. It
+then tests byte `+0x18C` and pointer `+0x14C8` on that selected base. If both
+tests pass, it sets byte `+0x108` on the pointed-to object and copies the
+modified `0x40`-byte block to its `+0xC8` field. A null result from `0x49DDD0`
+therefore reaches a static read at address `0x18C`; whether that path occurs
+at runtime is unknown. The meanings of this copied record, the global
+adjustment, and the state fields are unresolved.
+
+REA/Ghidra maps receiver VA `0xECE210` to file offset `0xACD610` and helper
+VA `0x780410` to file offset `0x37F810`. Its assembly shows the copy helper
+called with the message `+0x28` source and stack-buffer destination; the helper
+pseudocode confirms 16 DWORDs are copied. The receiver assembly also confirms
+the float load from global VA `0x1C81CA8`, the checks, flag write, and copy to
+`+0xC8`. Ghidra's pseudocode renders the adjustment as `+1.5`, but the
+instruction stream identifies a global-memory operand; its value was not read
+in this pass.
 
 The parser requests `0x60` bytes. The receiver's copy from `+0x28` spans
 through `+0x67`, so its final eight source bytes lie beyond the declared
