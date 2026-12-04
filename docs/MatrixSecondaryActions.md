@@ -537,6 +537,12 @@ falls inside the parser's first record; the relationship between that record
 and the receiver's object view is not established, nor are the nested object's
 semantics or event payload meaning.
 
+REA/Ghidra maps receiver VA `0xECEBF0` to file offset `0xACDFF0`. Its
+pseudocode corroborates the typed `encounter` value from `+0x28/+0x2C`, the
+conditional nested-object calls at virtual slots `+0x0C/+0x18`, helper use
+with the message `+0x30` object, and event `0x16B` (363). The static match
+does not establish the field or event semantics.
+
 ### Selector 0x71: `ForcedMovement`
 
 Entry30 maps selector `0x71` to VA `0xC1E14F` / raw case `0x81D54F`. It
