@@ -7,8 +7,10 @@ the earlier reverse-engineering tasks. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
 comparisons, limitations, and worklist. The current retained REA export is
-`files\firefall-evidence-bundle-audit-latest.json` (355 records, no tracked
-unknowns). The earlier `files\firefall-evidence-bundle.json` has 657 records
+`files\firefall-evidence-bundle-audit-latest.json` (366 records, no tracked
+unknowns; four retained-closure links point to missing Evidence
+`ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`).
+The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
 currently covers 61 files and 1,273 bounded units: 995 unchecked, 278
@@ -51,7 +53,7 @@ the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
 tracker covers 61 files and 1,273 bounded units (995 unchecked, 278 partial,
-0 complete). The latest retained REA export contains 355 records and no
+0 complete). The latest retained REA export contains 366 records and no
 tracked unknowns.
 
 The sorted adapter-address MD5 and Windows-drive storage-serial MD5 units
@@ -88,6 +90,22 @@ rule); IDA reads `1.2.8` at that offset. Native code appends the original
 length before hashing the compressed bytes plus footer, then appends the
 digest. The synthetic framing check passed; no native compression was run.
 This focused cross-check does not complete the broader mode-zero unit.
+
+The mode-zero callback path was then traced across raw `0x124E010`,
+`0x1286F00`, `0x12868D0`, and `0x12510F0`. Ghidra instruction Evidence
+confirms the `+0x10` generated buffer pointer is passed as an indirect callback,
+the callback receives the framed buffer and its length, and the callback's
+return is ignored before the buffer is queued under the owner lock. Its arena
+allocator calls the PE's imported `VirtualAlloc` with `0x3000` allocation type
+and `0x40` protection (`PAGE_EXECUTE_READWRITE`); the generated provider stores
+two assembled-span pointers at `+0x10` and `+0x14`. Evidence IDs are
+`ev_252d23b31365cc1928c2b3772ccd056082bc02809d0b2d91698f35bce7108d9d`,
+`ev_6ca3e0b70b66b9d69054841440b115900807694032fcf4270426ea51d3245dcc`,
+`ev_fb15ab3335844969f002bbd763719b6a10c09785d0d80356f1e928c375968510`,
+and PE imports `ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`.
+This is static evidence of generated executable memory being called through
+the provider pointer; the transform algorithm, cipher identity, runtime
+execution, and downstream packet/send ownership remain unresolved.
 
 The pinned active sample and address-mapping rules are recorded below. A
 different `.original` file must not be used as evidence for it. The current

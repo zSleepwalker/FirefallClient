@@ -272,11 +272,25 @@ compressor (compression/MD5 Evidence `ev_51f25eb7f057495c5a7b6da6a256c86f7d91a12
 
 `0x124E010` calls either the explicit provider's+10 function pointer or
 the owner's+28 provider's+10 pointer with the mutable framed buffer and
-its length, then queues its owning buffer under the owner+4 lock.
-The selector supplies the generated provider from`0x1285060`/`0x1286F00`.
-That callback and later send/ownership behavior are not executed or
-identified as a particular cipher. The saved bytes are **before callback
-transformation**, not a complete outgoing packet or proof of activation.
+its length, then queues its owning buffer under the owner+4 lock. The
+selector constructs the generated provider at`0x1285060`; its generator
+`0x1286F00` stores two assembled-span pointers at provider offsets+10 and+14.
+The first is returned by `0x12868D0` and is also passed as the indirect call
+target at `0x124E010`. The backing arena's region allocator `0x12510F0`
+calls the imported `VirtualAlloc` with allocation type `0x3000` and
+protection `0x40` (`PAGE_EXECUTE_READWRITE`). Ghidra instruction Evidence
+for the callback, generated-pointer stores, and allocator is
+`ev_252d23b31365cc1928c2b3772ccd056082bc02809d0b2d91698f35bce7108d9d`,
+`ev_6ca3e0b70b66b9d69054841440b115900807694032fcf4270426ea51d3245dcc`,
+and `ev_fb15ab3335844969f002bbd763719b6a10c09785d0d80356f1e928c375968510`;
+the pinned PE import-table record identifies the `VirtualAlloc` slot
+(`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`).
+These static references support that generated executable bytes are invoked
+through provider+10. They do not identify the exact transform algorithm or a
+particular cipher, establish runtime execution, or prove that the queued bytes
+are a complete outgoing packet. The callback's return is not tested before
+the owner-lock queue operation. The saved bytes are **before callback
+transformation**, not proof that this path activated at runtime.
 
 ### Metadata text shortening and strict UTF8 tail
 
