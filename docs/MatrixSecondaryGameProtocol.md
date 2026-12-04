@@ -12,10 +12,10 @@ object `+0x30`: DWORD `0x1C80CC4` followed by three zero DWORDs.
 Reader `0x5EF1F0` reads DWORDs at `+0x28` and `+0x2C` through `0x3370A0`.
 It then invokes virtual slot `+0x10` on the state at `+0x30`, passing the
 remaining stream length and input pointer. The shared `slBlob` method resizes
-the blob to that length without preserving prior contents and copies the
-remaining bytes verbatim. Their semantic interpretation remains unknown. On
-allocation failure, ESI is zeroed before the reader setup; runtime consequences
-are not inferred.
+the blob to that length without preserving prior contents, then copies the
+remaining bytes if its storage pointer at `+4` is non-null. Their semantic
+interpretation remains unknown. On allocation failure, ESI is zeroed before
+the reader setup; runtime consequences are not inferred.
 
 ### Selector 0x75: `AbilityFailed`
 
@@ -30,9 +30,10 @@ DWORDs.
 Reader `0x5EF090` has the same observed field-access pattern as `0x5EF1F0`:
 DWORDs at `+0x28` and `+0x2C` through `0x3370A0`, then a virtual slot `+0x10`
 call on `+0x30` using the remaining stream length. That slot resolves to the
-shared `slBlob` reader, which resizes and copies the remaining bytes verbatim.
-Shared layout and reader shape do not establish matching event semantics. The
-blob's semantic meaning and allocation-failure consequences remain unresolved.
+shared `slBlob` reader, which resizes and copies the remaining bytes only if
+its storage pointer at `+4` is non-null. Shared layout and reader shape do not
+establish matching event semantics. The blob's semantic meaning and
+allocation-failure consequences remain unresolved.
 
 ### Selector 0x76: `AbilityCooldowns`
 
@@ -45,11 +46,12 @@ object `+0x28` with DWORD `0x1C80CC4` followed by three zero DWORDs.
 
 Reader `0x5EEE60` passes the `slBlob` state at `+0x28` to its virtual slot
 `+0x10` with the remaining stream length and input pointer. The slot resizes
-and copies the remaining bytes verbatim, after which the reader advances past
-those bytes. In the shared `slBlob` reader at raw `0x12CB9D0`, the first DWORD
-of the blob object is used as its vtable and the second DWORD (`+4`) is loaded
-as a storage-object pointer before copying from the storage object's `+4`
-data field. The `AbilityCooldowns` receiver instead computes
+the blob and copies the remaining bytes only when its storage-object pointer
+at `+4` is non-null, after which the reader advances past those bytes. In the
+shared `slBlob` reader at raw `0x12CB9D0`, the first DWORD of the blob object
+is used as its vtable and the second DWORD (`+4`) is loaded as the
+storage-object pointer before copying from that object's `+4` data field. The
+`AbilityCooldowns` receiver instead computes
 `(message[+0x2C] - message[+0x28]) >> 6` and walks records beginning at
 `message+0x28`; those positions are respectively the initialized `slBlob`
 vtable and its storage-object pointer in the parser's layout. The parsed
@@ -107,8 +109,8 @@ The slots agree with `4 + 4*(selector - 0x20)` and with the neighbouring
 dialog slots already verified at `0x78`–`0x7A`.
 
 * **`0x74 AbilityActivated` → `0xACDD40`.** The method calls accessor
-  `0x49DCC0`, then uses owner field `+0x43C8`; a missing field reaches an
-  assertion call (code `0x673`) but is not followed by a null-return branch.
+  `0x49DCC0`, then uses owner field `+0x43C8`; a zero field reaches diagnostic
+  code `0x673` but is not followed by a null-return branch.
   It hashes/compares the key at message `+0x28` in the map at owner-state
   `+0x2C`, inserting a record when absent. The first two DWORDs at message
   `+0x30/+0x34` are copied to the selected record `+0x18/+0x1C`; these remain
@@ -133,20 +135,23 @@ gives `0xECE940 - 0x400C00 = 0xACDD40`. The exact Ghidra records are
 `ev_fa25df406b98a330182cd45bb9bee064379435c9a2259570e4e79b5537bab003`
 (formatter). The key's meaning, both stored words' semantics, and runtime
 effects remain unknown.
-* **`0x75 AbilityFailed` → `0xACDDE0`.** It uses the same accessor and asserted
-  owner field `+0x43C8`, then passes the *addresses* of message fields `+0x28`
-  and `+0x30` to `0x909C60`. That helper resets/initializes a per-owner tree,
-  passes `**(+0x28)` and `*(+0x28)` as begin/end to `0x90C580`. The latter
-  pointer is also used as the tree-header sentinel; each source node's pair at
-  `+0x10/+0x14` is copied by `0x82C2E0` and inserted into the fresh owner tree
-  through `0x8410B0`. Separately, the helper dereferences message `+0x30` and
-  treats that value as a tree-header pointer: it loads the header's first
-  pointer and compares it with the header sentinel before traversing nodes.
-  This conflicts with the parser, which initializes message `+0x30` as an
-  embedded `slBlob` whose first DWORD is vtable VA `0x1C80CC4`; no intervening
-  conversion is established. Source/destination field meanings and runtime
-  consequence remain unknown. No `uiManager` event dispatch was observed in
-  this helper.
+* **`0x75 AbilityFailed` → `0xACDDE0`.** It uses the same accessor and
+  `+0x43C8` owner field; a zero value reaches diagnostic code `0x673` but no
+  null-return branch is visible. It passes the *addresses* of message fields
+  `+0x28` and `+0x30` to `0x909C60`. That helper resets a tree header at
+  owner-state `+0x4C` and its count at `+0x50`, then passes
+  `**(message+0x28)` and `*(message+0x28)` as the source range to `0x90C580`.
+  The range endpoint is used as the source tree sentinel; each source node's
+  pair at `+0x10/+0x14` is copied by `0x82C2E0` and inserted into the reset
+  `+0x4C` tree through `0x8410B0`. Separately, the helper treats
+  `*(message+0x30)` as another tree-header pointer and traverses its nodes.
+  Their key at `+0x10` is looked up or inserted into a distinct owner-state
+  tree at `+0x2C`, and the value at `+0x14` is copied to the selected record.
+  The parser instead initializes message `+0x30` as an embedded `slBlob`
+  whose first DWORD is vtable VA `0x1C80CC4`; no intervening conversion is
+  established. This is a static producer/consumer layout discrepancy, not a
+  runtime outcome. Source/destination field meanings remain unknown. No direct
+  `uiManager` dispatch call is visible in this helper body.
 * **`0x76 AbilityCooldowns` → `0xACE210`.** The receiver treats state
   `+0x28/+0x2C` as range endpoints, computes `(end-begin)/0x40`, and walks
   `0x40`-byte records. It forwards each record's QWORD `+0`, nullable strings
