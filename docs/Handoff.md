@@ -828,6 +828,45 @@ response-derived value relationship remains unknown. Evidence for the
 callbacks, builder, insertion/copy, consumer, wrapper, route, HTTP handler,
 and formatter is recorded in `docs/StartupConfig.md`.
 
+Route-choice follow-up: the hotfix initialization routine calls the
+configuration lookup with `"Hotfix"`, `"Download-Path"`, and the default
+`"http://dl.firefall.com/hotfix"`; it then passes the returned shared-text value
+to the Download-Path setter. That setter stores a shared-text pointer at
+receiver `+0x24` and logs `Hotfix Download-Path = %s`. The route at VA `0x788F30`
+reads its receiver's `+0x24` string and compares the first seven bytes with
+`"http://"`: a match selects HTTP handler `0x7897D0`; otherwise it selects
+`0x789400`, whose observed body copies between file streams. This establishes
+the configured default and the static branch condition, not that runtime
+configuration is unchanged, which branch succeeds, a full effective URL, or
+the final output path. The HTTP handler accepts status 200 with a nonempty
+response, optionally compares a 16-byte digest, and writes the response body
+to a file handle; this remains static evidence. Ghidra Evidence:
+`ev_300e13096e2483c74c55671aa0556b48ebd595c14647dabb52f433da62d6cfec`
+(configuration lookup), `ev_041ebfb9ce073841cd90bc1a44461ba7fe03c24095e65e12f1e9ccfc7c65c6b6`
+(Download-Path setter), `ev_1fc73ed3fe1957d9a9b9bda75a806beb21ccf5acfb6f98a5307b211dc9f755a3`
+(route), `ev_fd5b5ba3339a203f016b6ee926e09b85d1f8f8dc0ff5af498e18d6ba2aad1285`
+(default literal reference), `ev_dcf44f69f1a6084ae855e5d714aa9ed6711549f4a211cc5a401329bbebf3dd3c`
+(route scheme-literal reference), `ev_f74dac7d310dae1ed588a6d2bb91f9878f12438caa25bc3ed28294428eca4ead`
+(HTTP handler), and `ev_04c750af8f969630a503af9f50694d3258b53d4d42753d63c4d9486ef3096248`
+(file-stream path).
+
+Startup callback follow-up: the hash-verified PE has no TLS directory
+(`tls: null`, zero callbacks examined). The CRT entry nevertheless compares
+`[0x1F1B478]` with zero, passes that address to a helper, then conditionally
+calls through it at VA `0x176BA9F`. Ghidra lists the location as an
+`undefined4` with no bytes; its exact-reference list contains the guard, the
+address push, and the indirect call, with no direct write reference resolved.
+Thus the old label “dynamic TLS callback” is unsupported: this is a guarded
+indirect startup call of unknown identity/source, not a confirmed PE TLS
+callback. `docs/Startup.md` was corrected accordingly. Evidence:
+`ev_b9827d78efd2db7ef934a9e23689c91ffae12a7a7d623fee2b7dada7b86ce3cf`
+(PE TLS/load-config), `ev_b8fedc790077c44314cb6b8fc79ce8d6200d788e7617cfd84b65c3e2d5611dca`
+(guard), `ev_dd1b640e97a788f91e17457ad6b5a88c8a3ad2b0535851fedb5549a160c2ee93`
+(indirect call), `ev_687b69ef34ca7649491924337447dcdda92c767727560edd1bcc5b03a20fdaea`
+(data slot), and `ev_87b8967b5146536d35e7a51be76f6407ce8cd388787144b7477ba862658d5902`
+(resolved references). This is static analysis; runtime initialization and the
+callback target remain unknown.
+
 The earlier delegated agents did not have REA/IDA access despite connection
 details in their prompts. The current REA-agent attempt also reported no MCP
 tools in its session; its result was limited to the evidence supplied here.
@@ -836,11 +875,12 @@ The previous Luna-versus-MAI reports were similar but neither independently
 verified the binary, so they do not justify switching the subagent preference
 to MAI Code 2 Flash.
 
-Next pass: resume the broader coverage tracker and continue the unfinished
-hotfix route-candidate/effective-destination analysis. The optional callback
-payload's meaning, which route attempt succeeds, and the effective URL/local
-destination remain unknown. The tracker counts are documentation-inventory
-status, not proof that the audit is complete.
+Next pass: resume the broader coverage tracker and determine whether any
+runtime/configuration evidence can resolve the effective hotfix destination.
+The optional callback payload's meaning, which candidate succeeds at runtime,
+the effective URL/local destination, and whether the startup pointer at VA
+`0x1F1B478` is a TLS callback remain unknown. The tracker counts are
+documentation-inventory status, not proof that the audit is complete.
 
 ## Archived research notes
 
