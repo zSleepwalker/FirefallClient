@@ -448,6 +448,12 @@ object at global `0x1E002B8`, vtable slot `+0xAC`, then cleans up the payload.
 The relationship between this receiver's float/key view and the parser's
 control-byte and conditional-field layout is unresolved.
 
+REA/Ghidra maps receiver VA `0xECE2A0` to file offset `0xACD6A0`. Its
+assembly confirms float loads from message `+0x28/+0x2C/+0x30` before
+distinct label-helper calls, then reads the optional registry key at `+0x34`
+and dispatches event `0xEF` (239). The pseudocode view omits those float
+arguments, so this cross-check relies on instruction-level evidence.
+
 The parser requests `0x58` bytes; all receiver field accesses described above
 are within that requested extent. The event's meaning and the fields' semantic
 roles remain unknown.
