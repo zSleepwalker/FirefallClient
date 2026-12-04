@@ -154,6 +154,12 @@ and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
 This remains a separate texture-pack reader and does not resolve generic
 AssetDB file semantics.
 
+A stale early Round 5 Hotfix summary in `docs/StartupConfig.md` was corrected
+against its later Round 7/12 evidence: HTTP and local-copy routes are
+identified, while destination/retry selection, complete failure behavior, and
+downloader-to-apply sequencing remain unresolved. This was documentation
+reconciliation, not a fresh binary analysis.
+
 Continue the incomplete coverage tracker from the session files; this
 cross-check does not complete the AssetDB section or the wider audit.
 

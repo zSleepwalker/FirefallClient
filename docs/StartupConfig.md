@@ -97,7 +97,10 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - `dword_1E004FC` is the command-line switch/option registry; the listed switch names are looked up in it. (Section, key) pairings in Initialize are likely, not each proven.
 
 ### Unresolved
-- Hotfix 0x386D90 not fully decompiled; its network transport is unidentified.
+- Hotfix downloader raw `0x386D90` is not fully decompiled. Round 7 identifies
+  the HTTP and local-copy routes, but the selected destination/retry, complete
+  failure behavior, and downloader-to-apply sequencing remain unresolved
+  (Rounds 7, 9, and 12).
 - The generic (non-texture) asset mount / `fsAssetDB` path is not found; `lowmiptextures.pak` is a texture pak only.
 - The low-mip pak's serialized entry layout/stride is unresolved; the observed 0x90-byte destination rows do not establish an on-disk record stride (including 0x240). Although the `0x1361890` block copies candidates into a vector and later iterates a collection, the records' meaning and ultimate application after return to `0xF07FFB` remain unresolved; the registry-key names of 0x304BB0 are also not decoded.
 - Unreferenced wide-string twins of some switches exist; their users are unknown.
