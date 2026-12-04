@@ -13,7 +13,7 @@ and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
 currently covers 61 files and 1,272 bounded units: 998 unchecked, 274
 partial, and 0 complete. Its revision is
-`1ddeb2668783cf13e2bced76feec7416f12b954d`. Coverage counts are section-level
+`513b4c16259bfa0b735fff1de01139abd7099c47`. Coverage counts are section-level
 indicators, not verified claim counts; the tracker deliberately does not mark
 sections complete. If these artifacts are unavailable, reconstruct coverage
 rather than assuming the audit is complete.
@@ -65,8 +65,11 @@ IDA confirms the directory prefix, `CreateFileW` arguments, two storage-query
 gates and MD5 input; it also confirms fallthrough where Ghidra marks cleanup
 calls no-return. Both are static-only; no adapter, registry, directory, drive
 handle or storage serial was queried. The full `Startup.Checks` run against
-the pinned SHA-256 is still running in shell `7990`; record its final result
-and refresh this handoff/tracker before closing the units.
+the pinned SHA-256 completed with 6,532 passes and 0 failures. The build
+emitted nullable warning CS8629 at
+`CapacityFinalCalleeAlternateShiftedFrameGateProjection.cs:222`; no check
+failed. Both fingerprint units remain partial because the broader claims and
+runtime behavior are not fully reconciled.
 
 The pinned active sample and address-mapping rules are recorded below. A
 different `.original` file must not be used as evidence for it. The current
