@@ -25,6 +25,13 @@ offsets for direct IDA queries. REA's IDA adapter remains unconfigured, but the
 separate IDA MCP is available. Do not execute the sample or modify the
 executable or IDB.
 
+A `reverse-engineer` sub-agent was launched with the pinned hash and explicit
+notice of the coordinator's REA/Ghidra and standalone IDA MCP access. Its
+runtime reported that it exposed neither the audit artifacts nor those MCP
+tools, so it produced no binary evidence. Do not count that attempt as an
+audit result or delegate another binary-dependent scope to that runtime unless
+tool access is confirmed.
+
 Recent committed corrections include case 12's owner-count/map comparison
 model (`db854a5`), conditional Vehicle selector evidence (`11ee3f8`,
 `cfc62f7`), and message 39's receiver-base and null-path clarification
@@ -75,7 +82,9 @@ access REA/Ghidra, while MAI additionally inspected repository evidence. On
 selector 0x69, both models reviewed the identical Ghidra evidence excerpt;
 their technical conclusions were comparable, and MAI Code 2 Flash matched
 Luna's analysis while adding a useful caution about inferred helper semantics.
-Use MAI Code 2 Flash as the default sub-agent model for subsequent work.
+Use MAI Code 2 Flash when the task and tool access are comparable to the
+successful Luna comparison; later MAI reports without binary/REA access were
+not comparable for binary verification.
 
 ## Evidence audit handoff (November 21)
 
@@ -396,11 +405,17 @@ confirms vptr replacement and `+8/+0xC` clears. Its helper target VA
 (`ev_d7c383962d8c9a02d83d1514f64dff28d1d35689584d4aa52dc9decbd5bf0e8f`);
 helper pseudocode `ev_29308e586b60fccdf6bc9bf2d173609a3024a5b3ec240411763e1b56155303bd`
 shows `VirtualQuery`/`VirtualFree` and abort paths. Ghidra flags this call
-target no-return at the destructor callsite, while the agent's raw-byte pass
-reports a following `RET 4`; treat deletion-path completion as unresolved.
-The shader paragraph was corrected to avoid claiming allocator identity or a
-proven deleting-path return. The rest of both agent scopes still needs
-coordinator-level verification.
+target no-return at the destructor callsite. Direct assembly additionally
+shows a helper `RET` at VA `0x16CA05B` and caller bytes after the call, ending
+in `RET 4` at VA `0x16CCEA9` (helper Evidence
+`ev_a815177d4f02b902f3ea1691507a387e08fe9ddbabd796105d5889463ea135fc`;
+caller Evidence
+`ev_9b226a4d3794a0f5304de0d14fd50313617ce489b497663b086423322dab186e`).
+This instruction stream contradicts the no-return classification, but static
+evidence does not establish that the deleting path reaches either return at
+runtime. `StartupShaderPools.md` now records the distinction without claiming
+allocator identity or proven runtime return. The rest of both agent scopes
+still needs coordinator-level verification.
 
 The UI-manager report's `0x30B1B4` pointer-arithmetic claim is now verified
 and corrected to identify distinct instructions: Ghidra's containing-function
@@ -468,10 +483,25 @@ identifies it as `WINHTTP.dll!WinHttpCloseHandle`.
 
 Dispatcher pseudocode
 `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`
-is a partial status-path snapshot, not a complete status map. The meanings
-of response-kind values `3` and `4`, runtime callback effects, and full
-dispatcher semantics remain unresolved. Prior `.original` checks are
-supporting only; the new Ghidra evidence is bound to the pinned active sample.
+and assembly
+`ev_ef7ae58f548660c6a2f4807e359cb3f73313b37102abefcd96229885f69f4aa1`
+now establish the key empty-body distinction: zero-length `READ_COMPLETE`
+(`0x80000`) sets response kind 1 and explicitly returns 1, while zero-count
+`DATA_AVAILABLE` (`0x40000`) still reaches `WinHttpReadData`; a successful
+read path returns zero. The callback assembly
+`ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`
+confirms that the nonzero result is stored in context `+0x14`, response kind 4
+is written only when unset, and the handle is closed. Failure-helper Evidence
+`ev_7e5980dbd29e0c0ef8f43357fbe07df9364062d178e46c8382a2b4b547bde6f0`
+shows positive WinHTTP errors mapped to `0x80070000 | (error & 0xFFFF)`,
+negative inputs preserved, and nonnegative results replaced by
+`0x80004005`. The earlier Round 45 `DATA_AVAILABLE` claim was incorrect and
+has been corrected in `ClientApiWinHttp.md`, `LoginNetwork.md`, and the
+CompanionTools model/test. `CompanionTools.Checks --samples
+D:\SteamLibrary\steamapps\common\Firefall\system\bin` reported 2,780 passed
+and 0 failed; its binary assertions read the distinct `.original` file, not
+the pinned active sample. Runtime notification order and API outcomes remain
+unobserved; prior `.original` checks are supporting only.
 
 ## Current dispatcher/parser suffix review
 

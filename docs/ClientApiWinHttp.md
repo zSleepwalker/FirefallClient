@@ -266,8 +266,9 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 
 ## Interpretation and unresolved details
 - The callback has explicit handle-closing and close-after-dispatch paths,
-  but the full status-code mapping in `ClientApi_DispatchWinHttpStatus` and
-  the meanings of response-kind values 3 and 4 have not been established.
+  and the status map has since been partially verified in Rounds 32 and 45.
+  The meanings of response-kind values 3 and 4 and runtime callback effects
+  remain unresolved.
 
 # Round 29: ClientApi response context layout
 
@@ -557,15 +558,45 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   `GetLastError` and `ClientApi_WinHttpFailureHelper`; exact setup operation
   ownership remains unresolved.
 
-# Round 45: ClientApi empty response body
+# Round 45: ClientApi empty-body status correction
 
-- For `DATA_AVAILABLE`, the dispatcher reads the four-byte available count.
-  Zero skips capacity growth and `WinHttpReadData`, sets response kind 1 only
-  if unset, and returns terminal status. The callback then records its
-  completion result, preserves the already-set kind 1 (it writes kind 4 only
-  when the kind is zero), and closes the request handle. `LoginNetwork.md`
-  Round 30 and CompanionTools capture this empty-body path; the status length
-  is not validated before the DWORD read.
+- The empty-body terminal path is `READ_COMPLETE` (`0x80000`), not
+  `DATA_AVAILABLE` (`0x40000`). For `READ_COMPLETE`, argument 2 is the number
+  of bytes read. At VA `0xFC3023` / raw `0xBC2423`, zero skips body processing;
+  response kind `+8` is set to 1 only if unset, and VA `0xFC3039` explicitly
+  sets `EAX=1` before jumping to the epilogue at `0xFC2CCF`. This bypasses the
+  normal `EAX=0` assignment at `0xFC2CCD`. Evidence: dispatcher pseudocode
+  `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`
+  and assembly
+  `ev_ef7ae58f548660c6a2f4807e359cb3f73313b37102abefcd96229885f69f4aa1`.
+- For `DATA_AVAILABLE`, the dispatcher reads the available-byte DWORD at VA
+  `0xFC2FBC` / raw `0xBC23BC`, then reaches `WinHttpReadData` at VA
+  `0xFC2FF9` / raw `0xBC23F9` even when the count is zero. On API success it
+  jumps to the `EAX=0` path at `0xFC2CCD`; on API failure it calls the
+  `ClientApi_WinHttpFailureHelper` at `0xFC2840`. Thus a zero available count
+  does not itself set response kind 1 or produce the terminal return.
+- The callback tests the dispatch result at VA `0xFC3367` / raw `0xBC2767`.
+  The explicit `READ_COMPLETE` result 1 is stored at context `+0x14`; response
+  kind 4 is written only if the existing kind is zero, so the kind 1 set by
+  the dispatcher is preserved before the callback closes the handle. Callback
+  assembly Evidence is
+  `ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`.
+- On the `DATA_AVAILABLE` read-failure path, the dispatcher calls
+  `ClientApi_WinHttpFailureHelper` (`0xFC2840`) and jumps past the common
+  `EAX=0` assignment. The helper maps positive errors to
+  `0x80070000 | (error & 0xFFFF)`, preserves negative values, and maps other
+  nonnegative results to `0x80004005` (Evidence
+  `ev_7e5980dbd29e0c0ef8f43357fbe07df9364062d178e46c8382a2b4b547bde6f0`).
+  The epilogue helper at `0x176B896` compares ECX with the stack cookie and
+  returns without changing EAX on a match (assembly Evidence
+  `ev_c624ce936405950abe9acb7615747cc7a4f563a8252b16ac25c8fd5a80478b2b`),
+  preserving that error result for the callback.
+- The prior `LoginNetwork.md` Round 30 and CompanionTools assertions mislabeled
+  the `READ_COMPLETE` zero-length branch as `DATA_AVAILABLE`; those records
+  have been corrected. The `DATA_AVAILABLE` DWORD read is not preceded by a
+  payload-length check.
+
+Runtime API behavior and notification ordering are not observed.
 
 # Round 46: ClientApi WinHttpOpenRequest flags
 

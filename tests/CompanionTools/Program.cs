@@ -2281,18 +2281,16 @@ if (args.Length == 2)
         && ClientApiWinHttpPreSendFailureLayout.ResultOffset == 0x14
         && ClientApiWinHttpPreSendFailureLayout.ResponseKindOffset == 8
         && ClientApiWinHttpPreSendFailureLayout.ResponseKind == 4);
-    Check("ClientApi DATA_AVAILABLE zero-byte completion marks EOF without starting a read",
-        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpDataAvailableEmptyBranchRaw
+    Check("ClientApi READ_COMPLETE zero-byte completion marks EOF",
+        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpReadCompleteEmptyBranchRaw
             + 0x400C00, "8B7D0C85FF75198B43183978087507C7400801000000B801000000")
-        && ClientApiWinHttpDataAvailableLayout.BytesAvailableOffset == 0
-        && ClientApiWinHttpDataAvailableLayout.StatusDataSize == 4
-        && ClientApiWinHttpDataAvailableLayout.ResponseKindOffset == 8
-        && ClientApiWinHttpDataAvailableLayout.ShouldStartRead(1)
-        && !ClientApiWinHttpDataAvailableLayout.ShouldStartRead(0)
-        && ClientApiWinHttpDataAvailableLayout.CaptureResponseKindOnEmptyData(0) == 1
-        && ClientApiWinHttpDataAvailableLayout.CaptureResponseKindOnEmptyData(3) == 3);
-    Check("ClientApi callback preserves DATA_AVAILABLE terminal kind while closing the handle",
-        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpDataAvailableTerminalCallbackRaw
+        && ClientApiWinHttpReadCompleteLayout.ResponseKindOffset == 8
+        && ClientApiWinHttpReadCompleteLayout.ShouldAppendBytes(1)
+        && !ClientApiWinHttpReadCompleteLayout.ShouldAppendBytes(0)
+        && ClientApiWinHttpReadCompleteLayout.CaptureResponseKindOnEmptyRead(0) == 1
+        && ClientApiWinHttpReadCompleteLayout.CaptureResponseKindOnEmptyRead(3) == 3);
+    Check("ClientApi callback preserves READ_COMPLETE terminal kind while closing the handle",
+        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpReadCompleteTerminalCallbackRaw
             + 0x400C00, "85C07420837E140075038946148B4618837808007507C740080400000057FF15F84CAC01"));
     Check("ClientApi WinHttpOpenRequest selects secure and refresh flags from request fields",
         client.ImportSlotNames(Red5LoggingBridgeNativeLayout.ClientApiWinHttpOpenRequestImportVa,

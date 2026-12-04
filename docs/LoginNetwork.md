@@ -339,32 +339,35 @@ handoff rather than inferred from configuration names.
 - The precise WinHTTP setup operation responsible for every stored
   pre-send failure is not established by this branch alone.
 
-# Round 30: ClientApi zero-byte DATA_AVAILABLE completion
+# Round 30: ClientApi zero-byte READ_COMPLETE completion
 
 ## Observed
 - In `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`), the
-  `DATA_AVAILABLE` branch reads the available-byte count from the first DWORD
-  of the callback payload. At `0xBC2423`, a zero count skips the response-body
-  capacity and `WinHttpReadData` path. If response kind at `+8` is still zero,
-  it writes 1, then returns 1 as a terminal dispatcher result. A nonzero
-  count continues to reserve body capacity and issue `WinHttpReadData`.
+  `READ_COMPLETE` branch treats callback argument 2 as the number of bytes
+  read. At raw `0xBC2423`, zero skips body processing; if response kind at
+  `+8` is still zero, it writes 1, then explicitly returns 1 at `0xBC2439`.
+  A nonzero length continues to append the returned bytes and request more
+  available data.
 - The outer callback (`0xBC26E0`, `0xBC2767` onward) stores that nonzero
   dispatcher result in context `+0x14` if unset, changes response kind to 4
   only if it is still zero, and closes the request handle. Since the
-  zero-available branch already set response kind 1, the callback preserves
-  that value while signaling completion and closing the handle. CompanionTools
-  checks the exact zero-count branch and the callback's result/close sequence.
+  zero-length branch already set response kind 1, the callback preserves that
+  value while signaling completion and closing the handle. CompanionTools
+  checks the exact zero-length branch and the callback's result/close sequence.
 
 ## Interpreted
-- An empty `DATA_AVAILABLE` notification is treated as end-of-body by this
-  client and is a terminal result, parallel to its previously documented
-  zero-byte `READ_COMPLETE` path. The response kind remains 1 through callback
-  closure; no body read is issued for the empty notification.
+- An empty `READ_COMPLETE` notification is treated as end-of-body by this
+  client and is a terminal result. The response kind remains 1 through callback
+  closure.
 
 ## Unresolved
-- The native status-payload length is not checked in this branch before the
-  DWORD read. Normal WinHTTP `DATA_AVAILABLE` notifications carry four bytes;
-  malformed callback payload behavior is not established.
+- For `DATA_AVAILABLE` (`0x40000`), the dispatcher instead reads a DWORD count
+  from the callback payload and still reaches `WinHttpReadData` when that
+  count is zero. The active-sample assembly and return behavior are documented
+  in `ClientApiWinHttp.md` Round 45. The status-payload length is not checked
+  before this DWORD read; malformed `DATA_AVAILABLE` payload behavior remains
+  unknown. `READ_COMPLETE` uses callback argument 2 as its length, while
+  buffer validity is not established by this static pass.
 
 # Round 31: ClientApi WinHttpOpenRequest flags
 
