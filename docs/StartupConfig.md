@@ -55,6 +55,9 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - 0x388330 builds `<this+12 root>\<%u level>\<name>` and a URL-or-path. It tests for the `http://` prefix on the string at `this[9]+36`. It then calls 0x388BD0 (which logs "unable to init http", "Bad md5sum: expected %s for %s") or 0x388800.
 - 0x3878F0 is the post-download step: it logs "Hotfix OnPostDownload()", copies binaries into `bin\`, renames the prior destination, and reports copy failures.
 
+### Coordinator Ghidra cross-check
+- Raw `0x304BB0` maps to Ghidra VA `0x7057B0`. Its complete 5,362-code-unit pseudocode confirms the `HKCU\Software\Classes\firefall` registration path, the `registered_build` REG_SZ comparison with `prod-1962`, `URL Protocol` and `URL:firefall` values, and the shell command format `%COMSPEC% /q /c start "%s" /D"%s" %s --open="%1"`. The registration path writes the command as an expandable string; if existing-key verification/re-registration fails, it attempts to delete the protocol root key. The alternate URI path passes the input through a helper and logs `"Unable to open uri: %s"` when the helper fails and the output remains empty. Evidence: Ghidra pseudocode parent `ev_ff5714f3733e6404ff8b9f5ade9f5ebcc4c14754872a18826515c9293233af7a`, complete view `ev_afc3803fdee9949b305d95c75a7091e115aa4f5f31c15248c879812fac7eaaf6`. This is static control flow; no registry writes or URI launch were observed.
+
 ### Interpreted
 - Transport is HTTP, with a local-path fallback, and downloaded files are md5-verified. 0x388BD0 is the HTTP route and 0x388800 is the non-HTTP route. Neither was fully decompiled.
 - The level key is the `%u` directory under the download root.

@@ -715,6 +715,14 @@ Helper pseudocode IDs are recorded in `docs/StartupConfig.md` Round 7. These
 are static observations; HTTP outcomes, callback behavior and runtime file
 effects were not observed.
 
+Separate startup-config cross-check: Ghidra's complete pseudocode for raw
+`0x304BB0` / VA `0x7057B0` corroborates the `firefall://` HKCU registration,
+`registered_build` check, URL protocol values, expandable shell command, and
+URI error path. Evidence parent/view:
+`ev_ff5714f3733e6404ff8b9f5ade9f5ebcc4c14754872a18826515c9293233af7a` /
+`ev_afc3803fdee9949b305d95c75a7091e115aa4f5f31c15248c879812fac7eaaf6`.
+No registry writes or URI launch were observed.
+
 The paired Luna/MAI HTTP reports did not provide a fair model comparison:
 Luna could not access the target or REA/IDA, while MAI used local byte and
 Capstone inspection. The coordinator's direct providers resolved the fetcher
