@@ -181,6 +181,18 @@ the option again. The helper also has paths that bypass submission, and it
 sets its own success byte after the builder call without checking that call's
 result. Timing, other writers, concurrency and reentrancy remain unresolved.
 
+On the inspected Update path, the call at raw `0x638C12` requires Login
+`+0x1C` to be zero, Login byte `+0xA4C` nonzero, byte `+0x34` of the
+object at Login `+0x24` zero, global byte VA `0x1E4B0B0` zero, and a
+nonzero result from raw `0x63DDC0`. That helper accepts either a nonzero
+slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
+on the object at VA `0x1E46774`, nonempty shared text at VA `0x1E4B2DC`, or nonzero
+byte at VA `0x1E4B2E1`; their meanings remain unknown. The Login
+constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
+under application-object gates, then tail-call auto-login if the nested
+`+0x34` byte is zero. The application DWORD at `+0xA4C` is a distinct
+field. The bounded writer search does not exclude other or indirect writes.
+
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
 request to that entry. Its creation helper copies the manager pointer, a
