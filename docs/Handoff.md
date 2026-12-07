@@ -1561,6 +1561,12 @@ explicit POP records each admit one candidate, followed by singleton LEAVE
 and immediate RET candidates, yielding `5F 5E 5B 5A 59 58 C9 C2 08 00`.
 The alternate mode and runtime state remain unobserved.
 
+The remaining mode-zero opening PUSH and stack-load MOV candidates were
+also traced through their collector gates and emitters; together with the
+earlier prologue check they match the complete catalog opening sequence.
+This covers only the specified initialized descriptors, not general
+addressing or runtime output.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
