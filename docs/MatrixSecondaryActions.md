@@ -36,6 +36,12 @@ The `+0x30` object's returned byte sequence is also traversed, including
 eight-byte reads and special `0xFF` handling; the exact record meaning remains
 unresolved.
 
+REA/Ghidra independently maps receiver VA `0xECD970` to file offset
+`0xACCD70` and confirms the null-context diagnostic followed by a call with
+addresses `+0x28`, `+0x30`, and `+0x40`. Its analysis of helper VA `0xD78350`
+(file offset `0x977750`) reports five unresolved call targets, so it does not
+independently establish every helper path.
+
 The parser requests `0x30` bytes and writes only the WORD at `+0x28`. The
 receiver's `+0x30` object starts at the end of that declared allocation, while
 its `+0x40` object starts `0x10` bytes beyond it; the helper's virtual calls
@@ -77,6 +83,10 @@ per-item effects remain unknown. Both key DWORDs are within the parser's
 requested `0x30`-byte allocation; the parser itself reads only the WORD at
 `+0x28`.
 
+REA/Ghidra independently confirms the receiver's null-context check,
+diagnostic `0x5B`, and continued call to its helper with the address of message
+`+0x28`.
+
 ### Selector 0x67: `Respawned`
 
 Entry20 maps selector `0x67` to VA `0xC1DE71` / raw case `0x81D271`. It
@@ -110,6 +120,13 @@ unknown. For an empty range it instead builds shared text from message
 and a nonzero byte at `+0x8C`, then dispatches event `167`; event semantics are
 unresolved.
 
+REA/Ghidra independently maps receiver VA `0xECD9F0` to file offset
+`0xACCDF0` and corroborates the `0x10`-byte stride, three handled kinds,
+empty-range path, and dispatch value `0xA7` (167). It also observes the literal
+field label `"banner_type"` for the nonzero byte at `+0x8C`; this label alone
+does not establish the field's semantics. Ghidra reports two unresolved call
+targets in this receiver; their effects remain unknown.
+
 The parser requests only `0x30` bytes and writes the WORD at `+0x28` and bytes
 at `+0x2A/+0x2B`. Thus the receiver's vector begin/end header starts at and
 extends beyond the declared allocation, and its optional byte at `+0x8C` is
@@ -140,9 +157,18 @@ The outer handler switch maps selector `0x68` through VA `0xC1D388` / raw
 vtable entry at raw `0x1870BE4` contains VA `0xECE040`, mapped to receiver raw
 `0xACD440`. It reads the DWORD at message `+0x28` and looks it up in registry
 `0x1E5A830` through `0x327890`. If the lookup has no usable entry, it logs the
-key through `0x2FC4F0`. On a hit, it builds event `176` from several converted
-registry-entry values and message fields `+0x2C` and `+0x30`; the associated
-labels and field meanings remain unknown.
+key through `0x2FC4F0` with format `"Requested MoneyBombBanner %u is invalid"`.
+On a hit, it emits event `176` with converted registry DWORDs at indices `0`,
+`4`, and `2` under literal labels `title_label`,
+`sponsor_label`, and `brand_label`; registry DWORD index `1` is labeled
+`icon_id`. Message `+0x30` is labeled `duration`, and message `+0x2C` is
+passed as `sponsored_by_name`. These are observed output labels and sources;
+the underlying field semantics remain unresolved.
+
+REA/Ghidra maps receiver VA `0xECE040` to file offset `0xACD440`. Its
+pseudocode corroborates the lookup/miss flow and exposes the literal output
+labels and registry/message field sources above. The field names alone do not
+establish runtime meaning.
 
 The parser requests `0x30` bytes and writes a WORD at `+0x28` plus bytes
 `+0x2A/+0x2B`. The receiver reads a DWORD key at `+0x28` and accesses a DWORD
@@ -180,11 +206,23 @@ vtable entry at raw `0x1870BE8` contains VA `0xECE210`, mapped to receiver raw
 block at source `+0x30`.
 
 The receiver then adds the global float at VA `0x1C81CA8` to the copied float
-whose message source is `+0x60`. It obtains an owner through `0x49DDD0`; when
-the owner's byte at `+0x18C` is set and its pointer at `+0x14C8` is nonzero,
-the receiver sets byte `+0x108` on that pointed-to object and copies the
-modified `0x40`-byte block to its `+0xC8` field. The meanings of this copied
-record, the global adjustment, and the state fields are unknown.
+whose message source is `+0x60`. It calls `0x49DDD0`; if the result is
+nonzero, it reads a pointer at result `+0x4D20`, otherwise it uses zero. It
+then tests byte `+0x18C` and pointer `+0x14C8` on that selected base. If both
+tests pass, it sets byte `+0x108` on the pointed-to object and copies the
+modified `0x40`-byte block to its `+0xC8` field. A null result from `0x49DDD0`
+therefore reaches a static read at address `0x18C`; whether that path occurs
+at runtime is unknown. The meanings of this copied record, the global
+adjustment, and the state fields are unresolved.
+
+REA/Ghidra maps receiver VA `0xECE210` to file offset `0xACD610` and helper
+VA `0x780410` to file offset `0x37F810`. Its assembly shows the copy helper
+called with the message `+0x28` source and stack-buffer destination; the helper
+pseudocode confirms 16 DWORDs are copied. The receiver assembly also confirms
+the float load from global VA `0x1C81CA8`, the checks, flag write, and copy to
+`+0xC8`. Ghidra's pseudocode renders the adjustment as `+1.5`, but the
+instruction stream identifies a global-memory operand; its value was not read
+in this pass.
 
 The parser requests `0x60` bytes. The receiver's copy from `+0x28` spans
 through `+0x67`, so its final eight source bytes lie beyond the declared
@@ -225,6 +263,12 @@ the QWORD at message `+0x28` and constant `12`. That helper branches on the
 signed QWORD and routes through distinct manager-side helpers; their meanings
 remain unknown.
 
+REA/Ghidra maps receiver VA `0xECEAD0` to file offset `0xACDED0`. Its
+pseudocode corroborates the global-pointer guard, QWORD key rejection tests,
+low-byte clearing, lookup, conditional virtual call, and final helper
+arguments from message `+0x28/+0x2C` with constant `12`. This is static
+cross-checking; the helper and record semantics remain unresolved.
+
 The parser requests `0x30` bytes and reads a QWORD at `+0x28`. The receiver's
 lookup key is a QWORD at `+0x30`, entirely beyond the requested extent. This
 is a static extent mismatch and does not establish actual runtime capacity or
@@ -258,6 +302,12 @@ The outer handler switch maps selector `0x6B` through VA `0xC1D409` / raw
 vtable entry at raw `0x1870BF0` contains VA `0xECEB70`, mapped to receiver raw
 `0xACDF70`. That wrapper calls `0x368EA0` with the address of message `+0x30`,
 the QWORD at `+0x28`, constant `12`, and duration value `0x3C`.
+
+REA/Ghidra maps receiver VA `0xECEB70` to file offset `0xACDF70` and helper
+VA `0x769AA0` to file offset `0x368EA0`. Its pseudocode corroborates the
+wrapper arguments: message `+0x30`, DWORDs at `+0x28/+0x2C`, `0xC`, and
+`0x3C`. It does not independently verify the shared helper's deeper branches
+or callback semantics.
 
 The shared helper treats the bytes at `+0x30/+0x34/+0x38` as three floats,
 updates position-related state when manager byte `+0xE1` is set, and can
@@ -308,6 +358,12 @@ The parser requests `0x40` bytes. The receiver's `+0x28` DWORD and the
 helper's access to the pair at `+0x2C/+0x30` remain within that extent; no
 allocation-boundary mismatch is apparent in this path.
 
+REA/Ghidra maps receiver VA `0xECEBA0` to file offset `0xACDFA0`. Its
+pseudocode corroborates the wrapper call to VA `0x867390` (file offset
+`0x466790`) with the DWORD at message `+0x28`, constant `0xC`, zero, and the
+address of `+0x2C`. This does not independently verify the helper's manager
+context branches or semantics.
+
 ### Selector 0x6D: `WarnLockTargeted`
 
 Entry26 maps selector `0x6D` to VA `0xC1E017` / raw case `0x81D417`. It
@@ -351,6 +407,12 @@ case. The receiver nevertheless reads a DWORD at `+0x28` (four bytes beyond
 the allocation) and a Boolean byte at `+0x38` (17 bytes beyond its end). These
 are static extent mismatches, not proof of actual runtime capacity or impact.
 
+REA/Ghidra maps receiver VA `0xECEBC0` to file offset `0xACDFC0` and helper
+VA `0x866940` to file offset `0x465D40`. Its pseudocode corroborates the
+global manager-pointer guard and helper arguments: key DWORD at `+0x28`,
+constant `0xC`, manager pointer, and Boolean normalization of byte `+0x38`.
+It does not independently establish the helper's manager-entry semantics.
+
 ### Selector 0x6E: `CurrentPoseUpdate`
 
 Entry27 maps selector `0x6E` to VA `0xC1E054` / raw case `0x81D454`. It
@@ -386,6 +448,12 @@ text through `0x13122D0` and appended. It dispatches event `239` through the
 object at global `0x1E002B8`, vtable slot `+0xAC`, then cleans up the payload.
 The relationship between this receiver's float/key view and the parser's
 control-byte and conditional-field layout is unresolved.
+
+REA/Ghidra maps receiver VA `0xECE2A0` to file offset `0xACD6A0`. Its
+assembly confirms float loads from message `+0x28/+0x2C/+0x30` before
+distinct label-helper calls, then reads the optional registry key at `+0x34`
+and dispatches event `0xEF` (239). The pseudocode view omits those float
+arguments, so this cross-check relies on instruction-level evidence.
 
 The parser requests `0x58` bytes; all receiver field accesses described above
 are within that requested extent. The event's meaning and the fields' semantic
@@ -423,6 +491,12 @@ using message DWORDs at `+0x28/+0x2C`. If the DWORD at `+0x30` is nonzero, it
 looks it up in registry `0x1E5A4F0`; a usable entry is converted to text by
 `0x13122D0` and appended. It dispatches event `239` through the object at
 global `0x1E002B8`, vtable slot `+0xAC`, then releases the payload.
+
+REA/Ghidra maps receiver VA `0xECE400` to file offset `0xACD800`. Its
+pseudocode corroborates the `+0x28/+0x2C` typed value, exposes the literal
+label `"encounterMarkerId"`, reads the optional key at `+0x30`, and dispatches
+event `0xEF` (239). The observed label does not establish the field's full
+semantic meaning.
 
 The parser requests `0xC0` bytes; all receiver reads described here are within
 that allocation. The relationship between the receiver's three DWORD view
@@ -464,6 +538,14 @@ falls inside the parser's first record; the relationship between that record
 and the receiver's object view is not established, nor are the nested object's
 semantics or event payload meaning.
 
+REA/Ghidra maps receiver VA `0xECEBF0` to file offset `0xACDFF0`. Its
+pseudocode corroborates the typed `encounter` value from `+0x28/+0x2C`, the
+conditional nested-object calls at virtual slots `+0x0C/+0x18`, helper use
+with the message `+0x30` object, and event `0x16B` (363). The helper call
+passes a pointer to `DAT_01BAEDE4`, the object pointer, and value 1; Ghidra
+maps helper VA `0x1025380` to file offset `0xC24780`. The static match does
+not establish the field or event semantics.
+
 ### Selector 0x71: `ForcedMovement`
 
 Entry30 maps selector `0x71` to VA `0xC1E14F` / raw case `0x81D54F`. It
@@ -493,6 +575,12 @@ at message `+0x28` to helper `0xC24780` with label `byte_1BAEDDC` and value 1,
 then dispatches event 365 through `uiManager` global VA `0x1E002B8`, slot
 `+0xAC`. The receiver does not directly inspect individual state fields;
 interpretation of the state and event remains unresolved.
+
+REA/Ghidra maps receiver VA `0xECED30` to file offset `0xACE130` and
+corroborates the helper call with the nested-state address, symbol
+`DAT_01BAEDDC`, and literal 1, followed by numeric dispatch `0x16D` (365).
+The static label and argument do not establish their semantics or runtime
+effect.
 
 ### Selector 0x72: `ForcedMovementCancelled`
 
@@ -546,7 +634,46 @@ dispatcher; selector RTTI alone is not used to infer their behavior.
 | `0x70` | `+0x144` / `0xACDFF0` | Passes message DWORD reads at `+0x28/+0x2C` to `0xC245A0`. It then treats the DWORD at `+0x30` as a virtual object, probes slot `+0x0C`, and conditionally invokes slot `+0x18` and helper `0xC24780`. Dispatches numeric application/UI code `363` through global `0x1E002B8`, vtable slot `+0xAC`. |
 | `0x71` | `+0x148` / `0xACE130` | Passes the address of message `+0x28` to `0xC24780`, whose first operation calls the vtable at the first DWORD's slot `+0x0C`; if active, it copies the following state. Dispatches numeric application/UI code `365` through the same manager slot. |
 | `0x72` | `+0x14C` / `0xACAA70` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43C8` (diagnostic `1651` if null), then passes the address of message `+0x28` to list walker `0x9090A0`. It visits nodes, passes each node's DWORDs at `+0x10/+0x14` to updater `0x909120`, and has no numeric event dispatch in this receiver method. |
-| `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, merges list entries against existing 20-byte records, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. Missing records may be materialized as 84-byte records from lookups; their semantics remain unknown. |
+| `0x73` | `+0x150` / `0xACAAC0` | Gets an owner-state pointer at singleton `0x49DCC0` offset `+0x43B8` (diagnostic `1646` if null), then calls `0x8EDD10` with the DWORD at message `+0x28` and the address of `+0x2C`. That helper updates its `+0x28/+0x2C` state, compares incoming nodes against existing 20-byte-stride entries, and dispatches numeric application/UI code `213` through manager slot `+0xAC`. A lookup path calls `0xCECF40`, which fills entries using a `0x54`-byte stride; its relation to the incoming node remains unknown. |
+
+Further static inspection of helper VA `0x1025380` (file offset `0xC24780`)
+shows that it first calls the nested state's vtable slot `+0x0C`. On a
+nonzero result it obtains a pointer from `0x1026E60`, writes `7` to its first
+DWORD, passes the nested-state address plus 4 to `0x16CCAA0`, and conditionally
+calls `0x16CC8B0` when the observed modulo check is nonzero. It stores the
+third argument in the pointed-to byte at `+0x18`, passes the first argument
+to `0x6EDE50`, and calls `0x1024A30` with a stack buffer and the pointer. The
+literal argument `1` and label pointer are observed, but their semantics and
+the resulting runtime behavior remain unknown.
+
+REA/Ghidra maps selector `0x72`'s receiver VA `0xECB670` to file offset
+`0xACAA70`. Its pseudocode corroborates the owner-state check at `+0x43C8`,
+diagnostic `0x673` on the null path, and the call to list walker VA `0xD09CA0`
+with message `+0x28`. The walker VA maps to file offset `0x9090A0`; its
+pseudocode iterates sentinel-linked nodes and calls updater VA `0xD09D20`
+(file offset `0x909120`) with each node's DWORDs at `+0x10/+0x14`. Neither
+the field semantics nor runtime effects are established.
+
+REA/Ghidra maps selector `0x73`'s receiver VA `0xECB6C0` to file offset
+`0xACAAC0`. Its pseudocode corroborates the owner-state check at `+0x43B8`,
+diagnostic `0x66E` on the null path, and the helper call with the DWORD at
+message `+0x28` and address of `+0x2C`. Ghidra maps helper VA `0xCEE910` to
+file offset `0x8EDD10`. The helper pseudocode shows a walk over existing
+20-byte-stride entries, a comparison using each linked node's DWORD at `+8`,
+a search of a separate 36-byte-stride table using its DWORD at `+0x1C`, and
+a conditional write of `3` at `+4` of a lookup result. It also calls helper
+`0x1024FE0` with literal label `playVO` and a flag derived from a time
+comparison against `300`, then dispatches numeric `0xD5` (213) through the
+manager slot. The label, key fields, time units, and runtime effects remain
+unresolved.
+
+The lookup function VA `0xCECF40` maps to file offset `0x8EC340`. Its
+pseudocode calculates vector length using `0x54`-byte entries, requests space
+for an additional indexed entry, writes fields into that entry, and destroys
+entries with the same stride. This corroborates the 84-byte stride but does
+not identify the entry's semantic type or prove it represents the input node.
+Its result is conditionally used by the caller to write `3` at result `+4`;
+the meaning of that field and value remains unknown.
 
 These receiver paths have verified producer-consumer layout discrepancies; no
 conversion or repair step was found in the traced dispatch path:

@@ -1248,6 +1248,14 @@ foreach (bool eof in new[] { false, true })
             == new FileDeflateDecision(outcome, result == -2 ? 0 : unchecked(4u - remaining))
         && CrashReportNativeLayout.SelectFileFlush(eof) == (eof ? 4 : 0));
 }
+Check("ClientApi route-worker timeout treats +1C as callback-context presence, not success",
+    ClientApiRouteWorkerTimeoutLayout.CallbackContextOffset == 0x1C
+    && ClientApiRouteWorkerTimeoutLayout.CompletionOffset
+        == ClientApiRouteWorkerTimeoutLayout.CallbackContextOffset
+    && !ClientApiRouteWorkerTimeoutLayout.ShouldExpire(
+        true, ulong.MaxValue, 0)
+    && ClientApiRouteWorkerTimeoutLayout.ShouldExpire(
+        false, ClientApiRouteWorkerTimeoutLayout.TimeoutMicroseconds + 1, 0));
 
 if (args.Length == 2)
 {
@@ -2281,18 +2289,16 @@ if (args.Length == 2)
         && ClientApiWinHttpPreSendFailureLayout.ResultOffset == 0x14
         && ClientApiWinHttpPreSendFailureLayout.ResponseKindOffset == 8
         && ClientApiWinHttpPreSendFailureLayout.ResponseKind == 4);
-    Check("ClientApi DATA_AVAILABLE zero-byte completion marks EOF without starting a read",
-        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpDataAvailableEmptyBranchRaw
+    Check("ClientApi READ_COMPLETE zero-byte completion marks EOF",
+        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpReadCompleteEmptyBranchRaw
             + 0x400C00, "8B7D0C85FF75198B43183978087507C7400801000000B801000000")
-        && ClientApiWinHttpDataAvailableLayout.BytesAvailableOffset == 0
-        && ClientApiWinHttpDataAvailableLayout.StatusDataSize == 4
-        && ClientApiWinHttpDataAvailableLayout.ResponseKindOffset == 8
-        && ClientApiWinHttpDataAvailableLayout.ShouldStartRead(1)
-        && !ClientApiWinHttpDataAvailableLayout.ShouldStartRead(0)
-        && ClientApiWinHttpDataAvailableLayout.CaptureResponseKindOnEmptyData(0) == 1
-        && ClientApiWinHttpDataAvailableLayout.CaptureResponseKindOnEmptyData(3) == 3);
-    Check("ClientApi callback preserves DATA_AVAILABLE terminal kind while closing the handle",
-        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpDataAvailableTerminalCallbackRaw
+        && ClientApiWinHttpReadCompleteLayout.ResponseKindOffset == 8
+        && ClientApiWinHttpReadCompleteLayout.ShouldAppendBytes(1)
+        && !ClientApiWinHttpReadCompleteLayout.ShouldAppendBytes(0)
+        && ClientApiWinHttpReadCompleteLayout.CaptureResponseKindOnEmptyRead(0) == 1
+        && ClientApiWinHttpReadCompleteLayout.CaptureResponseKindOnEmptyRead(3) == 3);
+    Check("ClientApi callback preserves READ_COMPLETE terminal kind while closing the handle",
+        client.Matches(Red5LoggingBridgeNativeLayout.ClientApiWinHttpReadCompleteTerminalCallbackRaw
             + 0x400C00, "85C07420837E140075038946148B4618837808007507C740080400000057FF15F84CAC01"));
     Check("ClientApi WinHttpOpenRequest selects secure and refresh flags from request fields",
         client.ImportSlotNames(Red5LoggingBridgeNativeLayout.ClientApiWinHttpOpenRequestImportVa,
@@ -2319,7 +2325,7 @@ if (args.Length == 2)
         && ClientApiWinHttpOpenRequestFlagLayout.HttpsSchemeOffset
             == Red5LoggingBridgeNativeLayout.ClientApiRequestUrlSchemeOffset
         && ClientApiWinHttpOpenRequestFlagLayout.BypassProxyCacheOffset == 0x60);
-    Check("ClientApi route worker strictly times out idle workers after 120 seconds",
+    Check("ClientApi route worker strictly times out workers without callback context after 120 seconds",
         client.ImportSlotNames(Red5LoggingBridgeNativeLayout.ClientApiRequestTimerImportVa,
             "timeGetTime")
         && client.Matches(Red5LoggingBridgeNativeLayout.ClientApiRouteWorkerCompletionGateRaw
@@ -2330,7 +2336,9 @@ if (args.Length == 2)
             + 0x400C00, "FF15244DAC01B9E8030000F7E18BCE89462889562C")
         && client.Matches(Red5LoggingBridgeNativeLayout.ClientApiPumpRequestWorkerTimestampStoreRaw
             + 0x400C00, "89472889572C")
-        && ClientApiRouteWorkerTimeoutLayout.CompletionOffset == 0x1C
+        && ClientApiRouteWorkerTimeoutLayout.CallbackContextOffset == 0x1C
+        && ClientApiRouteWorkerTimeoutLayout.CompletionOffset
+            == ClientApiRouteWorkerTimeoutLayout.CallbackContextOffset
         && ClientApiRouteWorkerTimeoutLayout.TimestampOffset == 0x28
         && ClientApiRouteWorkerTimeoutLayout.TimestampSize == 8
         && ClientApiRouteWorkerTimeoutLayout.TimeoutMicroseconds == 120_000_000
@@ -2340,7 +2348,7 @@ if (args.Length == 2)
             false, ClientApiRouteWorkerTimeoutLayout.TimeoutMicroseconds + 1, 0)
         && !ClientApiRouteWorkerTimeoutLayout.ShouldExpire(true, ulong.MaxValue, 0)
         && ClientApiRouteWorkerTimeoutLayout.ShouldExpire(false, 0, 1));
-    Check("ClientApi route pool appends one worker only when eligible and below its limit",
+    Check("ClientApi route pool counts callback contexts when deciding whether to append a worker",
         client.Matches(Red5LoggingBridgeNativeLayout.ClientApiRouteWorkerPoolGateRaw
             + 0x400C00, "837E20000F869F0000008B4E042B0EC1F9023BD10F828F0000008B46283B48240F8383000000")
         && client.Matches(Red5LoggingBridgeNativeLayout.ClientApiRouteWorkerAllocationRaw

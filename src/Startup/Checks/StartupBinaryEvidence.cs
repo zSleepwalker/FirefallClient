@@ -45,6 +45,9 @@ internal static class StartupBinaryEvidence
                 && offset + 5 + BinaryPrimitives.ReadInt32LittleEndian(instruction.AsSpan(1)) == target;
         }
 
+        check("Login auto-login state calls the LookingGlass queue helper",
+            RelativeBranchTargets(0x63E853, 0xE8, AppModeCatalog.QueueLookingGlassRequestMethodFileOffset));
+
         bool RelativeConditionalBranchTargets(long offset, byte opcode1, byte opcode2, uint target)
         {
             byte[] instruction = ReadAt(offset, 6);
@@ -878,11 +881,11 @@ internal static class StartupBinaryEvidence
             && ReadAt(VirtualAddressToFileOffset(SceneFactoryNativeLayout.SceneRegistryFullMessageVirtualAddress),
                 SceneFactoryNativeLayout.SceneRegistryFullMessage.Length + 1)
                 .SequenceEqual(Encoding.ASCII.GetBytes(SceneFactoryNativeLayout.SceneRegistryFullMessage + "\0"))
-            && Matches(SceneFactoryNativeLayout.RenderApiShutdownDeleteFileOffset,
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureRollbackStartFileOffset,
                 "8B0DFC05DE01C7050006DE01E030E70185C974068B016A01FF10A114BCE601C705FC05DE01F82DE701")
             && ReadUInt32(VirtualAddressToFileOffset(SceneFactoryNativeLayout.RenderApiGlobalVirtualAddress))
                 == SceneFactoryNativeLayout.RenderApiStaticPlaceholderVirtualAddress);
-        check("Binary oRenderSystem vtable slot +0x38 is a shutdown that deletes the render API objects and restores the static placeholder; 0xED196B is in the +0x34 init failure path",
+        check("Binary oRenderSystem slot +0x38 shutdown and +0x34 init-failure placeholder rollback stages are anchored",
             ReadUInt32(VirtualAddressToFileOffset(SceneFactoryNativeLayout.RenderSystemInitialVtableVirtualAddress)
                 + SceneFactoryNativeLayout.RenderApiInitializeVtableOffset)
                 == SceneFactoryNativeLayout.RenderApiInitializeFileOffset + 0x400C00
@@ -892,9 +895,21 @@ internal static class StartupBinaryEvidence
             && Matches(SceneFactoryNativeLayout.RenderSystemShutdownFileOffset, "803D7F9BE40100578BF90F84CF000000")
             && Matches(SceneFactoryNativeLayout.RenderSystemShutdownPlaceholderStoreFileOffset - 4,
                 "568B7704C705FC05DE01F82DE701C6057F9BE4010085F6")
-            && Matches(SceneFactoryNativeLayout.RenderApiShutdownResetFileOffset + 10,
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureRollbackStartFileOffset,
+                "8B0DFC05DE01C7050006DE01E030E70185C974068B016A01FF10A114BCE601C705FC05DE01F82DE701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureTexturePlaceholderStoreFileOffset,
+                "C7050006DE01E030E701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiSlotZeroCallFileOffset, "FF10")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiPlaceholderStoreFileOffset,
+                "C705FC05DE01F82DE701")
+            && Matches(SceneFactoryNativeLayout.RenderApiInitFailureApiPlaceholderStoreFileOffset + 10,
                 "8B401C85C00F45F8A1A40EE60157684C93BE016A00"));
-        check("Binary scene factory owns a RTTI-identified tfPhysicsDrawInterface and a disposable registration handle",
+        check("Binary scene registry full-capacity branch skips table and index stores",
+            Matches(SceneFactoryNativeLayout.SceneRegistryScanFileOffset, "833C85D8ACED01007408")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryScanFileOffset + 0x0A, "4083F8207CF0EB0D")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryTableEntryStoreFileOffset, "893C85D8ACED01")
+            && Matches(SceneFactoryNativeLayout.SceneRegistryIndexStoreFileOffset, "89877C020000"));
+        check("Binary scene factory records the RTTI-identified tfPhysicsDrawInterface allocation and registration sequence",
             Matches(0x9B8241, "6888010000E865FD8F00")
             && Matches(0x9B8255, "85C0740BFF378BC8E8DED1FFFF")
             && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceConstructorFileOffset + 0x6A,
@@ -933,7 +948,13 @@ internal static class StartupBinaryEvidence
                 .SequenceEqual(Encoding.ASCII.GetBytes(
                     SceneFactoryNativeLayout.PhysicsDrawInterfaceReleaseModelMessage + "\0"))
             && Matches(SceneFactoryNativeLayout.GlobalActiveSceneStoreFileOffset,
-                "8B08A16000E0018988F8000000"));        foreach (var type in MatrixServerMessageNativeTypes.Entries)
+                "8B08A16000E0018988F8000000"));
+        check("Binary tfPhysicsDrawInterface slot-0 destructor calls two helpers before testing EBP+8 bit 0, then conditionally calls a third",
+            Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x38, "E853923C00")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x46, "E8858B3C00")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x4B, "F64508017407")
+            && Matches(SceneFactoryNativeLayout.PhysicsDrawInterfaceDestructorFileOffset + 0x53, "E8D8239100"));
+        foreach (var type in MatrixServerMessageNativeTypes.Entries)
         {
             var name = Encoding.ASCII.GetBytes(type.RttiText + "\0");
             check($"Binary incoming{type.MessageId} factory/constructor RTTI is {type.QualifiedName}",
@@ -1807,6 +1828,7 @@ internal static class StartupBinaryEvidence
                     == target).All(matches => matches)
             && Matches(MatrixSecondaryCommandDispatcherNativeLayout.PrimaryZeroReturnFileOffset, "33C0")
             && Matches(0x81F3A5, "8B450883C0E083F85A0F8725240000FF24853026C200")
+            && Matches(MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset, "83F85A")
             && ReadUInt32(MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableFileOffset) == 0xC1FFBB
             && ReadUInt32(MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableFileOffset
                 + (MatrixSecondaryCommandDispatcherNativeLayout.SecondaryJumpTableEntryCount - 1) * 4) == 0xC2236E
@@ -6924,6 +6946,18 @@ internal static class StartupBinaryEvidence
         check("Binary GameSocket attaches Network and associates IOCP completion key with the socket",
             Matches(0xBCFDF3, "8B450889410885C0")
             && Matches(0xBBD8AB, "6A00FF7508FFB3DC00000056FF153443AC01"));
+        check("Binary UDP open checks the separate handler field and dispatches Network slot +4 through GameSocket +8",
+            MatrixTransportNativeLayout.OpenMethodFileOffset == 0xBD0960
+            && MatrixTransportNativeLayout.PumpPointerOffset == 0x08
+            && MatrixTransportNativeLayout.HandlerPointerOffset == 0x10C
+            && Matches(0xBD098E, "8BF983BF0C01000000")
+            && RawCodeRangeMaps(0xBD1049, 0x0D)
+            && 0xBD1049 + 0x400C00 == 0xFD1C49
+            && Matches(0xBD1049, "8B4F08FF36578B018B4004FFD0")
+            && ReadUInt32(VirtualAddressToFileOffset(
+                NetworkIoCompletionNativeLayout.NetworkVtableVirtualAddress) + 4)
+                == NetworkIoCompletionNativeLayout.AssociateSocketWithPortMethodFileOffset
+                    + 0x400C00);
         check("Binary IOCP success selects receive or close slots from the completion-key object",
             Matches(0xBBC9AB, "837DF4008B017405FF5018EB03FF501C")
             && Matches(0x1872674, "303AFD001039FD007039FD00"));
@@ -6931,6 +6965,14 @@ internal static class StartupBinaryEvidence
             Matches(0xBD2F0B,
                 "8B8EF40D00008D4424345083C118E8E20A010050FF7424148BCEE806010000")
             && Matches(0xBD2FDC, "FFB618010000FF15544DAC01"));
+        check("Binary receive callback prefix [raw 0xBD2E30, 0xBD2ED1) maps raw+0x400C00 to code VA 0xFD3A30 and preserves all 0xA1 sample bytes",
+            RawCodeRangeMaps(0xBD2E30, 0xA1)
+            && 0xBD2E30 + 0x400C00 == 0xFD3A30
+            && Matches(0xBD2E30,
+                "558BEC83E4F86AFF68F850A40164A1000000005083EC48535657A10050DC0133C4508D44245864A3000000008BF18DBE980D0000C6442430018BCF897C242CE82CA36F00C74424600000000080BE950D0000000F857801000083BEF40D000000C744241400000000C74424100000000075176A006A5B6858EAC5016858EAC501FF15A05EC10183C4108D442414506A008D44241850FFB6F40D0000FFB618010000")
+            && RelativeBranchTargets(0xBD2E6F, 0xE8, 0x12CD1A0)
+            && RelativeConditionalBranchTargets(0xBD2E83, 0x0F, 0x85, 0xBD3001)
+            && ShortConditionalBranchTargets(0xBD2EA0, 0x75, 0xBD2EB9));
         check("Binary fragment-enqueue caller window [raw 0xBE47C0, 0xBE480A) maps raw+0x400C00 to code VA 0xFE53C0 and preserves all 0x4A sample bytes",
             VirtualAddressToFileOffset(0xBE47C0 + 0x400C00) == 0xBE47C0
             && 0xBE47C0 + 0x400C00 == 0xFE53C0
@@ -7301,6 +7343,14 @@ internal static class StartupBinaryEvidence
             && Matches(0xBD2FF7, "74088B168BCE50FF5220")
             && ReadUInt32(0x16C39A0) == 0x8000006F
             && ImportSlotNames(0x1AC4D64, "WSAGetOverlappedResult"));
+        check("Binary receive repost accepts zero return or error 997 and routes other errors to slot +0x20",
+            RawCodeRangeMaps(0xBD2FE2, 0x1F)
+            && 0xBD2FE2 + 0x400C00 == 0xFD3BE2
+            && Matches(0xBD2FE2,
+                "FF15544DAC0185C07415FF15A04DAC013DE503000074088B168BCE50FF5220")
+            && ShortConditionalBranchTargets(0xBD2FEA, 0x74, 0xBD3001)
+            && ShortConditionalBranchTargets(0xBD2FF7, 0x74, 0xBD3001)
+            && ImportSlotNames(0x1AC4D54, "WSARecvFrom"));
         check("Binary receive success diagnoses a zero operation before independently reloading sender storage",
             Matches(0xBD2EEB, "83BEF40D00000075176A006A5B6858EAC5016858EAC501FF15A05EC10183C410")
             && Matches(0xBD2F0B, "8B8EF40D00008D4424345083C118")
@@ -7358,7 +7408,7 @@ internal static class StartupBinaryEvidence
             Matches(0xBBC9DD, "FF156097DF015B8BE55DC3"));
         check("Binary dispatcher entry builds the frame and saves registers before the cookie preparation",
             Matches(0xBBDDB0, "558BEC6AFF68183CA40164A1000000005083EC0C535657A10050DC0133C550"));
-        check("Binary parser slot-zero call returns before a distinct post-call address and locked operation",
+        check("Binary parser slot-zero call site is followed by a distinct post-call address and locked operation",
             Matches(0xBD34CB, "8B068BCEFF108D4608F00FC1184B75078B068BCEFF5004"));
         check("Binary parser second-call epilogue restores FS and pops four registers before resetting the frame",
             Matches(0xBD34E2, "8B4C244864890D00000000595F5E5B8BE55DC20800CC"));
@@ -7408,10 +7458,28 @@ internal static class StartupBinaryEvidence
             Matches(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset, "E820010000")
             && RelativeBranchTargets(MatrixConnectionNativeLayout.QueueOracleTicketCallSiteFileOffset,
                 0xE8, MatrixConnectionNativeLayout.QueueOracleTicketMethodFileOffset));
-        check("Binary packet admission uses unsigned count-minus-five and a network-order context word",
-            Matches(0xBD303C, "8D47FB3D730500000F87C1000000")
-            && Matches(0xBD3050, "FF15944DAC013B8614010000")
-            && Matches(0xBD3074, "66837B1800747F"));
+        check("Binary oracle state mismatch diagnoses then reaches the in-flight check; entry sets state 2 first",
+            Matches(MatrixConnectionNativeLayout.BeginConnectionStateTwoStoreFileOffset,
+                "C7460C02000000E80780E6FF")
+            && Matches(MatrixConnectionNativeLayout.OracleStateCheckFileOffset,
+                "837F0C02741A6A0068F307000068AE13B40168AF13B401FF15A05EC10183C410807F1C00")
+            && ShortConditionalBranchTargets(MatrixConnectionNativeLayout.OracleStateCheckFileOffset + 4,
+                0x74, MatrixConnectionNativeLayout.OracleInFlightCheckFileOffset)
+            && MatrixConnectionNativeLayout.OracleStateDiagnosticCallFileOffset
+                == MatrixConnectionNativeLayout.OracleStateCheckFileOffset + 0x17
+            && RawCodeRangeMaps(MatrixConnectionNativeLayout.OracleStateCheckFileOffset, 0x24));
+        check("Binary packet-admission entry preserves its complete mapped window and native branch/call targets",
+            0xBD3030 + 0x400C00 == 0xFD3C30
+            && 0xBD307A + 0x400C00 == 0xFD3C7A
+            && RawCodeRangeMaps(0xBD3030, 0x4B)
+            && Matches(0xBD3030,
+                "558BEC515356578B7D088BF18D47FB3D730500000F87C1000000FFB678020000FF15944DAC013B86140100000F85980000008B5D0C8BCBE8F499FFFF84C00F848600000066837B1800747F")
+            && RelativeConditionalBranchTargets(0xBD3044, 0x0F, 0x87, 0xBD310B)
+            && Matches(0xBD3050, "FF15944DAC01")
+            && RelativeConditionalBranchTargets(0xBD305C, 0x0F, 0x85, 0xBD30FA)
+            && RelativeBranchTargets(0xBD3067, 0xE8, 0xBCCA60)
+            && RelativeConditionalBranchTargets(0xBD306E, 0x0F, 0x84, 0xBD30FA)
+            && ShortConditionalBranchTargets(0xBD3079, 0x74, 0xBD30FA));
         check("Binary zero-context handshake response magic and abort mapping match reconstruction",
             ReadAt(0x17B5BCC, 4).SequenceEqual("HEHE"u8.ToArray())
             && ReadAt(0x17B5BD4, 4).SequenceEqual("HUGG"u8.ToArray())
@@ -8205,7 +8273,7 @@ internal static class StartupBinaryEvidence
             check($"Binary chat file text at VA {va:X}",
                 ReadAt(va - 0x401400, literal.Length).SequenceEqual(literal));
         }
-        check("Binary crash handler strings, SIGABRT/terminate/purecall installs and full-memory dump flag match",
+        check("Binary crash handler DLL/dump/export strings and purecall/terminate stub prefixes match",
             Matches(CrashHandlerNativeLayout.DbgHelpAnsiNameVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.DbgHelpDllName + "\0")))
             && Matches(CrashHandlerNativeLayout.DumpFormatAnsiVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.DumpNameFormat + "\0")))
             && Matches(CrashHandlerNativeLayout.MiniDumpExportAnsiVirtualAddress - 0x401400, Convert.ToHexString(Encoding.ASCII.GetBytes(CrashHandlerNativeLayout.MiniDumpExportName + "\0")))
@@ -8214,6 +8282,7 @@ internal static class StartupBinaryEvidence
         check("Binary crash hook setter 12C38D0, installer wrapper 12C38B0, RedHanded call site 2EAEBF and fatal hook read match",
             Matches(CrashHandlerNativeLayout.HookSetterFileOffset, "890D9CB0E401C3")
             && Matches(CrashHandlerNativeLayout.HookInstallWrapperFileOffset, "8B1598B0E4018A0D94B0E401E90FFFFFFF")
+            && Matches(CrashHandlerNativeLayout.FatalHookReadCallFileOffset, "A19CB0E40185C0740657FFD083C404")
             && Matches(CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset, "E8CCFAFFFF")
             && CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset + 5 + BitConverter.ToInt32(ReadAt(CrashHandlerNativeLayout.RedHandedLauncherCallSiteFileOffset + 1, 4)) == CrashHandlerNativeLayout.RedHandedLauncherFileOffset);
         check("Binary engine-system slot cell 1DFC82C, accessor and slot +0x58/+0x60/+0x44/+4 call sequences match",
@@ -8333,9 +8402,18 @@ internal static class StartupBinaryEvidence
             Matches(ClientMainLoopNativeLayout.IniIncludeOptionalDirectiveStringFileOffset, "696E636C7564653F20") &&
             Matches(ClientMainLoopNativeLayout.HotfixLastLevelKeyStringFileOffset, "4C617374486F746669784C65") &&
             Matches(ClientMainLoopNativeLayout.HotfixAppliedLevelStringFileOffset, "486F746669783A206170706C"));
-        check("Binary startup round 10 (engine start slot 0, locale gate)",
+        check("Binary startup round 10 (engine start slot 0, INI include gate)",
             Matches(ClientMainLoopNativeLayout.OEngineSystemStartFnE54BF0FileOffset, "558BEC6AFF6840F9A50164A1") &&
-            Matches(ClientMainLoopNativeLayout.IniLocaleGateFn12B78F0FileOffset, "558BEC81EC38080000A10050") &&
+            Matches(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset, "558BEC81EC38080000A10050") &&
+            Matches(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x43, "FF151447AC0183C40885C0751CF785CEF7FFFF004000007510B0018B4DFC33CDE83E330B008BE55DC38B4DFC32C033CDE82E330B008BE55DC3") &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x4E, 0x75, ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x6C) &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x5A, 0x75, ClientMainLoopNativeLayout.IniIncludeGateFn12B78F0FileOffset + 0x6C) &&
+            Matches(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xC3, "E828A5FDFF84C074138D45F08BCB50E829FAFFFF84C0750432DBEB8BB301EB87") &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xCA, 0x74, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDF) &&
+            ShortConditionalBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xD9, 0x75, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDF) &&
+            ShortBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xDD, 0xEB, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A) &&
+            ShortBranchTargets(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0xE1, 0xEB, ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A) &&
+            Matches(ClientMainLoopNativeLayout.IniDirectiveDispatchFn12DD300FileOffset + 0x6A, "8D4DF0C745FCFFFFFFFFE8970001FF8AC38B4DF464890D00000000595F5E5B8BE55DC20400") &&
             Matches(ClientMainLoopNativeLayout.EngineInitBannerStringFileOffset, "2D2D2D20496E697469616C69") &&
             Matches(ClientMainLoopNativeLayout.EngineInitMainWindowStringFileOffset, "496E697469616C697A696E67") &&
             Matches(ClientMainLoopNativeLayout.EngineAutodetectDirStringFileOffset, "656E67696E652F6175746F64"));
@@ -8343,6 +8421,7 @@ internal static class StartupBinaryEvidence
             Matches(ClientMainLoopNativeLayout.FileListGlobExpandFn1361890FileOffset, "558BEC83E4F86AFF6863CAA9") &&
             Matches(ClientMainLoopNativeLayout.IniFileLoadFn12DCE00FileOffset, "558BEC83E4F86AFF68B461A9") &&
             Matches(ClientMainLoopNativeLayout.OEngineSystemCtorE4DFA0FileOffset, "558BEC6AFF6826F4A50164A1") &&
+            Matches(ClientMainLoopNativeLayout.OEngineSystemCtorE4DFA0FileOffset + 0x3E, "C7072C7CC701") &&
             Matches(ClientMainLoopNativeLayout.OEngineSystemVtableFileOffset, "F0572501F05F250180612501"));
         check("round12 uri/ua/login fingerprints", Matches(ClientMainLoopNativeLayout.UriHandlerRaw, "558BEC6AFF68614D") && Matches(ClientMainLoopNativeLayout.LookingGlassQueueRaw, "558BEC6AFF68A84D") && Matches(ClientMainLoopNativeLayout.AwesomiumInitRaw, "558BEC6AFF68C5FC") && Matches(ClientMainLoopNativeLayout.OracleTicketQueueRaw, "558BEC6AFF6861A4") && Matches(ClientMainLoopNativeLayout.UserAgentFormatFileOffset, "6669726566616C6C2F25732028257329") && Matches(ClientMainLoopNativeLayout.UriSchemeFileOffset, "6669726566616C6C3A2F2F00") && Matches(ClientMainLoopNativeLayout.UriOperatorPrefixFileOffset, "6F70657261746F722F"));
         check("round13 network init fingerprints", Matches(ClientMainLoopNativeLayout.NetworkSubsystemInitRaw, "558BEC6AFF68543B") && Matches(ClientMainLoopNativeLayout.WinHttpStatusDispatchRaw, "558BEC83E4F86AFF") && Matches(ClientMainLoopNativeLayout.WinHttpStatusCallbackRaw, "558BEC568B750C57") && Matches(ClientMainLoopNativeLayout.MatrixBeginConnectionRaw, "558BEC83E4F86AFF") && Matches(ClientMainLoopNativeLayout.WsaStartupFailedStringFileOffset, "57534153746172747570206661696C65642E") && Matches(ClientMainLoopNativeLayout.WinHttpWriteDataStringFileOffset, "57696E48747470577269746544617461"));
@@ -8450,6 +8529,27 @@ internal static class StartupBinaryEvidence
             && ReadUInt32(VirtualAddressToFileOffset(UiManagerNativeLayout.UiManagerVtableVirtualAddress)
                 + UiManagerNativeLayout.UiManagerEventDispatchVtableOffset)
                 == UiManagerNativeLayout.UiManagerEventDispatchMethodFileOffset + 0x400C00);
+        check("Binary UI manager initialization guard calls vtable slot +4, branches on AL, and sets partial-init byte on zero",
+            imageBase == 0x400000
+            && Matches(0xBFB33C, "8BF98B078B4004FFD084C0")
+            && RelativeConditionalBranchTargets(0xBFB347, 0x0F, 0x85, 0xBFB668)
+            && Matches(0xBFB350, "C6877106000001"));
+        long uiManagerInitializationGetterSlotFileOffset = VirtualAddressToFileOffset(
+            UiManagerNativeLayout.UiManagerVtableVirtualAddress
+            + (uint)UiManagerNativeLayout.UiManagerInitializationFlagGetterVtableOffset);
+        check("Binary UI manager vtable slot +4 in .rdata resolves to the byte-0x671 getter",
+            imageBase == 0x400000
+            && VirtualAddressToFileOffset(UiManagerNativeLayout.UiManagerVtableVirtualAddress) == 0x1872ABC
+            && uiManagerInitializationGetterSlotFileOffset == 0x1872AC0
+            && sections.Any(section => section.Name == ".rdata"
+                && uiManagerInitializationGetterSlotFileOffset >= section.RawOffset
+                && uiManagerInitializationGetterSlotFileOffset < (long)section.RawOffset + section.RawSize)
+            && ReadUInt32(uiManagerInitializationGetterSlotFileOffset)
+                == UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset + 0x400C00
+            && VirtualAddressToFileOffset(ReadUInt32(uiManagerInitializationGetterSlotFileOffset))
+                == UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset
+            && Matches(UiManagerNativeLayout.UiManagerInitializationFlagGetterMethodFileOffset,
+                "8A8171060000C3"));
         check("Component XML Events map names immediately, while Component.BindEvent uses the shared named map",
             Matches(UiManagerNativeLayout.UiComponentRootXmlParserFileOffset, "558BEC6AFF6838A4A40164A1")
             && Matches(UiManagerNativeLayout.UiComponentEventsSectionParserCallSiteFileOffset, "E88B030000")
@@ -11166,7 +11266,7 @@ internal static class StartupBinaryEvidence
         var route3MessageProvenance = MatrixMessageParserFlowNativeLayout.MessageDiscriminatorProvenance
             .Single(provenance =>
                 provenance.MessageRttiName == VehicleAbilityActivatedNativeLayout.RttiName);
-        check("Binary route-index-3 message 0x53 reaches a handler that reads beyond its recorded extent",
+        check("Binary route-index-3 message 0x53 has a conditional static handler mapping whose filter field lies beyond its recorded extent",
             route3MessageProvenance.MessageDiscriminator == 0x53
             && route3MessageProvenance.ReceiverVtableSlotOffset
                 == MatrixMessageNamespaceRoutingNativeLayout.Selector53ProtocolHandlerVtableSlotOffset
@@ -14657,5 +14757,26 @@ internal static class StartupBinaryEvidence
                 == rawStartupCommonCallbackFrameHelperSecondPrefixEndFileOffset
             && Matches(rawStartupCommonCallbackFrameHelperSecondPrefixFileOffset,
                 "8D04BD000000008BD6C1F8022BD78955F48D1C8500000000A19C48AC015351FF75F0FFD0"));
+
+        const uint rawGameSocketParserLengthGateFileOffset = 0xBD316E;
+        const int gameSocketParserLengthGateLength = 8;
+        const uint gameSocketParserLengthGateCodeVirtualAddress =
+            rawGameSocketParserLengthGateFileOffset + 0x400C00;
+        check("Binary pinned-sample FirefallClient.exe SHA256 97362D668FF64778193A64759265E4AE90842043C4A15B627DF9902FD9135445 raw [0xBD316E,0xBD3176) maps by raw+0x400C00 to code VA [0xFD3D6E,0xFD3D76); native pre-constructor parser length gate reads EAX from [EBP+0x0C], compares EAX with 2 (83 F8 02), then JAE short (73 3A) at raw 0xBD3174 targets raw 0xBD31B0",
+            gameSocketParserLengthGateLength == 8
+            && gameSocketParserLengthGateCodeVirtualAddress == 0xFD3D6E
+            && gameSocketParserLengthGateCodeVirtualAddress
+                + gameSocketParserLengthGateLength == 0xFD3D76
+            && RawCodeRangeMaps(rawGameSocketParserLengthGateFileOffset,
+                gameSocketParserLengthGateLength)
+            && VirtualAddressToFileOffset(gameSocketParserLengthGateCodeVirtualAddress)
+                == rawGameSocketParserLengthGateFileOffset
+            && VirtualAddressToFileOffset(gameSocketParserLengthGateCodeVirtualAddress
+                + gameSocketParserLengthGateLength - 1)
+                == rawGameSocketParserLengthGateFileOffset + gameSocketParserLengthGateLength - 1
+            && Matches(rawGameSocketParserLengthGateFileOffset, "8B450C83F802733A")
+            && Matches(0xBD3171, "83F802")
+            && Matches(0xBD3174, "733A")
+            && ShortConditionalBranchTargets(0xBD3174, 0x73, 0xBD31B0));
     }
 }

@@ -91,6 +91,7 @@ public static class StructuredChatMessageNativeLayout
     public const string Case12EntityIdField = "entityId";
     public const uint Case12OwnerKeyCountFileOffset = 0x6F6600;
     public const uint Case12OwnerFindOrCreateFileOffset = 0x6F6420;
+    public const uint Case12OwnerEmptyMapInitializationFileOffset = 0x6F7F00;
     public const uint Case12MapEqualsFileOffset = 0x6FE010;
     public const uint Case12ValueEqualsFileOffset = 0x6E2060;
     public const uint Case12KeySetEqualsFileOffset = 0x6FD3E0;
@@ -262,14 +263,57 @@ public static class StructuredChatMessageNativeLayout
 
     /// <summary>
     /// Captures case12 after the owner prerequisite and payload reader succeed.
-    /// An absent owner entry is created even when its decoded map is empty.
-    /// The equality input is used only when an owner entry already exists.
+    /// The owner count is observed before lookup/create; a nonempty collection
+    /// compares the map returned by lookup/create, even when the key was absent.
+    /// For an absent key that map is newly initialized empty, so decoded entry
+    /// count determines equality; <paramref name="mapsEqual"/> applies only to
+    /// an already-present key. The snapshot's CompareExistingMap flag means
+    /// "compare the returned map" and can include a newly created map.
     /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The requested key cannot be present when the observed owner collection is empty.
+    /// </exception>
     public static StructuredChatMapUpdateSnapshot CaptureCase12MapUpdate(
-        bool ownerKeyPresent, uint decodedOuterEntryCount, bool mapsEqual) =>
-        ownerKeyPresent
-            ? new(true, !mapsEqual, mapsEqual ? null : Case12MapChangedNotificationCode)
-            : new(false, true, decodedOuterEntryCount == 0 ? null : Case12MapChangedNotificationCode);
+        bool ownerKeyPresent,
+        uint ownerCollectionCount,
+        uint decodedOuterEntryCount,
+        bool mapsEqual)
+    {
+        if (ownerKeyPresent && ownerCollectionCount == 0)
+            throw new ArgumentException(
+                "A present owner key requires a nonempty owner collection.",
+                nameof(ownerCollectionCount));
+
+        bool compareMap = ownerCollectionCount != 0;
+        bool mapsEqualAfterFindOrCreate = ownerKeyPresent
+            ? mapsEqual
+            : decodedOuterEntryCount == 0;
+        bool assignMap = !compareMap || !mapsEqualAfterFindOrCreate;
+        bool notify = compareMap
+            ? !mapsEqualAfterFindOrCreate
+            : decodedOuterEntryCount != 0;
+        return new(compareMap, assignMap, notify ? Case12MapChangedNotificationCode : null);
+    }
+
+    /// <summary>
+    /// Captures case12 using the legacy key-presence-only observation.
+    /// </summary>
+    /// <remarks>
+    /// This overload is ambiguous because key presence does not reveal the total
+    /// collection count. It assumes a present key means a nonempty collection and
+    /// an absent key means an empty collection. Use the overload that accepts the
+    /// observed owner collection count when that observation is available.
+    /// </remarks>
+    [Obsolete("Ambiguous: assumes key absence means an empty owner collection. Use the overload with ownerCollectionCount.")]
+    public static StructuredChatMapUpdateSnapshot CaptureCase12MapUpdate(
+        bool ownerKeyPresent,
+        uint decodedOuterEntryCount,
+        bool mapsEqual) =>
+        CaptureCase12MapUpdate(
+            ownerKeyPresent,
+            ownerKeyPresent ? 1u : 0u,
+            decodedOuterEntryCount,
+            mapsEqual);
 
     /// <summary>
     /// Captures the native arithmetic, not validation of a managed collection.

@@ -79,7 +79,7 @@ public static class UiOldPairCallbackGateProjectionRules
                 0,
                 true,
                 0xC066B0,
-                0xC066B5,
+                0xC066B7,
                 0x14,
                 CallbackListSlotOffset,
                 0,
@@ -96,7 +96,7 @@ public static class UiOldPairCallbackGateProjectionRules
                 1,
                 true,
                 0xC06710,
-                0xC06715,
+                0xC06717,
                 0x14,
                 CallbackListSlotOffset,
                 0,
@@ -117,7 +117,7 @@ public static class UiOldPairCallbackGateProjectionRules
                 PayloadCallbackTreeOffset,
                 2,
                 0xC06770,
-                0xC06773,
+                0xC06777,
                 0x14,
                 PayloadCallbackMethodFileOffset)
         ]);

@@ -87,6 +87,24 @@ Check("throttle fires, phase-aligned", throttle.Poll(250) && throttle.LastTick =
 throttle.Dirty = true;
 Check("throttle holds before interval", !throttle.Poll(260));
 
+// Shared observer gate (0x90CBC0 / 0x90CC30 / 0x90CF60).
+const string GateDebugName = "LogActivityPush";
+foreach (var (name, state, expectedSend, expectedLog) in new (string, CharacterCommandConnectionState, bool, string?)[]
+{
+    ("zero availability takes precedence", new(0, 3, 0x08), false, null),
+    ("zero availability rejects ready state", new(0, 4, 0x08), false, null),
+    ("signed negative state rejects", new(1, int.MinValue, 0), false, "Will not SendCommand LogActivityPush -- too early!"),
+    ("state 3 rejects even with log flag", new(1, 3, 0x08), false, "Will not SendCommand LogActivityPush -- too early!"),
+    ("state 4 permits without log", new(1, 4, 0), true, null),
+    ("unrelated flag does not enable log", new(2, 4, 0x10), true, null),
+    ("log flag enables routed log", new(2, 4, 0x18), true, "ROUTED - Sent LogActivityPush")
+})
+{
+    bool sent = state.CanSend(out string? logLine, GateDebugName);
+    Check($"observer gate {name}", sent == expectedSend && logLine == expectedLog,
+        $"got sent={sent}, log={logLine ?? "<null>"}; expected sent={expectedSend}, log={expectedLog ?? "<null>"}");
+}
+
 Check("remote-character dispatch gates and sender offsets are cataloged",
     CharacterObserverDispatchLayout.DispatchesByMessageId.SequenceEqual(
     [
@@ -1714,16 +1732,14 @@ Check("MatchQueue copied native vectors and positional fields",
     matchQueue.Value60 == 9 && matchQueue.Value64 == 10 && matchQueue.SharedText68 == 11 &&
     matchQueue.Value6C == 12 && matchQueue.SharedText70 == 13);
 
-var resetTutorial = new ResetTutorialId(Target, 7);
-var dismissTutorial = new DismissTutorialId(Target, 14);
-Check("ResetTutorialId native field and ID range",
+var resetTutorial = new ResetTutorialId(Target, 0);
+var dismissTutorial = new DismissTutorialId(Target, uint.MaxValue);
+Check("ResetTutorialId native positional field",
     ResetTutorialId.MessageId == 220 && ResetTutorialId.TutorialIdOffset == 0x28 &&
-    ResetTutorialId.MinimumTutorialId == 1 && ResetTutorialId.MaximumTutorialId == 14 &&
-    resetTutorial.Target == Target && resetTutorial.TutorialId == 7);
-Check("DismissTutorialId native field and ID range",
+    resetTutorial.Target == Target && resetTutorial.TutorialId == 0);
+Check("DismissTutorialId native positional field",
     DismissTutorialId.MessageId == 221 && DismissTutorialId.TutorialIdOffset == 0x28 &&
-    DismissTutorialId.MinimumTutorialId == 1 && DismissTutorialId.MaximumTutorialId == 14 &&
-    dismissTutorial.Target == Target && dismissTutorial.TutorialId == 14);
+    dismissTutorial.Target == Target && dismissTutorial.TutorialId == uint.MaxValue);
 
 var beaconCalldown = new ResourceNodeBeaconCalldownRequest(Target, 1, 2, 3);
 var hardpointSelection = new DeployableHardpointSelection(Target, 4, 5, 6);

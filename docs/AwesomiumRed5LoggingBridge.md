@@ -41,8 +41,9 @@ handler obtains the saved `JSObject` remote ID through the imported
 incoming remote ID. A mismatch goes to the unknown-callback log path.
 
 When the remote ID matches, the handler performs an ordered, string-keyed
-lookup rooted at offset `+0x474` of the enclosing object, using the incoming
-method name. The lookup helper at raw `0xCCD640` uses `strcmp`; an exact
+lookup rooted at `*([primary this+8])+0x474`, using the incoming
+method name. The lookup helper at raw `0xCCD640` contains an inline
+string-comparison loop; an exact
 match enters the mapped callback path, while a miss (or the helper's
 additional sentinel condition) falls through to the special-method check.
 The mapped path creates a 12-byte record holding retained method-name text,
@@ -54,10 +55,18 @@ source is at VA `0x1BD4570`:
 `(function (object) { return !!(object && object.constructor && object.call && object.apply); })`.
 The helper invokes the predicate's `call` method (method-name literal
 `call` at VA `0x1BD4544`) with `null` and the candidate object. If the result
-is defined and truthy, the handler stores that trailing value separately and
+is Boolean true, the handler stores that trailing value separately and
 pops it from the copied argument array; otherwise it preserves the full
 array. Raw `0xD66B70` appends the record to the handler's collection at
 `this+0x34`.
+
+A bounded pinned-image PE/Capstone audit checked the handler, predicate call
+shape and record construction. The helper accepts only a Boolean true result,
+not arbitrary truthy values; the predicate's `!!` expression yields a Boolean
+on normal evaluation. A follow-up trace found that raw `0xCCDC70` traverses an ordered string-keyed tree to a
+lower-bound candidate; callers separately check for an exact match. The
+handler's subobject displacement `+0x18` makes its `[this-0x10]` state
+pointer the same primary-object field used by the consumer.
 
 The queue consumer is raw function `0xD64AE0` (VA `0x11656E0`), virtual
 slot20 of the primary `uiWebFrameInternal_17` vtable at VA `0x1C765FC`.
@@ -65,9 +74,14 @@ Its RTTI complete-object locator at VA `0x1CD0FE0` identifies that class at
 object offset0. The consumer checks the pending count at `this+0x5C`, takes a
 record from the collection at `this+0x4C`, and uses the record's first field
 as the method-name key for a fresh lookup in the ordered tree rooted at
-`this+0x474`. Thus the queued field is the retained method name, not a
+`*([this+8])+0x474`. Thus the queued field is the retained method name, not a
 pre-resolved tree entry. If the mapping is no longer found, that queued
 callback is discarded rather than invoked.
+
+A separate pinned-image PE/Capstone pass checked the slot, pending-count
+test, dequeue and fresh lookup. For the examined missing-map branches, cleanup
+frees the record without reaching the callback-dispatch call. The full
+container layout and dispatch internals remain unresolved.
 
 ## Native Lua callback registration and dispatch
 
@@ -92,13 +106,16 @@ previously identified `uiWebFrameInternal_17` vtable and contains raw
 `JSObject::SetCustomMethod` (IAT VA `0x1AC4EE0`) with the supplied name and
 trailing argument `0`, gated by successful bridge setup. This agrees with the
 registration path; the dynamic vptr assignment for the particular
-`this+0x41C` field was not independently located.
+`this+0x41C` field was not independently located. The Lua map entry is stored
+before the virtual call, so that store alone does not establish successful
+JavaScript custom-method registration.
 
 On queue consumption, the selected map entry supplies the registered Lua
 state and callback reference. The consumer converts each JavaScript argument
 to the Lua-side value representation through raw `0xCBBE00`, then dispatches
-the registered Lua callback through adapter `0x1029540` inside wrapper
-`0xCD6C10`. The `JSValue` retained at record offset `+4` is instead the
+the registered Lua callback through a target at PE VA `0x1029540` (raw
+`0xC28940`) inside wrapper `0xCD6C10`. Its adapter role is inferred and its
+independent semantics remain unresolved. The `JSValue` retained at record offset `+4` is instead the
 optional trailing JavaScript continuation separated by the method handler.
 If it is undefined, tested through imported `JSValue::IsUndefined` (IAT VA
 `0x1AC4EE8`), only that continuation is skipped; the mapped Lua callback
@@ -146,26 +163,41 @@ raw `0xD651B0`, which marshals the Lua value through `0xCBBDB0` and calls
 available. The property is set asynchronously; this path is distinct from
 custom-method registration.
 
+A pinned-image PE/Capstone trace found that `0xCBBDB0` returns its
+destination pointer, which this caller does not test. In the numeric
+conversion branch, a low-nibble tag of 3 that is not full tag 3 goes through
+`0xCD0550`; if that helper returns zero, the converter constructs a numeric
+value of `0.0` and continues. Full tag `0x13` succeeds in the observed
+helper. Other tags and their runtime occurrence remain unverified. The
+later `0xD668D0` test is a separate Red5/errorlog setup gate, not a check of
+the conversion return.
+
 The binding at raw `0xCCB060` implements `CallWebFunc`, with usage string at
 VA `0x1BC761C`. It requires a method name in addition to the frame argument,
 and accepts a string or numeric name. It dispatches through virtual slot
 `+0x58`; the matching entry at VA `0x1C76654` points to raw `0xD65250`.
-That routine resolves the JavaScript expression
-`typeof Red5Callbacks == "undefined" ? null : Red5Callbacks`, checks the
+That routine tests the object at `this+0x34`; only when that test is zero
+does it resolve the JavaScript expression
+`typeof Red5Callbacks == "undefined" ? null : Red5Callbacks` through raw
+`0xD63E20` (call at `0xD652F1`). A nonzero test skips resolution and uses the
+existing object. It checks the
 requested name with `JSObject::HasMethod` (IAT VA `0x1AC4EF4`), and stops
 without invocation if the callbacks object or function is unavailable. For a
 found function, it marshals Lua stack arguments starting at index 3 through
 `0xCBBDB0` into a `JSArray`. The shared state at VA `0x1E686C4` offset `+8`
 selects `JSObject::InvokeAsync` (IAT VA `0x1AC4EEC`) when nonzero and
 `JSObject::Invoke` (IAT VA `0x1AC4EDC`) otherwise. The synchronous return
-value is used for the function-return diagnostic; it is not shown being
-returned to Lua. Diagnostics include the missing-function and unavailable-
+value is used for the `Javascript function returned: %s` diagnostic; the
+successful Lua binding returns zero values. Diagnostics include the missing-function and unavailable-
 object formats at VAs `0x1BD49A8` and `0x1BD4A10`.
+The missing-object and missing-method branches skip both invocation calls,
+but their diagnostics are conditional. A null `this+0x20` exits before
+resolution without emitting the unavailable-object diagnostic in this routine.
 
 `LoadUrl` at raw `0xCCABA0` accepts a string directly or converts a numeric
-Lua value to text. After validating the frame, it checks the associated object
-at offset `+0x418`; when present, it calls that object's virtual slot `+0x5C`
-with the URL string and pushes Lua `true`. If the associated object is null,
+Lua value to text. After validating the frame, it checks the pointer at
+offset `+0x418`; when nonnull, it calls virtual slot `+0x5C` on the separate
+pointer at `+0x41C` with the URL string and pushes Lua `true`. If `+0x418` is null,
 the function returns without pushing a value. The invalid-frame branch uses
 `Invalid Element - Element Destroyed?` at VA `0x1BC7484`. In the identified
 WebFrame vtable at VA `0x1C765FC`, slot `+0x5C` points to raw `0xD65690`.
@@ -189,14 +221,17 @@ so equal NaN values still take the update path. `GetNaturalDims` at raw
 `0xCCB710` returns those same two fields as Lua numbers.
 
 The `SetNaturalDims` notification helper, raw `0xCCC5C0`, derives a fit scale
-from viewport dimensions at `+0x420/+0x424` and natural dimensions at
-`+0x45C/+0x460`. For dimensions at least `1`, it uses the smaller applicable
-viewport-to-natural ratio; if neither natural dimension reaches `1`, it
-starts from `1.0`. The ratio is clamped to `[0.2, 5.0]`, multiplied by `100`,
+from fields at `+0x420/+0x424` and natural dimensions at `+0x45C/+0x460`.
+When both natural dimensions are at least `1`, it divides `+0x420` by each
+and selects the smaller result. When only width reaches `1`, it uses
+`+0x420` divided by width; when only height does, it uses `+0x424` divided
+by height. If neither reaches `1`, it starts from `1.0`. For ordinary finite
+inputs the ratio is clamped to `[0.2, 5.0]`, multiplied by `100`,
 rounded by adding `0.5` before integer conversion, and stored at `+0x464`.
-When the associated object at `+0x418` exists, the helper reads its current
-value through slot `+0x38` and writes the new integer through slot `+0x3C`
-only when they differ. The API behind those slots is not named by this sample.
+When the pointer at `+0x418` is nonnull, the helper reads the current value
+through slot `+0x38` on `+0x41C` and writes the new integer through slot
+`+0x3C` only when they differ. The relationship between the pointers and the
+API behind those slots is not established.
 
 `EnableTypeTarget` at raw `0xCCB7C0` converts its extra Lua argument using
 truthiness and calls raw `0xCCD0F0`. That helper does nothing when the stored
@@ -206,8 +241,8 @@ If the pointer at `+0x398` is nonzero and equals the associated object at
 associated object plus `0x730` when enabling, or null when disabling.
 `IsTypeTarget` at raw `0xCCB8C0` returns whether the byte at `+0x459` is
 nonzero. Its referenced usage string at VA `0x1BC7834` says
-`FRAME:IsTypeTarget(boolean)`, although the implementation reads no
-additional Lua argument; this appears to be a misleading usage string.
+`FRAME:IsTypeTarget(boolean)`. The argument-count gate requires an additional
+argument, but the implementation does not read or validate its value.
 
 The `SetUrlFilters` binding at raw `0xCCB1C0` requires the frame and at least
 one filter. It accepts string and numeric values; numbers pass through the
@@ -256,11 +291,13 @@ found, so a no-slash value such as `http://host?x=1` leaves `?x=1` in the
 parsed host. The first-colon port split is not IPv6-literal aware. This
 confirms the helper's decomposition behavior but does not identify the
 callback's public API contract. The downstream message builder at raw
-`0x12E4100` runs a bytewise component escaper on the parsed host and path and
-on a configured identifier before composing its shared-text result. The
+`0x12E4100` runs a bytewise component escaper on its stack arguments
+`+0x0C` and `+0x10`, and on `this+0x48`, before composing its shared-text
+result. Their identification as parsed host, path and configured identifier
+is an interpretation, not established by this bounded builder trace. The
 escaper at raw `0x12E4810` preserves ASCII letters, digits, and `-._~`;
-other bytes become `%HH` using uppercase hexadecimal digits. A separate
-formatter uses the literal `Red5 %s %s %s` at VA `0x1C576D0`. These call and
+other bytes become `%HH` using uppercase hexadecimal digits. A formatting
+step inside the builder uses the literal `Red5 %s %s %s` at VA `0x1C576D0`. These call and
 format references do not establish that the composed text is transmitted
 over a network. Setup routine raw
 `0xBFB310` calls factory `0xCBB7A0` with values from owner fields `+0x9A4`

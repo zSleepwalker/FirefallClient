@@ -12,10 +12,10 @@ object `+0x30`: DWORD `0x1C80CC4` followed by three zero DWORDs.
 Reader `0x5EF1F0` reads DWORDs at `+0x28` and `+0x2C` through `0x3370A0`.
 It then invokes virtual slot `+0x10` on the state at `+0x30`, passing the
 remaining stream length and input pointer. The shared `slBlob` method resizes
-the blob to that length without preserving prior contents and copies the
-remaining bytes verbatim. Their semantic interpretation remains unknown. On
-allocation failure, ESI is zeroed before the reader setup; runtime consequences
-are not inferred.
+the blob to that length without preserving prior contents, then copies the
+remaining bytes if its storage pointer at `+4` is non-null. Their semantic
+interpretation remains unknown. On allocation failure, ESI is zeroed before
+the reader setup; runtime consequences are not inferred.
 
 ### Selector 0x75: `AbilityFailed`
 
@@ -30,9 +30,10 @@ DWORDs.
 Reader `0x5EF090` has the same observed field-access pattern as `0x5EF1F0`:
 DWORDs at `+0x28` and `+0x2C` through `0x3370A0`, then a virtual slot `+0x10`
 call on `+0x30` using the remaining stream length. That slot resolves to the
-shared `slBlob` reader, which resizes and copies the remaining bytes verbatim.
-Shared layout and reader shape do not establish matching event semantics. The
-blob's semantic meaning and allocation-failure consequences remain unresolved.
+shared `slBlob` reader, which resizes and copies the remaining bytes only if
+its storage pointer at `+4` is non-null. Shared layout and reader shape do not
+establish matching event semantics. The blob's semantic meaning and
+allocation-failure consequences remain unresolved.
 
 ### Selector 0x76: `AbilityCooldowns`
 
@@ -45,18 +46,32 @@ object `+0x28` with DWORD `0x1C80CC4` followed by three zero DWORDs.
 
 Reader `0x5EEE60` passes the `slBlob` state at `+0x28` to its virtual slot
 `+0x10` with the remaining stream length and input pointer. The slot resizes
-and copies the remaining bytes verbatim, after which the reader advances past
-those bytes. In the shared `slBlob` reader at raw `0x12CB9D0`, the first DWORD
-of the blob object is used as its vtable and the second DWORD (`+4`) is loaded
-as a storage-object pointer before copying from the storage object's `+4`
-data field. The `AbilityCooldowns` receiver instead computes
+the blob and copies the remaining bytes only when its storage-object pointer
+at `+4` is non-null, after which the reader advances past those bytes. In the
+shared `slBlob` reader at raw `0x12CB9D0`, the first DWORD of the blob object
+is used as its vtable and the second DWORD (`+4`) is loaded as the
+storage-object pointer before copying from that object's `+4` data field. The
+`AbilityCooldowns` receiver instead computes
 `(message[+0x2C] - message[+0x28]) >> 6` and walks records beginning at
 `message+0x28`; those positions are respectively the initialized `slBlob`
-vtable and its storage-object pointer in the parser's layout. The parsed
-pointer reaches the receiver unchanged on the traced callback route, and no
-intervening conversion is established. This is a static layout/consumer
-mismatch; runtime consequences are not established. The blob contents'
-semantics and allocation failure consequences remain unresolved.
+vtable and its storage-object pointer in the parser's layout. No intervening
+conversion is established by the inspected constructor, reader, and receiver.
+This is a static parser/receiver layout discrepancy; runtime reachability and
+outcome remain unknown. The blob contents' semantics and allocation-failure
+consequences remain unresolved.
+
+Focused December 4 cross-check evidence: Ghidra constructor address mapping
+`ev_e1e8be2be6a4467ccecfac8dc45fc81008ba0687d3acb5d47e770e347fe01f8e`,
+receiver function
+`ev_460eac9dbbe5e861a533be81cfcde31323d66c4171cb2a7fb504eab0f5582914`,
+reader function
+`ev_1c2709049fe5b7b805f836d95bcaeb320ac179d8c86e2449fee2e765fd396937`,
+and shared `slBlob` reader function
+`ev_38ad7808787c0d5b52d19ae17d48f475849cd46a677882b72f6578fc589c7295`.
+The Ghidra constructor-function boundary did not match the direct IDA entry,
+so its record supports address mapping only, not constructor pseudocode. The
+callback-route pointer-preservation assertion is not established by this
+audit.
 
 ### Selector 0x77: `NPCInteraction`
 
@@ -107,29 +122,69 @@ The slots agree with `4 + 4*(selector - 0x20)` and with the neighbouring
 dialog slots already verified at `0x78`–`0x7A`.
 
 * **`0x74 AbilityActivated` → `0xACDD40`.** The method calls accessor
-  `0x49DCC0`, then uses owner field `+0x43C8`; a missing field reaches an
-  assertion call (code `0x673`) but is not followed by a null-return branch.
+  `0x49DCC0`, then uses owner field `+0x43C8`; a zero field reaches diagnostic
+  code `0x673` but is not followed by a null-return branch.
   It hashes/compares the key at message `+0x28` in the map at owner-state
   `+0x2C`, inserting a record when absent. The first two DWORDs at message
   `+0x30/+0x34` are copied to the selected record `+0x18/+0x1C`; these remain
   opaque state words. Helper `0x909B40` builds a tag-`1` application payload
-  using the record value and calls the global `uiManager` (`0x1E002B8`)
-  dispatch slot `+0xAC` with numeric code `230` and null dispatch arguments.
+  from the record's `+0x18` value and calls the global `uiManager`
+  (`0x1E002B8`) dispatch slot `+0xAC` with numeric code `230` and null
+  dispatch arguments. This formatter does not read the stored `+0x1C` word.
   No event name is assigned to `230`.
-* **`0x75 AbilityFailed` → `0xACDDE0`.** It uses the same accessor and asserted
-  owner field `+0x43C8`, then passes the *addresses* of message fields `+0x28`
-  and `+0x30` to `0x909C60`. That helper resets/initializes a per-owner tree,
-  passes `**(+0x28)` and `*(+0x28)` as begin/end to `0x90C580`. The latter
-  pointer is also used as the tree-header sentinel; each source node's pair at
-  `+0x10/+0x14` is copied by `0x82C2E0` and inserted into the fresh owner tree
-  through `0x8410B0`. Separately, the helper dereferences message `+0x30` and
-  treats that value as a tree-header pointer: it loads the header's first
-  pointer and compares it with the header sentinel before traversing nodes.
-  This conflicts with the parser, which initializes message `+0x30` as an
-  embedded `slBlob` whose first DWORD is vtable VA `0x1C80CC4`; no intervening
-  conversion is established. Source/destination field meanings and runtime
-  consequence remain unknown. No `uiManager` event dispatch was observed in
-  this helper.
+
+The focused December 4 cross-check confirms the selected vtable entry bytes at
+flat IDA file offset `0x1870C14` are `40 E9 EC 00`, yielding receiver VA
+`0xECE940`. IDA's flat-segment disassembly at raw `0xACDD40` and Ghidra's
+receiver pseudocode agree on the owner field, message offsets, keyed lookup or
+insertion, record stores, and call to `0x909B40`. Ghidra maps VA `0xECE940` to
+decimal file offset `11328832`, which is `0xACDD40`; the `.text` mapping also
+gives `0xECE940 - 0x400C00 = 0xACDD40`. The exact Ghidra records are
+`ev_ef36c39a02d7d5f7bd3240b335f7cb06c87343bcd1d55c13e8ebe18a51862572`
+(address mapping), `ev_0e692bea472ae1bf108d6535c9050d8ab151e52d8176735fffddf2150f7a7fe1`
+(receiver), `ev_7dd4307f3f38af1d70310f9ecd6aea91086b669b1ca05d02d5de30262e7912ff`
+(keyed lookup), `ev_2944519f60571199ab2cd77cfa2155b12cd5331d346849f4c88b98bd21c17ce8`
+(insertion), and
+`ev_fa25df406b98a330182cd45bb9bee064379435c9a2259570e4e79b5537bab003`
+(formatter). The key's meaning, both stored words' semantics, and runtime
+effects remain unknown.
+* **`0x75 AbilityFailed` → `0xACDDE0`.** It uses the same accessor and
+  `+0x43C8` owner field; a zero value reaches diagnostic code `0x673` but no
+  null-return branch is visible. It passes the *addresses* of message fields
+  `+0x28` and `+0x30` to `0x909C60`. That helper resets a tree header at
+  owner-state `+0x4C` and its count at `+0x50`, then passes
+  `**(message+0x28)` and `*(message+0x28)` as the source range to `0x90C580`.
+  The range endpoint is used as the source tree sentinel; each source node's
+  pair at `+0x10/+0x14` is copied by `0x82C2E0` and inserted into the reset
+  `+0x4C` tree through `0x8410B0`. Separately, the helper treats
+  `*(message+0x30)` as another tree-header pointer and traverses its nodes.
+  Their key at `+0x10` is looked up or inserted into a distinct owner-state
+  tree at `+0x2C`, and the value at `+0x14` is copied to the selected record.
+  The parser instead initializes message `+0x30` as an embedded `slBlob`
+  whose first DWORD is vtable VA `0x1C80CC4`; no intervening conversion is
+  established. This is a static producer/consumer layout discrepancy, not a
+  runtime outcome. Source/destination field meanings remain unknown. No direct
+  `uiManager` dispatch call is visible in this helper body.
+
+Focused December 4 cross-check evidence: Ghidra address mapping
+`ev_45111e0a73497cdd9c933bcd8738b22cf232c12530bb5d656d0acff73fc38bdf`;
+receiver dossier `ev_28ac30b521860a1f76328979c99fbf6afd58cf848445055da6ee1c04dae93df1`
+and inspected pages
+`ev_642ed595e5eca71c193888495d470604d838c8f3c68c55f6117c5ddb6e97c519`,
+`ev_15f6c65c7c50d06a00f72329da970525b4a35e8e2fe3499b5c9481b0e771414b`;
+parser-reader dossier `ev_010066eea65a383a42a8eb8f276cc67befa27e865a54d7f45a848e87ec920a55`
+and view `ev_7df5edb85c9f01dd71eb4d429f0c78e879f63db08041df2e5d2550729bd0a63d`;
+helper dossier `ev_6d982f7036ff30e3a0e41309b1655922d216149af1add672371334697ac58b18`
+and inspected pages
+`ev_cd5a748f09ab780a94dfaa0a203671abdae16a19905042ca0ffe23504de97544`,
+`ev_a9561903e9c3d658830a888f18ce80c250a0322bcf7af38b710b5d1a199b809b`,
+`ev_3370c3cbacd2cc2466248d2fdf3123432225e67c4363416ac64ebe3ffd2c61a6`.
+The Ghidra constructor-function boundary did not match the direct IDA entry,
+so its record supports address mapping only, not constructor pseudocode. The
+callback-route pointer-preservation assertion is not established by this
+audit. The identical-evidence review pair is concurrence, not independent
+binary verification.
+
 * **`0x76 AbilityCooldowns` → `0xACE210`.** The receiver treats state
   `+0x28/+0x2C` as range endpoints, computes `(end-begin)/0x40`, and walks
   `0x40`-byte records. It forwards each record's QWORD `+0`, nullable strings

@@ -39,14 +39,63 @@ first-transfer return to only its selected above or at/below branch.
 Successor entry registers come from fresh return reads and local arithmetic;
 opaque downstream call captures remain independent. Supplied unselected
 branch evidence is retained as unreached rather than executed.
+Historical validation: the full `Startup.Checks` run against the pinned
+sample completed with 6,532 passes and 0 failures; the build emitted nullable
+warning CS8629 at
+`CapacityFinalCalleeAlternateShiftedFrameGateProjection.cs:222`. This records
+that run only and does not establish current-source validation or completion
+of the audit.
 `CapacityFinalCalleeEntryAlignmentLifecycleProjection` derives the original
 loaded EAX, masked ECX, and admitted ESI for the alignment window while
 requiring independent EBP/ESP captures. Clean alignment branches remain
 successful bounded destinations rather than failed calls.
 `CapacityFinalCalleeNonzeroValidationProjection` preserves the initial EDI
 addition, logical EAX shift, ordered frame stores and fresh memory reads.
-The common `12C8E76` destination is an opaque indirect call, not a proven
-nonreturning terminal.
+The common `12C8E76` destination is an indirect call, not a proven
+nonreturning terminal. Ghidra maps VA `0x16C9A76` to raw `0x12C8E76` and
+decodes bytes `FF 15 24 4A AC 01` as `CALL dword ptr [0x01AC4A24]`.
+Static PE import metadata identifies that slot as the `abort` import from
+`MSVCR120.dll`: the IAT RVA is `0x016C4A24`, which maps to VA `0x01AC4A24`
+at the PE image base `0x00400000` (read from the PE32 OptionalHeader at file
+offset `0x1A4`; PE header offset `0x170`). The original slot bytes `70 11 9C 01`
+match the import-name thunk RVA `0x019C1170`. This resolves the imported
+symbol identity, but not the loaded IAT value or runtime behavior; Ghidra's
+`COMPUTED_CALL_TERMINATOR` label alone is not proof of execution or no-return
+behavior. Evidence: mapping `ev_fbd01437d00fb19c3fa964b41f20a89bb1fd98143279152deaeda6e263046679`;
+instruction `ev_6b0e82605587590c155e46372f1ed4274df973a6525b9928bf27b0ee47b7912c`;
+slot name/type `ev_3cff27e2ae1a7845c3da95f485de1c3657e197cc4d42e28fbe25acb9bf8959f2`
+and `ev_187d2dd7759315d47be7b042637cef9bd64ffff2c80afcb911f2c71ea1af037b`;
+slot bytes/mapping `ev_befe2a93dc826c2916414a552f982ed46ba4abbca8841e14ba5eddb2fca1138d`
+and `ev_ff036f9c72d15d472be18b0bcf317736824e1e02991c36d73a8c69d499e6f519`;
+PE import table `ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`.
+The function listing places `CMP ESI, [EBP-4]` at VA `0x16C9A7C` (raw
+`0x12C8E7C`) immediately after the call; this is a statically laid-out
+fallthrough path only, not evidence that the indirect callee returns.
+If reached, the fresh comparison's unequal branch goes to VA `0x16C9A87`,
+while equality reaches a second indirect call at VA `0x16C9A81`. This confirms
+the distinct static call sites modeled by
+`CapacityFinalCalleeFrameComparisonCallProjection`, not their runtime outcomes.
+The second call at `0x16C9A81` also reads the same `0x01AC4A24` import slot,
+so its statically identified import is `abort` as well.
+Evidence: instruction listing `ev_c99adf14fda4a2f7c981788d8d6f7493589d810d4c7ec6b75baa4d6c27216dd4`;
+mapping `ev_c3b31aae72b39dd71c721aedbc8e9b2f6bf3c7e69572de3e919fbf9611e4e424`;
+the call-site guards `ev_fd31fc1ea5f53d9269d3f9b0f3792da6b22f0737ab4a141a9dda5e9e577e2b75`
+and `ev_20b15a851648f630b9505ca57ee98133d77f12e3c4d783309ad9003c9a9c4f91`;
+instruction checks `ev_cedfccc7d7c792db61c963824ba88a552970478685259dd0cc65cb61576e2483`
+(`CMP`), `ev_db014ac400cd097063d95f7cac04bd3ecdcfb3a6bfc06b996a05c435f5ddde4f`
+(`JNZ` target), and `ev_023c6a24ada2394773981aad203bf72d5d3aa57da2a1d3bede10b5481b980679`
+(`CALL`).
+The first abort import call is reached when the `CMP ESI, ECX` at VA
+`0x16C9A72` finds equality; the following `JNZ` at `0x16C9A74` skips it on
+inequality. If that call returns, the `CMP ESI, [EBP-4]` / `JNZ` pair at
+`0x16C9A7C` / `0x16C9A7F` skips the second call on inequality and reaches it
+on equality. These are decoded branch conditions, not evidence that either
+call returns or that a route executes.
+The 49-byte Ghidra read from VA `0x16C9A45` also matches this projection's
+`CapturedWindowBytes` exactly; this confirms the byte anchor, not every
+semantic interpretation in the projection. Evidence: mapping
+`ev_af2ae9b30cab7197047ae11bcc5439cbc378e6f230ccbcc8244d8ac5fe3b1fed`;
+read `ev_b541da8b9f5b8a6751f1a94836c9533bd53e76e0168a4bd9ac6131ba8ecad5d3`.
 `CapacityFinalCalleeFrameComparisonCallProjection` keeps the subsequent
 `[EBP-4]` comparison as a fresh reload and models its optional indirect call
 separately from the call at `12C8E76`.
@@ -66,10 +115,19 @@ from the clean capacity branch at `12C9441`, retaining independent exit reads
 and opaque-call outputs. Any supplied optional exit capture on another route
 is marked unreached, including an otherwise empty capture.
 `CapacityFinalCalleeDescriptorReloadProjection` distinguishes the scaled
-LEA address and frame write from subsequent independent frame reloads.
+LEA address and frame write from separately captured frame reloads. The
+projection does not enforce that a later `[EBP-0x10]` read equals the
+preceding write; without intervening external writes or exceptional effects,
+the native instructions require that equality.
 `CapacityFinalCalleeFrameMaskUpdateProjection` captures the variable-count
 shift with the x86 low-five-bit count, 32-bit complement, and fresh global
-AND read/write without reusing earlier frame or register values.
+AND read/write without reusing earlier frame or register values. Its global
+AND is the instruction at raw `0x12C8ECD`, encoded `21 05 C8 AD ED 01`,
+which addresses DWORD VA `0x01EDADC8`; the preceding shift and NOT are at
+raw `0x12C8EC9` (`D3 E0`) and `0x12C8ECB` (`F7 D0`). This is confirmed by
+static PE/Capstone inspection of the 40,197,848-byte sample with SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+the executable was not run.
 `CapacityFinalCalleeFrameSizeLifecycleProjection` carries ESI/ESP only across
 the frame-call bypass and requires independent post-call captures otherwise;
 EAX is always independently captured. A reached but contaminated size
@@ -107,9 +165,17 @@ or `12C8FFE`, retaining the first write when the second read is missing.
 `CapacityFinalCalleeFieldDescentStepProjection` performs one bounded descent
 step only. The selected pointer is freshly reloaded after its comparison,
 and the loopback to `12C8FC5` is recorded without executing another iteration.
+Those separately supplied comparison and reload values need not agree in the
+projection; without intervening external writes or exceptional effects, the
+native reads of the same address must agree.
 `CapacityFinalCalleeFieldClearTailProjection` retains the original CMP flags
 across the frame store and EDX reload. Both the later frame read and the global
-reload after the zero store remain independent, even at aliased addresses.
+reload after the zero store are separately supplied captures, even at aliased
+addresses. This permits external modifications between accesses; it does not
+assert they occurred. Without such modifications or exceptional execution,
+the later `[EBP-4]` read equals the earlier EDX store, and a global reload
+reflects any intervening aliased write. The projection does not enforce these
+single-threaded consistency constraints.
 `CapacityFinalCalleeDescriptorFallbackMaskLifecycleProjection` models the
 distinct raw `12C8EB8` opaque call before the mask window. It requires captured
 post-call registers, rejects call-only captures on bypasses, and admits only
@@ -584,6 +650,11 @@ vtable and slot-C target after constructor return. It derives the resize
 receiver from an independently captured post-getter ESP, not the earlier
 local address, and stops before the resize call. Pending or nonnormal
 getter observations preserve the incoming flags at the call boundary.
+Separately, raw `0xBD316E` reads EAX from `[EBP+0x0C]`, compares it with 2,
+and branches at `0xBD3174` before the constructor call at `0xBD31B8`. This
+native pre-constructor gate is distinct from the projection's synthetic
+nullable `PostConstructorValidated` input; a relationship between them has
+not been established.
 CapacityFinalCalleeCommonNodeIndexedEqualityRingCleanupEpilogueLifecycleProjection
 joins the five-store cleanup counter paths to the shared bit-1 TEST
 epilogue. Only an observed normal zero-counter cleanup return enters

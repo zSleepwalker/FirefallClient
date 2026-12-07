@@ -322,18 +322,23 @@ Body reads, with field labels deliberately limited to offsets and widths:
 - `0x40` `MissionObjectiveUpdated`: raw QWORD at `+0x28`, DWORD at `+0x30`,
   NUL-terminated shared text at `+0x34/+0x38`, byte at `+0x3C`, then DWORD
   at `+0x40`.
-- `0x41` `MissionStatusChanged`: raw QWORD at `+0x28`, then one byte at
-  `+0x30`.
-- `0x42` `MissionReturnToChanged`: DWORD at `+0x28`, then one byte at
-  `+0x2C`.
+- `0x41` `MissionStatusChanged`: raw QWORD at `+0x28`, then one wire byte
+  zero-extended into a DWORD at `+0x30`.
+- `0x42` `MissionReturnToChanged`: DWORD at `+0x28`, then one wire byte
+  stored as a byte at `+0x2C`.
 - `0x43` `MissionsAvailable`: a byte-counted vector at
   `+0x28/+0x2C/+0x30`, followed by raw QWORD at `+0x38`. Each wire item is a
   DWORD then a byte (five bytes); entries are stored at eight-byte native
-  stride. The count helper loops over each chunk and reads another count byte
-  only when the current count is `0xFF`; zero ends the vector.
+  stride. Native output at `0x84A39D..0x84A3B4` writes two DWORDs per record;
+  the second is loaded as a DWORD from a stack slot where only a byte write was
+  identified in the inspected slice. The upper three bytes of that store are
+  unestablished by this bounded inspection. The count helper loops over each
+  chunk and reads another count byte only when the current count is `0xFF`;
+  zero ends the vector.
 - `0x44` `MissionActivationAck` and `0x46` `BountyAbortAck`: DWORD at `+0x28`,
   then bytes at `+0x2C` and `+0x2D`.
-- `0x45` `BountyStatusChanged`: DWORD at `+0x28`, then one byte at `+0x2C`.
+- `0x45` `BountyStatusChanged`: DWORD at `+0x28`, then one wire byte
+  zero-extended into a DWORD at `+0x2C`.
 - `0x47` `BountyActivationAck`: DWORD at `+0x28`, bytes at `+0x2C/+0x2D/+0x2E`,
   DWORDs at `+0x30/+0x34`, byte at `+0x38`, raw QWORD at `+0x40`, then
   NUL-terminated shared text at `+0x48`. This reader is called with the object
@@ -570,23 +575,36 @@ reader calls and no no-reader success epilog; the allocation-failure
 consequence remains a static-flow observation only.
 
 The vectors in selectors `0x6C` and `0x6D` use one-byte chunk counts. Each
-count gives the number of eight-byte records in that chunk; `0xFF` means read
-another count, and zero terminates the vector. The parser grows the native
-eight-byte-stride vector and no overall record limit is established. The
-counted collections in `0x72`, `0x73`, `0x75`, `0x76`, and `0x77` also use
-one-byte counts with `0xFF` continuation and zero termination as directly
+count gives the number of eight-byte records in that chunk. The parser processes
+the count before checking for continuation, so `0xFF` contributes 255 records
+and then causes it to read another count; zero terminates the vector. The parser
+grows the native eight-byte-stride vector, and no protocol-level record limit is
+established. The shared helper has a vector-growth representational guard at
+`0x1FFFFFFF` records; its runtime outcome is not established. Record-field
+semantics and malformed-input/error behavior remain unknown. The counted
+collections in `0x72`, `0x73`, `0x75`, `0x76`, and `0x77`
+also use one-byte counts with `0xFF` continuation and zero termination as directly
 observed; their per-entry widths and nested layouts are listed above. Selectors
 `0x70` and `0x71` consume the entire remaining input as embedded blob data.
 Selectors `0x76` and `0x77` include the explicit conditional gates described
 above.
-The `0x70` and `0x71` constructors initialize their embedded members at
-`+0x30` and `+0x28` with `slBlob` vtable VA `0x1C80CC4`. The same vtable
-initializes the embedded members for selectors `0x74`–`0x76` at `+0x30`,
-`+0x30`, and `+0x28`, respectively. Its virtual `+0x10` target is VA
-`0x16CC5D0` / raw `0x12CB9D0`: the method calls resize helper `0x12CBCB0`
-with the remaining-byte count and a false preserve flag, then, when the blob
-backing handle is non-null, copies that many bytes from the input pointer into
-the blob's storage via the `memcpy` thunk. Readers `0x5EF1F0`, `0x5EF090`, and
+The `0x70` and `0x71` constructors initialize parent members at `+0x30` and
+`+0x28`, respectively, with `slBlob` vtable VA `0x1C80CC4`. The same vtable
+initializes parent members for the separate Character-protocol selectors
+`0x74` (`AbilityActivated`) and `0x75` (`AbilityFailed`) at `+0x30`, and
+Character-protocol selector `0x76` (`AbilityCooldowns`) at `+0x28`. Do not
+conflate that last case with this table's secondary selector `0x76`
+(`ChatMessageList`): constructor raw `0x81A930` zeroes the parent record-vector
+fields at `+0x28/+0x2C/+0x30`; it does not store the `slBlob` vtable at parent
+`+0x28`. Reader raw `0x83ECF0` processes the `0x40`-stride records in that
+parent vector, with its blob-related path at each record's `+0x14`, not at the
+parent's `+0x28`.
+
+The shared `slBlob` virtual `+0x10` target is VA `0x16CC5D0` / raw `0x12CB9D0`:
+it calls resize helper `0x12CBCB0` with the remaining-byte count and a false
+preserve flag, then, when the blob backing handle is non-null, copies that
+many bytes from the input pointer into the blob's storage via the `memcpy`
+thunk. The separate Character-protocol readers `0x5EF1F0`, `0x5EF090`, and
 `0x5EEE60` advance the input pointer and decrement remaining length by that
 same count after the virtual call. This establishes raw-byte storage, not the
 higher-level meaning or schema of those bytes.

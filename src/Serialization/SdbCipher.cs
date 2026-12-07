@@ -10,7 +10,9 @@ public static class SdbCipher
     public static uint ComputeNameSeed(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        return EngineByteHash32.Compute(Encoding.Latin1.GetBytes(name));
+        var bytes = Encoding.Latin1.GetBytes(name);
+        var terminator = Array.IndexOf(bytes, (byte)0);
+        return EngineByteHash32.Compute(terminator < 0 ? bytes : bytes.AsSpan(0, terminator));
     }
 
     // 0x1317410: one MT19937 word per full dword, then one fresh word per leftover byte.

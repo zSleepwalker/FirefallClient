@@ -138,17 +138,15 @@ public static class ClientApiWinHttpPreSendFailureLayout
     public static bool ShouldSubmitRequest(int storedFailure) => storedFailure == 0;
 }
 
-public static class ClientApiWinHttpDataAvailableLayout
+public static class ClientApiWinHttpReadCompleteLayout
 {
-    public const uint BytesAvailableOffset = 0;
-    public const uint StatusDataSize = 4;
     public const uint ResponseKindOffset = 8;
-    public const uint EmptyBodyResponseKind = 1;
+    public const uint EmptyReadResponseKind = 1;
 
-    public static bool ShouldStartRead(uint bytesAvailable) => bytesAvailable != 0;
+    public static bool ShouldAppendBytes(uint bytesTransferred) => bytesTransferred != 0;
 
-    public static uint CaptureResponseKindOnEmptyData(uint existingKind) =>
-        existingKind == 0 ? EmptyBodyResponseKind : existingKind;
+    public static uint CaptureResponseKindOnEmptyRead(uint existingKind) =>
+        existingKind == 0 ? EmptyReadResponseKind : existingKind;
 }
 
 public static class ClientApiWinHttpOpenRequestFlagLayout
@@ -203,11 +201,13 @@ public static class ClientApiRetryPolicyLayout
 
 public static class ClientApiRouteWorkerTimeoutLayout
 {
-    public const uint CompletionOffset = 0x1C;
+    public const uint CallbackContextOffset = 0x1C;
+    public const uint CompletionOffset = CallbackContextOffset;
     public const uint TimestampOffset = 0x28;
     public const uint TimestampSize = 8;
     public const ulong TimeoutMicroseconds = 120_000_000;
 
+    // The legacy parameter name denotes context presence, not successful completion.
     public static bool ShouldExpire(bool hasCompletion, ulong nowMicroseconds, ulong startMicroseconds) =>
         !hasCompletion && unchecked(nowMicroseconds - startMicroseconds) > TimeoutMicroseconds;
 }
@@ -220,6 +220,7 @@ public static class ClientApiRouteWorkerPoolLayout
     public const uint WorkerLimitOffsetFromOwner = 0x24;
     public const uint WorkerSize = 0x30;
 
+    // The legacy count parameter denotes workers with a non-null callback context.
     public static bool ShouldAppendWorker(uint pumpCountBase, uint workersWithCompletion,
         uint workerCount, uint workerLimit) =>
         pumpCountBase != 0 && workersWithCompletion >= workerCount && workerCount < workerLimit;
@@ -508,8 +509,8 @@ public static class Red5LoggingBridgeNativeLayout
     public const uint ClientApiWinHttpPreSendFailureHandleClearRaw = 0xBC322E;
     public const uint ClientApiWinHttpPreSendFailureResponseKindStoreRaw = 0xBC3273;
     public const uint ClientApiWinHttpGetLastErrorImportVa = 0x1AC4378;
-    public const uint ClientApiWinHttpDataAvailableEmptyBranchRaw = 0xBC2423;
-    public const uint ClientApiWinHttpDataAvailableTerminalCallbackRaw = 0xBC2767;
+    public const uint ClientApiWinHttpReadCompleteEmptyBranchRaw = 0xBC2423;
+    public const uint ClientApiWinHttpReadCompleteTerminalCallbackRaw = 0xBC2767;
     public const uint ClientApiWinHttpOpenRequestSecureFlagRaw = 0xBC2CCD;
     public const uint ClientApiWinHttpOpenRequestRefreshFlagRaw = 0xBC2CE3;
     public const uint ClientApiWinHttpOpenRequestRefreshFlagResetRaw = 0xBC131C;

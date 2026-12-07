@@ -84,6 +84,15 @@ public static class MatrixScalarUpdateNativeLayout
     public const int Message38CopiedByteCount = 16;
     public const int Message39DestinationByteOffset = 0x8A0;
 
+    /// <summary>
+    /// Projects the input byte to the subsystem input and connection+0x8A0 store on normal return.
+    /// </summary>
+    /// <remarks>
+    /// Rejecting a false <paramref name="hasGlobalSubsystem"/> is a conservative managed precondition,
+    /// not a reproduction of the native zero +0xC64 subsystem-field path. Static flow shows a reporting
+    /// helper followed by code that may continue and dereference an ECX-derived pointer without a null check; runtime
+    /// reporting, fault, or exception behavior is unproven.
+    /// </remarks>
     public static MatrixMessage39ObservedUpdate CaptureMessage39Update(byte value, bool hasGlobalSubsystem)
     {
         if (!hasGlobalSubsystem)

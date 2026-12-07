@@ -1,6 +1,30 @@
 using Firefall.Reconstruction.Startup;
 
 int failures = 0;
+if (args.Length == 1 && args[0] == "--worker-context")
+{
+    CheckWorkerContextGate();
+    return failures == 0 ? 0 : 1;
+}
+
+if (args.Length == 1 && args[0] == "--startup-window-procedure")
+{
+    StartupWindowProcedureChecks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
+if (args.Length == 1 && args[0] == "--frame-mask-update")
+{
+    CapacityFinalCalleeFrameMaskUpdateChecks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
+if (args.Length == 1 && args[0] == "--structured-chat-case12")
+{
+    StructuredChatCase12Checks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
 if (args.Length == 1 && args[0] == "--shader-pool-replenishment")
 {
     UiShaderSourcePoolReplenishmentChecks.Run(Check);
@@ -434,6 +458,14 @@ void Check(string name, bool condition)
         failures++;
 }
 
+void CheckWorkerContextGate()
+{
+    Check("Response handling requires a callback context with a zero request handle",
+        !ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(false, 0)
+        && !ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(true, 1)
+        && ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(true, 0));
+}
+
 UiNestedChildCleanupChecks.Run(Check);
 UiChildBackingAllocationChecks.Run(Check);
 UiChildInitializationResultChecks.Run(Check);
@@ -487,6 +519,7 @@ OwnerCallbackQueueDeliveryChecks.Run(Check);
 SocketSmallStatusChecks.Run(Check);
 SocketLargeQueueGateChecks.Run(Check);
 DeferredControlCallbackChecks.Run(Check);
+StartupWindowProcedureChecks.Run(Check);
 SocketPayloadHeaderDispatchChecks.Run(Check);
 SocketStatePredicateChecks.Run(Check);
 SocketStateEntryChecks.Run(Check);
@@ -618,25 +651,7 @@ Check("Structured chat case12 has a four-byte key and two independently counted 
     && StructuredChatCollectionNativeLayout.Case12NativeValueKeySetOffset == 32
     && StructuredChatCollectionNativeLayout.UnpackExceptionPointerRttiName
         == ".PAVunpack_exception@serialize@sl@@");
-Check("Structured chat case12 preserves owner layout and both notification field names",
-    StructuredChatMessageNativeLayout.Case12OwnerCollectionOffset == 0x1FC
-    && StructuredChatMessageNativeLayout.Case12OwnerNodeKeyOffset == 0x10
-    && StructuredChatMessageNativeLayout.Case12OwnerNodeValueOffset == 0x18
-    && StructuredChatMessageNativeLayout.Case12ChatIdField == "chatId"
-    && StructuredChatMessageNativeLayout.Case12EntityIdField == "entityId");
-foreach (bool ownerKeyPresent in new[] { false, true })
-foreach (uint decodedEntryCount in new uint[] { 0, 1, 255, 256, uint.MaxValue })
-foreach (bool mapsEqual in new[] { false, true })
-{
-    var update = StructuredChatMessageNativeLayout.CaptureCase12MapUpdate(
-        ownerKeyPresent, decodedEntryCount, mapsEqual);
-    bool expectedAssign = !ownerKeyPresent || !mapsEqual;
-    bool expectedNotify = ownerKeyPresent ? !mapsEqual : decodedEntryCount != 0;
-    Check($"Structured chat case12 existing={ownerKeyPresent}, entries={decodedEntryCount}, equal={mapsEqual}",
-        update.CompareExistingMap == ownerKeyPresent
-        && update.AssignDecodedMap == expectedAssign
-        && update.EventCode == (expectedNotify ? 268 : (int?)null));
-}
+StructuredChatCase12Checks.Run(Check);
 Check("Structured chat multi-entry prerequisite records six gated selectors and native range layout",
     StructuredChatMessageNativeLayout.MultiEntryPrerequisiteCalls.Select(call => call.Selector)
         .SequenceEqual(new byte[] { 9, 10, 11, 12, 13, 18 })
@@ -750,9 +765,9 @@ Check("Pending-mode queue records the verified mode mapping and queue offsets",
     && AppModeCatalog.PendingModeQueueCountOffset == 0xB94
     && AppModeCatalog.PendingModeRequestModeIdOffset == 0
     && AppModeCatalog.PendingModeRequestPayloadOffset == 4);
-Check("LookingGlass queue helper has six observed call sites",
+Check("LookingGlass queue helper has seven observed callers",
     AppModeCatalog.KnownLookingGlassQueueCallSites.Select(site => site.FileOffset)
-        .SequenceEqual([0x306050u, 0x3D60A0u, 0x6385C0u, 0x65D400u, 0x6AE3E0u, 0x6AF120u])
+        .SequenceEqual([0x306050u, 0x3D60A0u, 0x6385C0u, 0x63E390u, 0x65D400u, 0x6AE3E0u, 0x6AF120u])
     && AppModeCatalog.KnownLookingGlassQueueCallSites.All(site => !string.IsNullOrWhiteSpace(site.ObservedUse)));
 Check("LookingGlass exposes the replay-reader interface",
     AppModeCatalog.KnownInterfaces.SequenceEqual(
@@ -959,14 +974,20 @@ Check("Shared request worker selects the verified WinHTTP verbs and default",
     && ClientApiRequestNativeLayout.MethodJumpTableVirtualAddress == 0xFC44C0
     && ClientApiRequestNativeLayout.MethodJumpTableFileOffset == 0xBC38C0
     && ClientApiRequestNativeLayout.WinHttpOpenRequestCallFileOffset == 0xBC2DB7);
-Check("Request completion delivers the response through an acquired weak callback",
+Check("Worker context gates response handling before acquired weak-callback delivery",
     ClientApiRequestNativeLayout.ManagerPumpMethodFileOffset == 0xBC4550
     && ClientApiRequestNativeLayout.RoutePumpMethodFileOffset == 0xBC3F80
     && ClientApiRequestNativeLayout.WorkerPumpMethodFileOffset == 0xBC2B30
-    && ClientApiCallbackDeliveryNativeLayout.WorkerActiveCompletionPointerOffset == 0x1C
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextPointerOffset == 0x1C
+    && ClientApiCallbackDeliveryNativeLayout.WorkerActiveCompletionPointerOffset
+        == ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextPointerOffset
     && ClientApiCallbackDeliveryNativeLayout.CompletionRequestHandleOffset == 0
     && ClientApiCallbackDeliveryNativeLayout.RequiredCompletionRequestHandleValue == 0
     && ClientApiCallbackDeliveryNativeLayout.CompletionResponsePointerOffset == 0x18
+    && ClientApiCallbackDeliveryNativeLayout.CompletionGateFileOffset == 0xBC32B5
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextClearFileOffset == 0xBC32BE
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextClearFileOffset
+        > ClientApiCallbackDeliveryNativeLayout.CompletionGateFileOffset
     && ClientApiCallbackDeliveryNativeLayout.AcquireCallbackCallFileOffset == 0xBC37E2
     && ClientApiCallbackDeliveryNativeLayout.AcquireCallbackMethodFileOffset == 0xBC4A80
     && ClientApiCallbackDeliveryNativeLayout.TryAcquireStrongReferenceMethodFileOffset == 0x327730
@@ -984,6 +1005,7 @@ Check("Request completion delivers the response through an acquired weak callbac
     && ClientApiResponseNativeLayout.MetadataTreeCountOffset == 0x14
     && ClientApiResponseNativeLayout.FirstTextOffset == 0x18
     && ClientApiResponseNativeLayout.SecondTextOffset == 0x1C);
+CheckWorkerContextGate();
 Check("WinHTTP registered callback and handle-closing signaling are recorded",
     ClientApiWinHttpCompletionNativeLayout.CompletionAllocationSize == 0x1C
     && ClientApiWinHttpCompletionNativeLayout.CompletionRequestHandleOffset == 0
@@ -2002,7 +2024,7 @@ Check("Secondary command dispatcher separates primary-byte, secondary-selector, 
     && MatrixSecondaryCommandDispatcherNativeLayout.GetSecondarySelectorIndex(0x7B) is null);
 Check("Secondary decoder table snapshot records all 91 selectors",
     MatrixSecondaryDecoderTableNativeLayout.ParserFileOffset == 0x81CC50
-    && MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset == 0x81F3A8
+    && MatrixSecondaryDecoderTableNativeLayout.SelectorComparisonFileOffset == 0x81F3AB
     && MatrixSecondaryDecoderTableNativeLayout.SelectorJumpFileOffset == 0x81F3B4
     && MatrixSecondaryDecoderTableNativeLayout.TableVirtualAddress == 0xC22630
     && MatrixSecondaryDecoderTableNativeLayout.TableFileOffset == 0x821A30
@@ -3535,7 +3557,7 @@ Check("Vehicle AbilityActivated route-index-3 switch-entry layout is recorded",
 var vehicleAbilityMessageProvenance = MatrixMessageParserFlowNativeLayout.MessageDiscriminatorProvenance
     .Single(provenance =>
         provenance.MessageRttiName == VehicleAbilityActivatedNativeLayout.RttiName);
-Check("Vehicle AbilityActivated's shared selector-0x53 consumer reads beyond its recorded object extent",
+Check("Vehicle AbilityActivated has a conditional static selector-0x53 mapping to a consumer with a filter field beyond its recorded object extent",
     vehicleAbilityMessageProvenance.MessageDiscriminator == 0x53
     && vehicleAbilityMessageProvenance.ReceiverVtableSlotOffset
         == MatrixMessageNamespaceRoutingNativeLayout.Selector53ProtocolHandlerVtableSlotOffset
@@ -5807,7 +5829,7 @@ Check("Scalar-update framing rejects noncanonical and unrelated codes but expose
 bool message39MissingSubsystemRejected = false;
 try { MatrixScalarUpdateNativeLayout.CaptureMessage39Update(0, false); }
 catch (ArgumentException) { message39MissingSubsystemRejected = true; }
-Check("Message-39 subsystem absence is an explicit native prerequisite failure", message39MissingSubsystemRejected);
+Check("Message-39 subsystem absence is rejected by a conservative managed precondition", message39MissingSubsystemRejected);
 var queueStatusBytes = Convert.FromHexString("3EFFFFFFFF00000080");
 var queueStatus = MatrixScalarUpdateWire.Decode(queueStatusBytes);
 Check("Message 62 is queue status, preserving both DWORDs and selecting runtime message 295",

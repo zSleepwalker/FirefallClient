@@ -99,15 +99,17 @@ public sealed class UiLuaChunkLoader(ILuaCacheHost host)
     private void WriteCache(string sourcePath, string cachePath, long sourceMtime, ILuaChunkState L)
     {
         host.CreateDirectories(DirectoryPrefix(cachePath));                                  // raw 0xC3BEFF / 0xC3BF11
-        using Stream? file = host.OpenForWrite(cachePath);                                   // raw 0xC3BF2E
+        Stream? file = host.OpenForWrite(cachePath);                                        // raw 0xC3BF2E
         if (file is null)
         {
             host.Log(OpenFailedFormat, cachePath);                                           // raw 0xC3BF4C
             return;
         }
 
-        int dumpStatus = L.Dump(bytes => Writer(file, bytes), strip: true);                  // raw 0xC3BF64 (push 1)
-        file.Dispose();                                                                      // fclose raw 0xC3BF86 / 0xC3BF9E
+        int dumpStatus;
+        using (file)
+            dumpStatus = L.Dump(bytes => Writer(file, bytes), strip: true);                 // raw 0xC3BF64 (push 1)
+
         if (dumpStatus != 0)
         {
             host.Log(DumpFailedFormat, sourcePath);                                          // raw 0xC3BF7D

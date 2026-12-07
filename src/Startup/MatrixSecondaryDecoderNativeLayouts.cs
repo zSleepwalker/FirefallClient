@@ -18,7 +18,7 @@ public readonly record struct MatrixSecondaryDecoderEntrySnapshot(
 public static class MatrixSecondaryDecoderTableNativeLayout
 {
     public const uint ParserFileOffset = 0x81CC50;
-    public const uint SelectorComparisonFileOffset = 0x81F3A8;
+    public const uint SelectorComparisonFileOffset = 0x81F3AB;
     public const uint SelectorJumpFileOffset = 0x81F3B4;
     public const uint TableVirtualAddress = 0xC22630;
     public const uint TableFileOffset = 0x821A30;

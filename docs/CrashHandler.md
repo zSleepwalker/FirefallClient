@@ -3,23 +3,213 @@
 Addresses: file offsets (IDB addresses) unless marked VA. .text VA=raw+0x400C00, .rdata VA=raw+0x401400. Constants: `src/Startup/CrashHandlerNativeLayout.cs`; byte check in `StartupBinaryEvidence.cs`.
 
 ## Observed
-- Install function `0x12C37D0` (`__fastcall(char enable, int filter)`): if enable and `GetModuleHandleA(0)==0x400000`, stores filter and calls `SetUnhandledExceptionFilter(filter)`; then `signal(SIGABRT=22, 0x12C3710)`, `_set_purecall_handler(0x12C3790)`, `_set_invalid_parameter_handler(0x12C37A0)`, `_set_error_mode(1)`. Unconditionally `set_terminate(0x12C3770)`, `set_unexpected(0x12C3780)`, `_set_abort_behavior(0,1)`. Disable path zeroes the same slots. Called from WinMain-like `0x2EAE70` (call at 0x2EAF0C) with (1, 0), i.e. filter NULL. A second installer `0x12BD5A0` (caller 0x304553) also calls SetConsoleCtrlHandler and sets filter 0.
+- Static audit of install function `0x12C37D0` (`__fastcall(char enable, int filter)`): on enable, unconditionally calls `set_terminate(0x12C3770)`, `set_unexpected(0x12C3780)`, and `_set_abort_behavior(0,1)`. Only when `GetModuleHandleA(0)==0x400000`, it stores the filter, calls `SetUnhandledExceptionFilter(filter)`, and registers `signal(SIGABRT=22, 0x12C3710)`, `_set_purecall_handler(0x12C3790)`, `_set_invalid_parameter_handler(0x12C37A0)`, and `_set_error_mode(1)`. On disable, it conditionally clears those module-gated handlers but unconditionally clears terminate/unexpected; it does not call `_set_abort_behavior`. Startup's call from WinMain-like `0x2EAE70` (at `0x2EAF0C`) passes `(1, 0)`, i.e. enable with a NULL filter. A second installer `0x12BD5A0` (caller `0x304553`) also calls `SetConsoleCtrlHandler` and sets filter 0.
 - Handler stubs (tail-jump to fatal `0x12C3550` with name/message): TERMINATE/"std::terminate()", UNEXPECTED/"std::unexpected()", PUREVIRT/"pure virtual function call" (VA 0x1C16000/0x1C1600C), INVALIDP/"invalid parameter" (VA 0x1C16028/0x1C16034). `0x12C3710` SIGABRT handler: `sprintf_s("SIGABRT - signo %d")`, name "ASSERT".
 - Fatal `0x12C3550` (noreturn): thread-id compare-exchange re-entry guard; optional hook `dword_1E4B09C(msg)`; if debugger present raises via `0x12C3470`; logs "%s: %s" with "DEATH" (VA 0x1C16070) at level 5; `_flushall`; `_exit(123)`.
 - Raise helper `0x12C3470` passes four DWORDs to verified KERNEL32!RaiseException: source length/pointer then message length/pointer. Fatal dispatcher uses noncontinuable code `0x012ED500`; `0x12C3650` uses continuable `0x012ED502` when a debugger is present. Formatter `0x12C38E0` uses continuable502 with source `ASSERT` and formatted `assert(%s) failed at: %s:%d\n` / `assertmsg(%s, %s) failed at: %s:%d\n`. This is not a claim that every called assertion returns.
-- Dump writers (no direct callers found, no pointer scan hits): ANSI `0x12C2F90(name, msg, EXCEPTION_POINTERS*)`, wide `0x12C3250`. Flow: `SetUnhandledExceptionFilter(0)` then restore; `LoadLibraryA("dbghelp_red5.dll")` (VA 0x1C16048 / wide copy 0x1C160AC); `GetProcAddress("MiniDumpWriteDump")`; `GetTempPath` + `_snprintf("%s%s.dmp", temp, name)`; `CreateFileW(GENERIC_WRITE, CREATE_ALWAYS)`; `MiniDumpWriteDump(process, pid, file, DumpType=2 MiniDumpWithFullMemory, exc{tid, ptrs, 0} or NULL, 5 user streams, NULL)`. Streams: 0x1000B=name, 0x10002="prod"(5), 0x10005=1962, 0x10004=117123, 0x10007=message. Returns the path buffer or 0.
+- Dump-writer routines (no direct callers found, no pointer scan hits): ANSI raw `0x12C2F90(name, msg, EXCEPTION_POINTERS*)`, wide raw `0x12C3250`. Both call `SetUnhandledExceptionFilter(0)`, retain the returned prior filter, and immediately pass it back to `SetUnhandledExceptionFilter` before dump setup. They resolve `MiniDumpWriteDump` dynamically from `dbghelp_red5.dll` (ANSI string VA 0x1C16048; the wide routine uses the duplicate ANSI string at VA 0x1C160AC via `LoadLibraryA`). The ANSI routine gets the temp path, formats `"%s%s.dmp"` with `_snprintf` (the format inserts no separator), then calls `MultiByteToWideChar` with CP_UTF8 and passes the output buffer to `CreateFileW` without checking the conversion return value; the wide routine gets the wide temp path and formats `L"%s%s.dmp"` with `_snwprintf` (also inserting no separator). Each prepares a `MiniDumpWriteDump` call with type 2 (`MiniDumpWithFullMemory`), an exception record built from the thread ID and supplied pointers or NULL, and five user streams: 0x1000B=name, 0x10002="prod" (size 5), 0x10005=value 1962, 0x10004=value 117123, 0x10007=message. The wide 0x1000B stream size calculation at raw `0x12C3316–0x12C334E` scans WORDs in two-byte steps to the NUL, computes `(end_cursor - (name + 2)) >> 1`, then adds 2 before storing the size. This is the observed arithmetic, not a bug or intent assessment, and should not be generalized as a UTF-16 byte-span size. These are static call preparations only; they do not establish that either routine is invoked, that a file is created, or that a dump is produced.
 - RedHanded launcher `0x2EA990`: picks `64\RedHanded.exe` (AMD64) else `RedHanded.exe` via `0x2EA6B0`, builds command line `"%s"%s--rundir="%s" --app="%s" --sourcerev="%u" --buildnumber="%u" --envmnemonic="%s" --envname="%s" --hotfix-exe="%s" -- %s` (VA 0x1B3F2B8) with optional `--steam-overlay`, `--dumptruck`, `--bigdump`, `--bigdump --debug`, `--dumptruck-autosubmit` strings, app "Firefall", then `CreateProcessW` (0x2EADB2). Failure text: "Unable to execute redhanded wrapper. FirefallClient may not be run without it." (message box). Strings "Firefall (v1.5.1962)", "prod-1962" nearby.
 
 ## Interpreted
-- The client is meant to run under RedHanded (crash wrapper); in-process, crashes through terminate/purecall/invalid-parameter/SIGABRT end in `_exit(123)` with a "DEATH" log. Dump writers are the Red 5 full-memory dump path (dbghelp_red5.dll bundled, see DbgHelpRed5.md), written to the temp folder as `<name>.dmp`; likely reached indirectly or from the hook at `dword_1E4B09C`.
-- The 1962 stream value is the build number and117123 is the source revision; the companion wrapper's independent option-to-stream trace confirms those semantic names.
+- The client is meant to run under RedHanded (crash wrapper); in-process, crashes through terminate/purecall/invalid-parameter/SIGABRT end in `_exit(123)` with a "DEATH" log. The writer routines dynamically load `dbghelp_red5.dll` and prepare a type-2 `MiniDumpWriteDump` call; whether either routine is reached, or whether that call creates a file or dump, remains unresolved.
+- The interpretation of stream values 1962 and 117123 as build number and source revision, respectively, remains an inference; the companion wrapper's independent option-to-stream trace is the supporting evidence.
 - No DumpTruck/r5dumper exe strings exist; `--dumptruck*` are RedHanded arguments (DumpTruck is likely inside RedHanded).
 
 ## Unresolved
 - Callers/registration of the two dump writers and of hook `dword_1E4B09C`.
 - The in-process stream writer's broader lifecycle remains unresolved; companion-side metadata names are independently traced in [CompanionBinaryConnections](CompanionBinaryConnections.md). Import slot VA `0x1AC41B0` is verified as KERNEL32!RaiseException in the immutable original PE, not an assumed function-pointer type.
-- Why WinMain installs with filter NULL; other SetUnhandledExceptionFilter sites (0x2FAA55, 0xE54955.., 0xF05AD2, 0xF66347) not examined.
-- Which condition adds each RedHanded argument; `last_crash.log` consumer (0xE5D04F) not analyzed.
+- Why WinMain installs with filter NULL remains unresolved. Calls through computed pointers or runtime changes to the filter are not ruled out by the static import-reference inventory below.
+- Which condition adds each RedHanded argument; downstream ownership and actual use of the `last_crash.log` path remain unresolved.
+
+## Crash-log path setup (static)
+
+Raw `0xE5D04E` pushes VA `0x1BE04A8`, which maps to `.rdata` raw
+`0x17DF0A8` and contains `last_crash.log`; `0xE5D04F` is an operand byte,
+not the instruction start. The value passes through raw `0x2ED250` and
+the shared-text path composer `0x12BBEC0` with `this+8` as its other
+input; the composed value can replace the field at `this+0x1C`.
+A similar call composes `this+8` with `.console_history` and can replace
+`this+0x0C`. The base and resulting runtime paths are not established.
+The base comes from `0x12BBD80`, which returns a nonempty cached string at
+VA `0x1E66C54` or, when empty, builds a fallback using the current-directory
+helper and `localassets`. Another setup path can populate that cache; ordering,
+overrides and the effective runtime path remain unknown.
+In the same routine, raw `0xE5CEE5–0xE5CF2D` assigns `this+0x10`
+from the shared text at VA `0x1E66CBC`, first setting that global to
+`console.log` if it is null or empty. It composes that value with `.alive`
+for `this+0x14` at `0xE5CF49–0xE5CF96`. At `0xE5D041–0xE5D049`,
+it replaces `this+0x18` with `_last_run.log`, the suffix used by the
+timestamp formatter. These are conditional static assignments; the actual
+global value, receiver identity and resulting paths remain unknown.
+Separately, raw `0x12BBC60` returns on null or empty input; otherwise it
+sets and normalizes base-path cache VA `0x1E66C54`, composes it with
+`console.log`, and conditionally replaces the log-path global at
+`0x1E66CBC`. A direct caller at raw `0x1317A9A` supplies a path or empty
+fallback. Other writers, call order and effective runtime values remain
+unresolved.
+Before composing `console.log`, normalizer `0x12BBBF0` replaces `/` with
+`\`, appends a trailing `\` if absent, and forwards the result to
+`0x12BA130`; the caller does not test its result. An empty input to
+`0x12BBC60` returns before modifying the cache or calling this normalizer.
+Allocation, directory-creation results and actual paths remain unknown.
+In one traced caller chain, raw `0x10D8A40` selects a nonempty descriptor
+`+0x18` string or `localassets` and passes it to `0x1317970`. That routine
+returns on empty input; otherwise it stores either the input containing
+`:/` or `:\`, or a composition with its receiver's base string, then
+normalizes slashes and ensures a trailing separator before calling
+`0x12BBC60`. A separate call can populate that base from the current
+directory; ordering, input values and runtime outcomes are unknown.
+A later bounded path in that routine
+checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
+returns true only on successful `_wstat64i32` with the tested `0x4000`
+mode bit clear. If the first check is false, this rotation path skips to
+cleanup. If both are true, it calls the `_wunlink` wrapper on the `+0x1C`
+and `+0x14` paths, then the `_wrename` wrapper from `+0x10` to `+0x1C`.
+If the second check is false, it obtains metadata for `+0x10`, constructs
+a timestamped name, and calls the rename wrapper. The caller does not test
+the unlink or rename results. These are conditional static operations, not
+proof that files are rotated successfully.
+On the two-checks-true branch, null fields are substituted with empty text.
+The unlink wrapper raw `0x12B76A0` reports success when `_wunlink` returns
+zero and calls an assertion helper for nonzero results other than `-1`.
+On normal return, the setup caller does not test its result. The rename
+wrapper raw `0x12B7610` passes converted `+0x10` and `+0x1C` as source and
+destination to `_wrename`, respectively; conversion and caller-side result
+checks were not observed.
+
+On the fallback branch, raw `0x12B7730` returns zero if `_wstat64` fails;
+the caller passes the resulting 64-bit value to `_localtime64` and dereferences
+its result without a visible null check at raw `0xE5D252`. The formatted
+suffix is composed with `this+8` before the rename attempt. Conversion,
+formatting and rename results are not checked in the inspected path; actual
+metadata, time conversion and filesystem outcomes remain unknown.
+The fallback formats `%02d%02d%02d%02d%02d%s` using the local-time year
+remainder modulo 100, month plus one, day, hour, minute and second, followed
+by receiver `+0x18` or empty text. It joins that leaf with receiver `+8`
+before the rename. `_vsnprintf`'s return is unchecked; the stat result's
+qword comes from buffer `+0x28`. Mapping that qword to `st_mtime` is an
+ABI inference, not verified against an MSVCR120 header; runtime values
+remain unknown.
+
+The setup routine calls virtual slot `+0xCC` on the same object at raw
+`0xE5D2CB`. If its vtable is VA `0x1C77EA8` (raw `0x1876AA8`), that slot
+points to raw `0xE5EA00`; the table's slot 0 points to the setup routine.
+Raw `0xE587A3` installs this vtable in a global object, but the setup
+routine's runtime receiver and vtable remain unknown. At one static callsite,
+raw `0xE54C45–0xE54C67` passes global VA `0x1E69348` as receiver and calls
+its current slot `+0`; if the candidate vtable remains installed, this
+dispatch reaches the setup routine. Other callsites are not excluded.
+On the successful fresh-CRT path, `_initterm` at raw `0x136AE63` covers the
+initializer entry at VA `0x1AC7880`, which points to wrapper raw `0x2D2140`
+and calls the global constructor raw `0xE58770`; application wrapper raw
+`0x2E9630` is called later at `0x136AEDA`. This static ordering does not
+establish a call to engine-system candidate slot-zero routine raw `0xE54BF0`.
+The traced factory walker dispatches slot `+4`, and the inspected application
+initialization dispatches slots `+0x64` and `+0x54` instead. A bounded
+`.text` scan found no direct relative call or jump to `0xE54BF0`; indirect
+calls, runtime vtables, and later execution remain unresolved.
+Candidate factory-list setup raw `0xE4F630` links a node into the head at VA
+`0x1E4B0A4`, but its invocation is unresolved: a bounded scan found no direct
+relative reference, literal VA pointer, or entry in the examined CRT
+initializer ranges. A distinct initializer at raw `0x2D2E00`, referenced by
+CRT entry VA `0x1AC78D4`, directly links the same candidate node into that
+list on the successful initializer path. The bootstrap walker can then call
+factory vtable slot `+4`, which points to raw `0xE4E660`; that routine
+constructs the candidate instance and stores it in the node's `+0x10` cell.
+If allocation returns null on the normal path, the factory instead stores
+null, links the node on the active list, and sets its `+4` flag. Its slot
+`+8` can later clear the instance cell without clearing that flag. Thus the
+factory walk does not guarantee a nonnull receiver at a later dispatch;
+exceptions and runtime ordering remain unknown.
+If that cell remains null on the later startup helper path, raw `0x10D8C79`
+loads it into `ECX` and `0x10D8C7B` dereferences it without a null check.
+The preceding `0x10D8C56` check concerns a separate stack-local argument,
+not the receiver. Intervening helper effects and runtime exception handling
+remain unobserved, so this is a conditional null-dereference path.
+The inspected post-initialization run loop and shutdown
+dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
+do not establish a receiver-verified slot-zero dispatch.
+Another bounded startup trace finds a candidate dispatch: successful CRT
+initializers raw `0x2D2D60` and `0x2D2D70` establish an alias chain from
+VA `0x1DFC82C` through `0x1E60E3C` to `0x1E60EA4`; the first points to
+instance cell VA `0x1E00470`. Application initialization calls raw
+`0x10D8A40` at `0x30705A`. On its gated path, raw `0x10D8C79–0x10D8C7F`
+loads the receiver through that alias and calls its slot zero. If the
+instance cell contains an object with candidate vtable VA `0x1C77C2C`, this
+call reaches raw `0xE54BF0`. Actual list traversal, cell contents, vptr
+identity and execution remain unobserved; this is a candidate chain, not an
+observed dispatch.
+The helper's immediate gate at `0x10D8C56` tests its first stack argument;
+the inspected caller passes a stack-local address. It tests the dispatched
+method's `AL` at `0x10D8C81`, and the application caller tests the helper
+result at `0x30705F`. Candidate target `0xE54BF0` has a normal boolean-style
+`AL` return: among other paths, a nonzero global byte VA `0x1E81D00` returns
+false, while its window setup checks callback fields and can return false or
+continue to success. These conditions describe the candidate body, not proof
+that it is the runtime dispatch target.
+
+The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
+`+0x10` for writing and `+0x0C` for reading and later writing. The read path
+uses `fgets` with a `0x400`-byte buffer; its null result is not distinguished
+as EOF versus error in the examined path. The file wrapper converts UTF-8
+and invokes `_wfopen`, without checking conversion results. An association
+through the conditional virtual dispatch is established, but the actual
+strings in those fields and the runtime vtable are unknown; this does not
+establish which file is read or written.
+The candidate opens `+0x14` in `"wt"` mode and, on success, writes a
+clean-shutdown marker and closes it without checking write or close results.
+It opens `+0x10` in `"wt"` and retains the returned stream on success.
+For `+0x0C`, it attempts `"rt"` first, then `"wt"`; failed read-open still
+reaches the write attempt. Successful writes and closes are unchecked in
+the inspected path. This callback does not access `+0x1C`, and its runtime
+dispatch, file contents and actual filesystem results remain unknown.
+In a bounded scan of the 75 candidate table entries at VA `0x1C77EA8`
+(slots `+0` through `+0x128`), no additional direct receiver-relative
+consumer of `+0x1C` was proven beyond the setup/rotation routine. This
+does not exclude aliases, helper-mediated accesses, or a different runtime
+vtable.
+The same candidate table's slot `+8` points to raw `0xE5EF20`. Early in that
+routine it attempts to unlink receiver `+0x14` (or an empty fallback) without
+testing the result; its association with the setup marker requires the same
+runtime receiver. It then uses
+its receiver's `+0x18` to form a `"*"`-prefixed wildcard and searches under
+receiver `+8`. On a later gated path it joins a returned filename to that
+base and calls `_wunlink` at raw `0xE5F4EE`. Its length/prefix gate accepts
+12 characters from `0–9`, `e`, `E`, `+`, `-` and `.`; six pairs are
+converted with `atoi` and passed to `_mktime64` without checking the result.
+For ordinary non-overflowing values, the signed 64-bit comparison at raw
+`0xE5F47C–0xE5F49A` attempts unlink if parsed time is later than receiver
+`+0x20` or more than 172,800 seconds earlier; equality is retained.
+The global candidate object's constructor initializes that reference via
+`_time64`. Invalid dates, later writes, runtime receiver/vtable identity and
+filesystem outcomes remain unknown; setup and this method are not proven to
+operate on the same runtime receiver.
+The inspected parser writes the first six 32-bit time fields but has no
+visible initialization of the remaining three before `_mktime64`. Under the
+standard CRT `struct tm` layout these include `tm_isdst`; its input and any
+effect on conversion remain unknown. The unchecked 64-bit addition wraps
+without a signed-overflow check; reachability of extreme values is unproven.
+
+## `SetUnhandledExceptionFilter` import references (static cross-check)
+
+The pinned PE's standard import table includes `KERNEL32.dll!SetUnhandledExceptionFilter` at IAT RVA `0x16C417C`; the complete import parse examined 31 DLL descriptors and 1,024 imports, with no delay imports (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`). Ghidra reports 14 references to its VA `0x1AC417C` (`ev_9dfe4972ea192ed5a6b1caca93e1f3d19b1cae969a8bda7b9c8db0ab0b918ab9`). IDA MCP `xrefs_to("0x1AC417C")` independently reports the same 14 raw file-offset sites: `0x2EAED7`, `0x2FAA53`, `0xE54953`, `0xE54AC5`, `0xE54AE7`, `0xF05AD0`, `0xF05C83`, `0xF66345`, `0x12BD5C8`, `0x12C2E9B`, `0x12C2FA9`, `0x12C3269`, `0x12C37ED`, and `0x12C385C`. IDA labels these edges `data`; they establish references to the IAT slot, not by themselves executed calls. At raw `0x2FAA53`, Ghidra resolves the instruction as a direct load of that slot (`MOV EDI,[0x1AC417C]`, `ev_527115e0ab5fc3fd670b60966e15153e8d65f770305709c7e0b603744e300571`). The references establish provider-observed static uses, not runtime calls or completeness against computed references.
+
+A separate exact-VA byte scan and instruction decoding found four additional
+direct operands at raw `0x2EAE31`, `0x12C2E11`, `0x12C2E41`, and import
+thunk `0x15A0C76`. The provider-reported 14 are therefore not exhaustive;
+computed references and actual execution remain unknown.
+
+The following Ghidra pseudocode bodies clear the filter, save the returned pointer, restore it, then load a DLL and restore the saved pointer again. Addresses below are raw file offsets derived from the documented `.text` mapping (`VA = raw + 0x400C00`):
+
+- `0x2EAE70` (application bootstrap) loads `user32.dll` before optionally resolving `SetProcessDPIAware` (`ev_8d713491ac39271dc3a762c42f5dd967d2f32851ea0de80553394ed8a4a5e6e6`).
+- `0x2FAA30` checks loaded modules for a `GameOverlayRenderer` prefix after loading `Psapi.dll` (`ev_899d83172a82c04ca61c56e7fe7241ba6bc539f181421667762e0c5556d8c79e`).
+- `0xE546F0` creates application windows and optionally resolves `ShutdownBlockReasonCreate` from `user32.dll` (`ev_d659af86ad4289e72812013c2bc246e2775449fd37d4ea4c9c11217f364549d4`); `0xE54AB0` optionally resolves `ShutdownBlockReasonDestroy` before destroying windows (`ev_e0e58c6a5210b63865af762382761173bedcb03d70ade13e53eaaf4cf577992d`).
+- `0xF05AB0` loads `ddraw.dll` and resolves DirectDraw enumeration/creation exports (`ev_6f011c974c9dfe27d4e3f69be29fa1aefdd8bc4bd6ef1eb1e245227f583160f0`); `0xF05C60` loads `dxgi.dll` and enumerates graphics adapters through `CreateDXGIFactory` (`ev_a2fb74f520d21b92954e12d2489812f6f3ae115d95172a5adda1692e3d01c2e6`).
+- `0xF66310` loads `D3DCompiler_43.dll` during shader/application initialization (`ev_f3e227c826388c16bbfe913dccd07856b302f22485cadfe67f634870538797e4`).
+- `0x12C2E70` is a `slDLL`-like library wrapper that validates a non-null name, loads it, stores the module handle, and logs on failure (`ev_eb17d89234f99ba6286b888b6778e211fad8da63f1c380fe517c3b4afbcbc49f`).
+- Dump writers `0x12C2F90` and `0x12C3250` temporarily clear/restore the filter before loading `dbghelp_red5.dll` and resolving `MiniDumpWriteDump` (`ev_035841f0252949175bffd1d73773de3f9806cda9f0e166bf9c76ea65bb5cb348`, `ev_730dd355c49000619d1d1fffca9c02469fa3e1cb763d6fde6c269140c8f2efac`). This corroborates their static preparation, not that either writer is called.
+
+Two other bodies are actual installer paths, distinct from those temporary load guards. `0x12BD5A0` registers a console-control handler and, only when the main module base matches, sets the unhandled-exception filter to null and installs the signal, purecall, and invalid-parameter handlers (`ev_0a86a4b60def7de003bb2bbfb0423e895da8338af31f3c6a8b0e32808ac0c26d`). `0x12C37D0` conditionally installs its incoming filter for the main module, sets the C++/CRT handlers, and on disable clears the module-gated handlers (`ev_c772a70bc46501b05f41b4a0a8ee1dccd1f05ac6c44491cadc08030d5a8db2f9`). These are static pseudocode observations; they do not establish that the paths execute or the resulting process-wide filter state.
 
 ## Hook setter, wrapper and RedHanded trigger (static pass)
 
@@ -74,6 +264,9 @@ The code502 debug-event path enters snapshot state1 when the previous state
 is0 or2 and joins the same metadata handler; the monitored-process
 termination check later requires state3. This is a snapshot-vs-fatal
 distinction, not a blanket promise that the client continues successfully.
+Whether a debugger intercepts and continues the assertion path remains an
+unresolved bounded stop; static evidence does not establish successful
+continuation.
 The originating string buffers remain process-local pointers; the saved
 captures never dereference them or execute RaiseException.
 
@@ -140,3 +333,22 @@ state0/2 comparisons establish admission behavior only; state2 is still
 not named as completed/ready. The generic direct immediate2 stores
 previously found at `0x422625`, `0x4226EB`, and `0x4227AC` have no verified
 alias to this debugger owner.
+
+## Client UI script traceback
+
+The uiManager vtable slot `+0xFC` is VA `0x1C73FB8` / raw `0x1872BB8`;
+its bytes resolve to VA `0x1006BF0` / raw `0xC05FF0`. That wrapper checks
+manager `+0xA00` and its `+0x78` context before calling raw `0xC294A0`.
+This is a VM-context frame walk, not an operating-system stack walk: it
+starts from context `+0x10`, checks sentinel `+0x30`, and advances through
+node `+8`. For control string `"lnS"`, formatter `0xCCFB20` emits line,
+source, and conditionally name data; line lookup uses node PC `+0x14` against
+prototype code `+0x30` and line table `+0x38`. Uppercase `L` and `f` are
+absent from `"lnS"`, so neither the alternate source path nor generic value
+append is established for this traceback.
+
+The decoded state-0 unwind map has no restore action. Frame insertion/removal
+and exact frame-field ownership remain unresolved bounded stops; the traversal
+does not identify a Lua version or complete frame lifetime. Do not equate
+this VM-frame cleanup with callable selection on the earlier partial-parse
+path. These are static observations, not runtime traceback behavior.

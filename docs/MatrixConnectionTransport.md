@@ -4,8 +4,10 @@
 
 Connection entry `0x494CA0` sets connection state `+0x0C` to 2 on the
 Login-reachable path and calls `0x494E30` at raw callsite `0x494D0B`. The
-ticket-queue routine `0x494E30` requires state 2 and returns without another
-request when byte `+0x1C` is already set.
+ticket-queue routine `0x494E30` checks state `+0x0C`: when it is not 2, the
+routine calls an opaque diagnostic and, if that call returns, continues to the
+in-flight check at `+0x1C`. This window shows no local early return on a state
+mismatch. It returns without another request when byte `+0x1C` is already set.
 It checks a locked account/service context before constructing a request;
 the complete meaning of that service's flags is untraced.
 
@@ -108,8 +110,10 @@ is nonzero: up to five successive ports, then two port-zero attempts. With
 no preferred port it tries port zero twice. Execution stops immediately
 on success. Port increment is observed through the low 16 bits; if it wraps
 to zero it remains zero, rather than moving on to port one.
-`getsockname` at `0xBD0E6E` retrieves the actual OS-assigned address;
-sockaddr decoder `0xBE3A00` stores its port at socket `+0x28`.
+`getsockname` at `0xBD0E6E` retrieves the actual OS-assigned address. The
+caller invokes sockaddr decoder `0xBE3A00` at `0xBD0EDF`, which writes the
+decoded port to its output structure `+0x18`; the caller copies that word to
+socket `+0x28` at `0xBD0F1E`.
 Address encoder `0xBE3B50` writes family 2/length16 or family23/length28 and
 converts the port to network byte order. Complete mapped-address handling
 is not reconstructed.
@@ -340,27 +344,68 @@ PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 `CreateIoCompletionPort`, using **GameSocket* as the completion key**.
 It does not require a socket backpointer in the operation record.
 
+The second inspected caller of network initialization, raw `0xE9BE03`, does
+not test its initializer result immediately. Whether control flow after an
+ignored failure can reach Matrix socket registration and IOCP association
+remains unresolved; the static inspection did not establish that reachability.
+
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
-`0xBBC911` and drains up to100 completions per inner pass. Timeout begins
-at zero, uses500ms after an empty dequeue, then returns to zero while
-draining; the outer loop ends when thread byte `+4` is set. The November 4
-active-sample trace bounds each inner pass to one 500-ms wait and 100
-dequeue attempts before another stop read. The join hook is a bare return,
-not a stop post; quiet-stop observation requires no external completion,
-but callbacks/maintenance can still delay progress. Successful
-completions invoke key-object slot `+0x18` for nonnull OVERLAPPED and
-slot `+0x1C` for null OVERLAPPED (close notification). On failed dequeue
-with a nonnull operation, error995 skips callback; other errors use slot
-`+0x20`. Detailed shutdown/lifetime guarantees remain untraced. A second
-standalone drain at `0xBBDA20` has equivalent dispatch, but its caller
-is unresolved.
+`0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue
+iterations, not completion callbacks: an empty failure that selects the
+fallback also increments the counter, while a later terminal empty failure
+after fallback is consumed exits before incrementing. The counter therefore
+does not represent completion callbacks, and the terminal empty dequeue is
+not counted. Reaching 100 counted attempts exits the inner loop to reread the
+stop byte at `0xBBC9CE`.
+
+The static path initializes timeout `EAX` to zero and sets fallback state
+`EBX` to 500 at `0xBBC8B6`. When the elapsed-time branch is taken, it calls
+opaque helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop;
+the helper's return and preservation of `EBX` were not audited. For an empty
+dequeue (`OVERLAPPED == 0`), error 258 skips the diagnostic; another error
+takes the diagnostic call at `0xBBC940` and, on normal return, reaches the
+same fallback test at `0xBBC949` as error 258. If `EBX` is nonzero there, it
+supplies the next timeout and is cleared; if zero, the pass exits. The common
+post-result continuation at `0xBBC9BB` loads zero as the next timeout. These
+are static routes, not evidence that a 500-ms wait occurred at runtime or that
+it is guaranteed after the opaque call. The earlier November 4 pass trace
+remains a separate recorded observation; this byte audit does not establish
+the helper's register preservation or that a wait occurred at runtime. The
+outer stop byte is reread at `0xBBC9CE`; a quiet worker can reach that read
+through the empty-dequeue path if the relevant calls return normally, but the
+exact wait depends on `EBX` after the opaque call. Callbacks and maintenance
+may delay progress.
+
+On a successful dequeue, the native path tests the completion key; if it is
+null, it calls a diagnostic and reloads the key, then dereferences it at
+`0xBBC9AF` without another null check. With a nonnull key at dispatch, the
+OVERLAPPED test selects slot `+0x18` for nonnull and `+0x1C` for null (close
+notification). The failed-dequeue error path likewise reloads the completion
+key and dereferences it at `0xBBC981` without an additional null check. For a
+usable key, error995 skips that callback, while other errors statically route
+through slot `+0x20`. `NetworkIoCompletionPassProjection` stops safely when a
+reloaded key is null; that is a projection boundary, not a guard present in
+these native paths. The join hook is a bare return, not a stop post. Detailed
+shutdown/lifetime guarantees remain untraced. A second standalone drain at
+`0xBBDA20` has equivalent dispatch, but its caller is unresolved.
 
 GameSocket's slots map to raw receive `0xBD2E30`, close `0xBD2D10`, and
-error `0xBD2D70`. Receive handling locks socket `+0xD98` and skips
-suppressed work (`+0xD95`). It obtains byte count through
-`WSAGetOverlappedResult` at `0xBD2ED1`, **not** by a byte-count callback
-argument from the pump. The retained `0xA0`-byte operation record at
-socket `+0xDF4` contains:
+error `0xBD2D70`. The callback prefix `[0xBD2E30,0xBD2ED1)` is now checked
+byte-for-byte against the pinned sample, including the call and branch
+destinations. It passes socket `+0xD98` to a helper at `0x12CD1A0`; that
+helper's identity and lock effect are not established by this window, so
+"locks" remains an interpretation rather than a directly established effect.
+The code tests byte `+0xD95` and branches to `0xBD3001`, consistent with the
+documented suppression path. It reads the operation pointer at `+0xDF4`,
+zeros two local DWORDs, and may make a diagnostic call before preparing the
+`WSAGetOverlappedResult` arguments. The two locals occupy the output-pointer
+positions expected for the byte-count and flags outputs. The operation pointer
+is reread after the optional diagnostic call. These are static instruction
+and argument-shape observations, not evidence of runtime execution or a
+successful API return. The IAT at `0x1AC4D64` identifies the call beginning at
+`0xBD2ED1` as `WSAGetOverlappedResult`, rather than a byte-count callback
+argument from the pump. The retained `0xA0`-byte operation record at socket
+`+0xDF4` contains:
 
 | Offset | Observation |
 | ---: | --- |
@@ -370,9 +415,17 @@ socket `+0xDF4` contains:
 | `+0x98` | Sender sockaddr length DWORD, reset to128 for each post |
 | `+0x9C` | Unresolved |
 
-On normal success, it decodes sender sockaddr through `0xBE3A00` and
-calls packet entry `0xBD3030` at `0xBD2F25`, passing the count and sender
-address while using socket buffer `+0x278`. After that returns, it reposts
+On the success path, the caller invokes `0xBE3A00` with data derived from the
+operation record, pushes that helper's EAX and a stack-relative value, sets
+ECX to the socket, and calls packet entry `0xBD3030` at `0xBD2F25`; the call
+uses socket buffer `+0x278` downstream. Interpreting the helper as decoding
+the sender sockaddr and the stack-relative value as the transferred byte
+count is consistent with the surrounding API/caller shape, but is not fully
+proven by these windows. In particular, the latter operand refers to the
+earlier bytes-out local only if ESP after the opaque helper at `0xBD2F19`
+equals ESP at the original call setup. The projections do not model or
+establish that equality. After the packet-entry call returns, the callback
+reposts
 `WSARecvFrom` at `0xBD2FE2` with the same retained OVERLAPPED, sender
 storage, and 1400-byte buffer; the completion-routine argument is null.
 Immediate success or error997 is accepted; other repost failures invoke
@@ -460,6 +513,13 @@ The fixed record remains opaque. The concrete forwarded slot `+8` target
 `0xBE1600` is diagnostic-only and receives no request arguments/bytes;
 the arming entry is not established as a wire request operation. Owner
 record/ready-byte consumers remain follow-on scope.
+ReplayReader `+4` remains an unresolved publication-owner field. Constructor
+`0xBDFBC0` initializes it to null, stores its second argument at reader `+8`,
+and writes the reader pointer to that argument's `+4`; destructor `0xBDFCB0`
+clears that reciprocal link. Helper `0xBDF9E0` receives reader `+0xC`, so its
+`[this+4]=0` store initializes reader `+0x10`, not reader `+4`. No nonnull
+writer to reader `+4` was established by the bounded search; do not infer its
+owner from offset coincidences or treat broad unrelated matches as evidence.
 Endpoint matching at `0xBE1450` uses common family bits rather than full
 flag equality, preferring IPv4 over IPv6 when both are common; address bytes
 and port are compared directly without swapping there. No common family
@@ -493,6 +553,8 @@ runloop `0x3098C0` -> renderer service vtable index 8 (byte offset
 The callback runs synchronously on that startup thread. Renderer service
 byte `+0x12C` is a distinct shutdown-request latch; app `+0xB78`
 only clears the iteration-local multiplier, not persistent app `+0xB70`.
+The bounded pass did not establish the latch's setter or consumer callers;
+do not infer shutdown-request routing from the separate timing override.
 
 The requested helpers `0xBC3970` and `0xBC3990` have no direct `E8`/`E9`
 caller or `.rdata` VA/vtable pointer in the original-file scans. Their code calls the imported

@@ -13,6 +13,15 @@ PE32 (`MZ`, `PE\0\0` at file offset `0x170`), machine `0x014C` (x86), image base
 | `.rsrc` | `0x1B1D000` | `0xB16668` | `0x1A35400` | `0xB16800` |
 | `.reloc` | `0x2634000` | `0x108A64` | `0x254BC00` | `0x108C00` |
 
-For an absolute virtual address `VA`, compute `RVA = VA - 0x400000`, find its section, then `fileOffset = section.rawOffset + (RVA - section.RVA)`. For a raw code offset in `.text`, reverse this formula before comparing it to a PE VA. For example, function `0x1310060` maps to VA `0x1710C60`, while the absolute table address `0x1C5A3B8` maps to raw offset `0x1858FB8` in `.rdata`; reading raw offset `0x1C5A3B8` instead lands in `.rsrc`. The type-switch byte table at VA `0x17124C4` is actually at raw `0x13118C4`; incorrect raw-map jump target interpretation explains why the IDA decompilation of `0x1311100` runs into nonsensical addresses.
+For an absolute virtual address `VA`, compute `RVA = VA - 0x400000`, find its section, then `fileOffset = section.rawOffset + (RVA - section.RVA)`. For a raw code offset in `.text`, reverse this formula before comparing it to a PE VA. For example, function `0x1310060` maps to VA `0x1710C60`, while the absolute table address `0x1C5A3B8` maps to raw offset `0x1858FB8` in `.rdata`; reading raw offset `0x1C5A3B8` instead lands in `.rsrc`.
+
+The type-switch byte table's PE VA `0x17124C4` maps to raw file offset
+`0x13118C4`. IDA's flat-segment disassembly references the absolute operand
+`0x17124C4`; direct IDA bytes at `0x13118C4` contain the expected type-index
+sequence, while bytes at flat raw address `0x17124C4` are unrelated `.rdata`
+data. This explains the misleading table references in the flat-IDB view.
+The IDA decompiler query for `0x1311100` failed in this audit, so the exact
+previously reported decompilation failure mode was not independently
+reproduced.
 
 The section layout was read directly from the PE header through the IDA raw-image bytes. Other subsystem notes may use IDA's preexisting names, but absolute references must be checked with this mapping before assigning semantics.

@@ -87,6 +87,10 @@ Check(mt.Next() == 581869302u, "MT19937 reference vector #2");
 Check(SdbCipher.ComputeNameSeed("example") == 0x137A58C4, "Name-seed reference vector");
 Check(SdbCipher.ComputeNameSeed(SdbDatabase.ExpectedBuildIdentifier) == 0xC0A433A5,
     "Production build identifier seed");
+Check(SdbCipher.ComputeNameSeed("caf\u00e9") == SdbCipher.ComputeNameSeed("caf\u00e9\0suffix"),
+    "Name seed stops at an embedded NUL");
+Check(SdbCipher.ComputeNameSeed("") == SdbCipher.ComputeNameSeed("\0suffix"),
+    "Name seed stops at a leading NUL");
 byte[] streamVector = new byte[5];
 SdbCipher.Apply(streamVector, 5489);
 Check(streamVector.SequenceEqual(new byte[] { 0x5C, 0xBB, 0x91, 0xD0, 0xF6 }),
@@ -182,9 +186,34 @@ var unknownTypePayload = decoded.ToArray();
 unknownTypePayload[24] = 27;
 Check(SdbRuntimeTableLayout.FromSdbTable(ReadPlainPayload(unknownTypePayload).Tables[0])
     .Fields[0].TypeId == 0, "Native runtime clamps out-of-range field types to zero");
+Check(ReadPlainPayload(unknownTypePayload).Tables[0].Fields[0].Type == 27,
+    "Managed parser preserves the raw out-of-range field type");
 CheckThrows<NotSupportedException>(
     () => ReadPlainPayload(unknownTypePayload).GetRawField(0, 0, 0),
     "Unknown field type cannot be sliced by a guessed width");
+var groupedSchema = ReadPlainPayload(CreateGroupedSchemaPayload());
+Check(groupedSchema.Tables.Count == 2
+    && groupedSchema.Tables[0].Fields.Count == 2
+    && groupedSchema.Tables[1].Fields.Count == 1,
+    "All table headers precede field descriptors grouped by table");
+Check(groupedSchema.Tables[0].NameHash == 0x11111111
+    && groupedSchema.Tables[1].NameHash == 0x22222222
+    && groupedSchema.Tables[0].Fields.Select(field => field.NameHash)
+        .SequenceEqual(new uint[] { 0xA1A1A1A1, 0xA2A2A2A2 })
+    && groupedSchema.Tables[1].Fields[0].NameHash == 0xB1B1B1B1,
+    "Grouped descriptors retain their owning table and field order");
+Check(groupedSchema.Tables[0].Fields.Select(field => field.Type)
+        .SequenceEqual(new byte[] { 26, 27 })
+    && groupedSchema.Tables[1].Fields[0].Type == byte.MaxValue,
+    "Parsed descriptor types retain their raw byte values");
+var groupedRuntimeTypes = groupedSchema.Tables
+    .SelectMany(table => SdbRuntimeTableLayout.FromSdbTable(table).Fields)
+    .Select(field => field.TypeId);
+Check(groupedRuntimeTypes.SequenceEqual(new uint[] { 26, 0, 0 }),
+    "Runtime layout preserves type 26 and normalizes types at and above 27");
+CheckThrows<InvalidDataException>(
+    () => ReadPlainPayload(CreateGroupedSchemaPayload(firstRowOffset: 1)),
+    "Descending row offsets across tables are rejected");
 var nullUnknownTypePayload = nullableFieldPayload.ToArray();
 nullUnknownTypePayload[24] = 27;
 Check(ReadPlainPayload(nullUnknownTypePayload).GetRawField(0, 1, 0) is null,
@@ -303,6 +332,61 @@ Check(converted.SequenceEqual(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0
 SdbFieldConversion.Convert(new byte[] { 0xFF }, 1, converted, 4);
 Check(converted.SequenceEqual(new byte[] { 0xFF, 0, 0, 0, 0, 0, 0, 0 }),
     "Unsigned byte extends to unsigned 64-bit");
+foreach (var (sourceType, source, destinationType, expected) in new (byte SourceType, byte[] Source, byte DestinationType, byte[] Expected)[]
+{
+    (1, [0x80], 6, [0x80, 0x00]),                   // U8 zero-extends to S16
+    (5, [0x80], 3, [0x80, 0xFF, 0xFF, 0xFF]),       // S8 sign-extends to U32
+    (1, [0x80], 5, [0x80]),                         // U8 to S8 copies the byte
+    (5, [0x80], 1, [0x80])                          // S8 to U8 copies the byte
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, expected.Length + 9).ToArray();
+    SdbFieldConversion.Convert(source, sourceType, result.AsSpan(1), destinationType);
+    Check(result[0] == 0xA5
+        && result.AsSpan(1, expected.Length).SequenceEqual(expected)
+        && result.AsSpan(1 + expected.Length).ToArray().All(value => value == 0xA5),
+        $"Integer type {sourceType} to {destinationType} writes expected bytes and preserves surrounding sentinels");
+}
+foreach (var (sourceType, destinationType, expected) in new (byte SourceType, byte DestinationType, byte[] Expected)[]
+{
+    (2, 3, [0x01, 0x80, 0x00, 0x00]),                         // U16 zero-extends to U32
+    (2, 4, [0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]), // U16 zero-extends to U64
+    (6, 7, [0x01, 0x80, 0xFF, 0xFF]),                         // S16 sign-extends to S32
+    (6, 8, [0x01, 0x80, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), // S16 sign-extends to S64
+    (2, 6, [0x01, 0x80]),                                     // U16 to S16 preserves bits
+    (6, 2, [0x01, 0x80]),                                     // S16 to U16 preserves bits
+    (2, 1, [0x01]),                                           // U16 narrows to low byte
+    (6, 5, [0x01])                                            // S16 narrows to low byte
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, expected.Length + 2).ToArray();
+    SdbFieldConversion.Convert([0x01, 0x80], sourceType, result.AsSpan(1), destinationType);
+    Check(result[0] == 0xA5
+        && result.AsSpan(1, expected.Length).SequenceEqual(expected)
+        && result[^1] == 0xA5,
+        $"Integer type {sourceType} to {destinationType} writes expected bytes and preserves surrounding sentinels");
+}
+byte[] wideUnsigned = [0x81, 0x92, 0xA3, 0xB4, 0xC5, 0xD6, 0xE7, 0xF8];
+byte[] wideSigned = [0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x81];
+foreach (var (sourceType, source, destinationType, expected) in new (byte SourceType, byte[] Source, byte DestinationType, byte[] Expected)[]
+{
+    (3, [0x12, 0x34, 0x56, 0xF8], 7, [0x12, 0x34, 0x56, 0xF8]),
+    (7, [0xAB, 0xCD, 0xEF, 0x81], 3, [0xAB, 0xCD, 0xEF, 0x81]),
+    (4, wideUnsigned, 8, [0x81, 0x92, 0xA3, 0xB4, 0xC5, 0xD6, 0xE7, 0xF8]),
+    (8, wideSigned, 4, [0xFE, 0xDC, 0xBA, 0x98, 0x76, 0x54, 0x32, 0x81]),
+    (4, wideUnsigned, 1, [0x81]),
+    (4, wideUnsigned, 7, [0x81, 0x92, 0xA3, 0xB4]),
+    (8, wideSigned, 2, [0xFE, 0xDC]),
+    (8, wideSigned, 3, [0xFE, 0xDC, 0xBA, 0x98])
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, expected.Length + 9).ToArray();
+    SdbFieldConversion.Convert(source, sourceType, result.AsSpan(1), destinationType);
+    Check(result[0] == 0xA5
+        && result.AsSpan(1, expected.Length).SequenceEqual(expected)
+        && result.AsSpan(1 + expected.Length).ToArray().All(value => value == 0xA5),
+        $"Integer type {sourceType} to {destinationType} preserves low bytes and surrounding sentinels");
+}
 SdbFieldConversion.Convert(new byte[] { 0x34, 0x12, 0xAB, 0xCD }, 3, converted, 6);
 Check(converted[0] == 0x34 && converted[1] == 0x12,
     "Unsigned 32-bit narrows to signed 16-bit by truncation");
@@ -394,6 +478,31 @@ Check(converted[0] == 1, "F64 to unsigned byte retains low byte");
 SdbFieldConversion.Convert(BitConverter.GetBytes((ushort)0xC200), 26, converted, 6);
 Check(converted.AsSpan(0, 2).SequenceEqual(BitConverter.GetBytes((short)-3)),
     "F16 to signed 16-bit uses expanded float value");
+// Direct F16 cvttss2si stores; invalid results assume masked SSE exceptions,
+// not an observed runtime floating-point control state.
+foreach (var (half, type, expected) in new (ushort Half, byte Type, byte[] Bytes)[]
+{
+    (0xBE00, 1, [0xFF]),                   // -1.5 -> -1, low byte
+    (0x5C06, 5, [0x01]),                   // 257.5 -> 257, low byte
+    (0xC380, 2, [0xFD, 0xFF]),             // -3.75 -> -3, low word
+    (0x7BFF, 6, [0xE0, 0xFF]),             // 65504, low word (not saturation)
+    (0x7BFF, 7, [0xE0, 0xFF, 0x00, 0x00]), // 65504 retains full dword
+    (0xC380, 7, [0xFD, 0xFF, 0xFF, 0xFF]), // -3.75 truncates toward zero
+    (0x7C00, 1, [0x00]),                   // +infinity, low byte of indefinite
+    (0xFC00, 5, [0x00]),                   // -infinity, low byte of indefinite
+    (0x7E00, 2, [0x00, 0x00]),             // quiet NaN, low word of indefinite
+    (0xFC01, 6, [0x00, 0x00]),             // negative signaling NaN
+    (0xFC00, 7, [0x00, 0x00, 0x00, 0x80]), // -infinity, full indefinite
+    (0x7E00, 7, [0x00, 0x00, 0x00, 0x80])  // quiet NaN, full indefinite
+})
+{
+    byte[] result = Enumerable.Repeat((byte)0xA5, 8).ToArray();
+    SdbFieldConversion.Convert(BitConverter.GetBytes(half), 26, result, type);
+    Check(result.AsSpan(0, expected.Length).SequenceEqual(expected),
+        $"F16 0x{half:X4} to integer type {type} retains native low bytes (masked SSE invalid)");
+    Check(result.AsSpan(expected.Length).ToArray().All(value => value == 0xA5),
+        $"F16 to integer type {type} writes only {expected.Length} destination bytes");
+}
 SdbFieldConversion.Convert(BitConverter.GetBytes(double.NaN), 10, converted, 7);
 Check(converted.AsSpan(0, 4).SequenceEqual(BitConverter.GetBytes(int.MinValue)),
     "SSE invalid conversion returns indefinite signed 32-bit");
@@ -449,6 +558,57 @@ file.Position = 0;
 var plain = SdbDatabase.Read(file, modeFlag: false);
 Check(plain.BuildIdentifier == SdbDatabase.ExpectedBuildIdentifier && plain.Flags == 0,
     "Plain block selection");
+
+foreach (var headerOffset in new[] { 0, 4 })
+{
+    var invalidHeader = file.ToArray();
+    invalidHeader[headerOffset] ^= 1;
+    CheckThrows<InvalidDataException>(() => SdbDatabase.Read(new MemoryStream(invalidHeader), false),
+        headerOffset == 0 ? "Wrong magic rejected" : "Wrong version rejected");
+}
+
+foreach (var modeFlag in new[] { false, true })
+{
+    uint matchingFlags = modeFlag ? 0x10u : 0u;
+    uint otherFlags = modeFlag ? 0u : 0x10u;
+    var firstPayload = decoded.ToArray();
+    firstPayload[6] ^= 1;
+    using var duplicates = new MemoryStream();
+    using (var writer = new BinaryWriter(duplicates, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, firstPayload);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    duplicates.Position = 0;
+    Check(SdbDatabase.Read(duplicates, modeFlag).DecodedPayload.SequenceEqual(firstPayload),
+        "First matching block is selected");
+
+    using var mismatchedFirst = new MemoryStream();
+    using (var writer = new BinaryWriter(mismatchedFirst, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, "other-build", matchingFlags, decoded.ToArray());
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    mismatchedFirst.Position = 0;
+    CheckThrows<InvalidDataException>(() => SdbDatabase.Read(mismatchedFirst, modeFlag),
+        "First matching block's incorrect build identifier is rejected");
+
+    using var skipped = new MemoryStream();
+    using (var writer = new BinaryWriter(skipped, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.Magic);
+        writer.Write(SdbDatabase.Version);
+        WriteBlock(writer, new string('x', 513), otherFlags, [1, 2, 3, 4, 5]);
+        WriteBlock(writer, SdbDatabase.ExpectedBuildIdentifier, matchingFlags, decoded.ToArray());
+    }
+    skipped.Position = 0;
+    Check(SdbDatabase.Read(skipped, modeFlag).DecodedPayload.SequenceEqual(decoded.ToArray()),
+        "Nonmatching wrong-build block with multi-chunk name is skipped by length");
+}
 
 file.Position = 0;
 var truncated = file.ToArray()[..^1];
@@ -531,4 +691,44 @@ static SdbBlock ReadPlainPayload(byte[] payload)
     }
     stream.Position = 0;
     return SdbDatabase.Read(stream, false);
+}
+
+static byte[] CreateGroupedSchemaPayload(uint firstRowOffset = 0, uint secondRowOffset = 0)
+{
+    using var payload = new MemoryStream();
+    using (var writer = new BinaryWriter(payload, Encoding.Latin1, leaveOpen: true))
+    {
+        writer.Write(SdbDatabase.RecordMarker);
+        writer.Write((ushort)2);
+        WriteTableHeader(writer, 0x11111111, 8, 2, 2, 0);
+        WriteTableHeader(writer, 0x22222222, 4, 1, 0, 1);
+        WriteField(writer, 0xA1A1A1A1, 0, 0xFF, 26);
+        WriteField(writer, 0xA2A2A2A2, 2, 3, 27);
+        WriteField(writer, 0xB1B1B1B1, 1, 0xFF, byte.MaxValue);
+        writer.Write(firstRowOffset);
+        writer.Write(0u);
+        writer.Write(secondRowOffset);
+        writer.Write(0u);
+        writer.Write(0u);
+    }
+    return payload.ToArray();
+}
+
+static void WriteTableHeader(
+    BinaryWriter writer, uint nameHash, ushort rowStride, ushort fieldCount,
+    ushort nullBitmapOffset, byte unknownC)
+{
+    writer.Write(nameHash);
+    writer.Write(rowStride);
+    writer.Write(fieldCount);
+    writer.Write(nullBitmapOffset);
+    writer.Write(unknownC);
+}
+
+static void WriteField(BinaryWriter writer, uint nameHash, ushort valueOffset, byte nullBit, byte type)
+{
+    writer.Write(nameHash);
+    writer.Write(valueOffset);
+    writer.Write(nullBit);
+    writer.Write(type);
 }

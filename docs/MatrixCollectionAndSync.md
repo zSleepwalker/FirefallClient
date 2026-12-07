@@ -30,8 +30,12 @@ and its record vector, then emits runtime291 properties `"reason"`,
 `"local_player"`, `"text"`. Original20-entry reason table
 VA`0x1C6FD10` is saved verbatim in `MatrixForceUnqueueNativeLayout.cs`:
 code0 is mixed-case `"Unknown"`; codes20..255 use uppercase `"UNKNOWN"`.
-The local-player comparison ignores the low8 ID bits, requires the remaining
-56 bits to be nonzero, and substitutes0 when the local-client getter is null.
+At consumer raw `0x85DCC0`, the local-player comparison masks both the local ID
+and each candidate ID with `FFFFFFFFFFFFFF00`, requires the masked local ID to
+be nonzero, and tests equality; a null local-client getter supplies0. This
+runtime291 event rule is separate from handler raw `0x496460`'s pre-forward
+check, which transforms the candidate low DWORD with `AND 0xFFFFFF01 OR 1`
+and compares it to the unmasked local ID.
 This is **not** the exact challenge-ID comparison policy. The model records
 the raw DWORD that supplies `"text"` formatting, not an invented formatted
 string; log-only entity searches and native property ownership are omitted.
@@ -202,6 +206,32 @@ Golden plain hashes: key0→`4B95F515`,1→`FB69B604`,1234hex→`83CE9A1B`,
 FFFFhex→`16C70CDB`. Callback registration, implementations, and external
 transform function selection remain open.
 
+#### Focused raw-code cross-check
+
+The pinned active `FirefallClient.exe` SHA-256 is
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Coordinator IDA inspection used flat-file/raw offsets. The complete 100-byte
+body at `0x1248050` consumes the DWORD key's four bytes least-significant
+first, starting with seed `0x811C9DC5` and applying four multiplications by
+`0x01000193`. It masks the result with container `+0x14` at `0x1248095`,
+then compares active count `+0x18` at `0x1248097` and branches unsigned at
+`0x124809A`. The fallback subtraction occupies `0x124809C..0x12480A5` and
+wraps as a DWORD; the full body has no final-mixing stage.
+
+Lookup `0x124C9B0` uses the selected bucket in an eight-byte-stride table and
+compares each node's `+8` key with the DWORD key. Dispatcher `0x124C010`
+checks the lookup result against the sentinel, then on a hit calls node `+0x0C`
+through slot zero and normalizes its returned byte to bool. Parent
+`0x124B3F0` copies `LOWORD(v28[0])` into the DWORD lookup argument before the
+nonzero-mode lookup.
+
+`MatrixSynchronizationDispatchChecks` includes four plain-hash examples and
+bucket cases with active count greater than and equal to the candidate bucket;
+these focused checks were inspected but not run in this pass. The offline
+projection does not validate sampled container fields or access native memory.
+Table allocation/validity, callback ownership and effects, successful delivery,
+and runtime behavior remain unestablished.
+
 ### Mode-zero operation2 descriptor and compressed framing
 
 `MatrixModeZeroDescriptorCodec` saves the serialized fields passed by
@@ -236,24 +266,69 @@ other packed values greater than60200 map13, other values map0.
 This legacy API result can be compatibility-dependent; it is not a claim
 about the actual host OS, which was not queried.
 
-`0x11E8910` replaces the serialized stream with zlib output (native literal
-version1.2.8, default level-1→6, deflate8, window15, memory8, strategy0,
-finish4), then appends the **original uncompressed byte length** as LE32.
-`0x124BC10` appends MD5 of the compressed bytes **and that length footer**.
-`NativeZlibBufferFraming.AppendLengthAndMd5` reconstructs the framing from
-captured zlib bytes; it does not assume managed compression is byte-identical
-to the native1.2.8 engine. Synthetic independent zlib fixtures are labeled
-as such, not captured game traffic.
+Static audit: Ghidra dossier/pseudocode for VA `0x1680CF0` (raw `0x12800F0`)
+is Evidence `ev_517100f0269b5cc496fad93cbd013f06724686d58efebef09efd58f6617c7bd4` /
+`ev_ce6b8ce763eec42654e76761b93d9cb60e340d13f85c41b8149abcdacd58bcc6`.
+IDA confirms the `GetVersionExW` import at VA `0x1AC42E8`, size 284, packing
+and lookup thresholds; the mode-zero caller at raw `0x124B91D` passes zero,
+so that path includes service-pack bits. `Startup.Checks` covered all twelve
+codes and the binary anchors (6,532 passes, 0 failures). Static only; no host
+API was queried.
+
+`0x11E8910` compresses the serialized vector's `[begin,end)` span through
+`Zlib_CompressIntoOwningByteVector` at raw `0x1256370`, then appends the
+**original uncompressed byte length** as LE32. Ghidra's helper pseudocode
+passes zlib version `"1.2.8"`, level `-1` (mapped by the wrapper to default
+level 6), method 8, window 15, memory 8, strategy 0, and finish/flush 4
+(Evidence `ev_0c408f49b337e62f1576a4d16a3b70fc120f40c3378e8219d86f7ed40b27f22a`,
+`ev_d5f76fe7adecdea8b31fc51c950edb14a422f5d269d1ec34e77454f9a7f923c0`).
+Ghidra maps the version-string VA `0x1C7DF28` to raw file offset
+`0x187CB28`; IDA reads `"1.2.8"` there. This data mapping is distinct from
+the `.text` mapping and must be obtained per address (Evidence
+`ev_7a6c9477c3985b5a6c82d20be7053b62ee7e3bca89def9babe9ba574b9c15256`).
+`0x124BC10` hashes the current vector contents, including the length footer,
+then appends the 16-byte digest. Builder raw `0x124E720` serializes optional
+descriptor fields, compresses, appends MD5, and copies the result on success.
+`NativeZlibBufferFraming.AppendLengthAndMd5` reconstructs framing from
+captured zlib bytes; its passing fixture is synthetic, not captured game
+traffic, and does not claim byte-for-byte equivalence with a managed
+compressor (compression/MD5 Evidence `ev_51f25eb7f057495c5a7b6da6a256c86f7d91a1267132ffa055506d7d24db6efa`,
+`ev_89fea837d49410ebfd3e9a4b434d04e977ab4a22d03cc93d250b3494111ed80b`,
+`ev_2ff0c3bbd614f74cebbb89a9618959fb11911d89f5afce143cce92b81d52ed5b`).
 
 `0x124E010` calls either the explicit provider's+10 function pointer or
 the owner's+28 provider's+10 pointer with the mutable framed buffer and
-its length, then queues its owning buffer under the owner+4 lock.
-The selector supplies the generated provider from`0x1285060`/`0x1286F00`.
-That callback and later send/ownership behavior are not executed or
-identified as a particular cipher. The saved bytes are **before callback
-transformation**, not a complete outgoing packet or proof of activation.
+its length, then queues its owning buffer under the owner+4 lock. The
+selector constructs the generated provider at`0x1285060`; its generator
+`0x1286F00` stores two assembled-span pointers at provider offsets+10 and+14.
+The first is returned by `0x12868D0` and is also passed as the indirect call
+target at `0x124E010`. The backing arena's region allocator `0x12510F0`
+calls the imported `VirtualAlloc` with allocation type `0x3000` and
+protection `0x40` (`PAGE_EXECUTE_READWRITE`). Ghidra instruction Evidence
+for the callback, generated-pointer stores, and allocator is
+`ev_252d23b31365cc1928c2b3772ccd056082bc02809d0b2d91698f35bce7108d9d`,
+`ev_6ca3e0b70b66b9d69054841440b115900807694032fcf4270426ea51d3245dcc`,
+and `ev_fb15ab3335844969f002bbd763719b6a10c09785d0d80356f1e928c375968510`;
+the pinned PE import-table record identifies the `VirtualAlloc` slot
+(`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`).
+These static references support that generated executable bytes are invoked
+through provider+10. They do not identify the exact transform algorithm or a
+particular cipher, establish runtime execution, or prove that the queued bytes
+are a complete outgoing packet. The callback's return is not tested before
+the owner-lock queue operation. The saved bytes are **before callback
+transformation**, not proof that this path activated at runtime.
 
 ### Metadata text shortening and strict UTF8 tail
+
+Static cross-check against the pinned active `FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`):
+
+| Ghidra VA | Evidence ID | IDA-confirmed raw offset |
+|---|---|---|
+| `0x1674130` | `ev_760bcd050f7305e243a0eb7fe1e4a4b7b8ba8d5893ad7332e7c695f3e9e0b1e0` | `0x1273530` |
+| `0x1684320` | `ev_ce90f3ea7fd8774d4c2a223856bcaee01839cf982e10d03c9f3d36227cc892e4` | `0x1283720` |
+| `0x1659870` | `ev_2590333f4cb79b5756003a538bd9e1aac4fa371badf401eb784614c22ddc79c3` | `0x1258C70` |
+| `0x1659A90` | `ev_3747946e8e0c5cdc0db52b2de2e58a51f0c88b7e4b2539d8889a99a3afefbe9c` | `0x1258E90` |
 
 `NativeMetadataTextTail` reconstructs`0x1283720`, `0x1258C70` and
 `0x1258E90` after the earlier normalization and locale case-conversion
@@ -264,13 +339,15 @@ Equivalently, the final64 units are **first31 + dots + last30**.
 These are code-unit offsets, not Unicode scalar or grapheme counts.
 
 Encoding walks the full stored range, preserving embedded zero. High
-surrogates require a following low surrogate; an orphan low surrogate,
-missing low surrogate or mismatched next unit triggers native invalid-UTF16
-handling, not replacement characters. For a mismatched pair the first
-native diagnostic carries the following unit. Shortening can itself split
-an otherwise valid pair at either retained boundary; this failure is
-preserved. Scalar encoder accepts0..10FFFF excluding D800..DFFF and emits
-standard one-to-four-byte UTF8, without BOM or appended terminator.
+surrogates require a following low surrogate and valid pairs combine into one
+scalar; an orphan low surrogate, missing low surrogate or mismatched next unit
+triggers native invalid-UTF16 handling, not replacement characters. For a
+mismatched pair the first native diagnostic carries the following unit.
+Shortening can itself split an otherwise valid pair at either retained
+boundary; this failure is preserved. Scalar encoder accepts0..10FFFF
+excluding D800..DFFF and emits standard one-to-four-byte UTF8, without BOM or
+appended terminator. These static checks do not establish native exception
+effects or runtime behavior.
 The checks compare every valid Unicode scalar against independent standard
 UTF8 and exercise exact64/65 boundaries and both surrogate-splitting edges.
 
@@ -316,15 +393,30 @@ The selector is an enum, not flags:0 full module path,1 filename without
 extension,2 filename+extension,3 drive+directory. Unsupported selectors
 return false **after** query/split gates. Selector3 supplies alias254, whose
 trailing directory separator is removed by the alias routine. Missing
-attempt/error/split/text captures remain unresolved. Original PE switch
-table VA166DAE0 maps to raw126CEE0; correcting IDA's mistaken raw/VA table
-mapping and four cases recovered decompilation without changing any
-executable bytes.
+attempt/error/split/text captures remain unresolved. The original PE switch
+table at VA `0x166DAE0` maps to file offset `0x126CEE0`. Its four DWORD
+entries are PE VAs `0x166DA53`, `0x166D9EF`, `0x166DA01`, and `0x166DA27`,
+mapping to IDA-flat targets `0x126CE53`, `0x126CDEF`, `0x126CE01`, and
+`0x126CE27`. Reading the entries as VAs, not flat offsets, recovers the
+four-case switch above; no executable bytes were modified.
+
+Static cross-check against the pinned active `FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`):
+
+| Routine | Ghidra VA | IDA raw offset | Assembly Evidence | Full pseudocode Evidence |
+|---|---:|---:|---|---|
+| Module-path provider | `0x166D7D0` | `0x126CBD0` | `ev_fded775dbc5d841201e36b8f41d3e6093ab5d2d9b1aef30c3a1b51f05a04b0a2` | `ev_d19030cbbaf70cc590ff97db0b2b4e5b45c9889a154763f18f3a00b5e19ce82d` |
+| Path split helper | `0x166E5E0` | `0x126D9E0` | `ev_ce052d35e0915bd3e1407215a778add3559460b376e1604434e1563d01d9d578` | `ev_e1a628d27be7437d6a380882b2930a475cfeed8f8f94ad43187fe90437fece29` |
+
+`NativeModulePathProviderChecks` covers retry capacities, return/error
+ordering, selector outputs, split failures, and unresolved captures. These
+projection checks do not establish actual module-path results, API behavior
+in a running client, or downstream folder enumeration.
 
 ### Generated transformation provider: saved initialization prefix
 
 `NativeGeneratedTransformProviderPrefix` saves only the initial deterministic
-stage of constructor1285060/generator1286F00. Constructor stores RNG at+8,
+stage of constructor `0x1285060`/generator `0x1286F00` (raw offsets). Constructor stores RNG at+8,
 zeros DWORDs+4/+C/+10/+14, sets byte+18=1 and invokes generation.
 Generation draws an inclusive modulo-reduced count60..100 **first**, sets
 WORD+0=0200 and byte+2=3, allocates264 bytes at+C, then fills each byte from
@@ -337,7 +429,8 @@ does the selected number of descriptor/template iterations, and assembles
 two outputs stored at+10/+14. Bounded helper evidence identifies12867D0
 selection,12866C0 descriptor-dependent dispatch and12868D0 span concatenation.
 Its allocation requests total span bytes+16 through1250F90 with size-class
-paths. This does not establish executable page protection or a cipher.
+paths. Arena growth requests `PAGE_EXECUTE_READWRITE`; actual allocation
+success or protection is not observed. This does not establish a cipher.
 The later caller invokes+10/+14 as mutable-buffer callbacks, but **no
 generated byte buffer is executed or converted into a delegate** by C#.
 
@@ -360,6 +453,10 @@ are `55 {89 E5 | 8B EC} 50 51 52 53 56 57 8B 45 08 8B 55 0C`;
 closing bytes are `5F 5E 5B 5A 59 58 C9 C2 08 00`.
 The two MOV EBP,ESP alternatives retain static table order (variants1/3
 of operation26); other initial boundary steps each match one template.
+Independent static gate passes confirm the opening candidates and their
+order, plus all closing POP, LEAVE and RET candidates, for initialized
+mode0. The stack-load traces cover only these specific memory operands;
+no runtime output was observed.
 This preserves registers, loads EAX/EDX from stack offsets8/12, and returns
 while removing8 argument bytes. Argument semantic types remain unproven.
 Candidate construction precedes the selector's single UInt32 draw, even
@@ -376,6 +473,8 @@ Bands69..74,75..82,83..90,91..106,107..122,123..138 produce
 kinds5/6/7/8/9/10 and widths16/64/64/128/32/32 respectively.
 Out-of-range signed codes store the supplied DWORD before diagnostic
 1040197660; no succeeding wrapper writes are modeled on that path.
+The native diagnostic path calls the `_CxxThrowException` import; exception
+handling and runtime binding are not established by this static observation.
 Names of register families are not assumed.
 
 Operation records have three64-byte operand slots at8/72/136.
@@ -388,11 +487,14 @@ Immediate operand factory1284EF0 writes kind2, value DWORDs at40/44,
 width DWORD48 from the input's **low byte**, and byte56=1.
 Its final explicit argument is unused; holes remain captured storage.
 
-`NativeGeneratedImmediateBytes` saves1299D00's immediate-width dispatch:
+`NativeGeneratedImmediateBytes` saves `0x1299D00`'s immediate-width dispatch
+(raw offset):
 it uses `bitWidth >> 3`, accepting byte counts1/2/4/8, not just exact
 bit widths8/16/32/64. Other counts diagnose1040336665.
 Bytes are the corresponding low1/2/4/8 little-endian bytes of the supplied
 64-bit value; fixed native16-byte builder capacity remains a separate gate.
+The builder has inline storage at `+0x1C..+0x2B`; initialization returns
+with its cursor at `+0x1E`, before further descriptor-dependent writes.
 Its switch metadata was repaired from unchanged original PE targets at
 raw1299DD8; no binary bytes were changed.
 Both this switch and the module-path switch are now user-defined so IDA
@@ -427,21 +529,31 @@ the model does not dereference or obtain a host address.
 Full template lowering and output routine behavior remain incomplete.
 
 `NativeGeneratedConditionalBranches` saves JNZ18/JZ22 shaped candidates.
+Their short/near gates are at raw `0x12900D0`/`0x12901C0` for JNZ
+and `0x1290850`/`0x1290940` for JZ.
 Short predicate is exactly `(offset & FFFFFF00)==0` excluding128/129:
 it accepts0..127 and130..255, **not negative offsets**.
 Accepted130..255 values truncate to negative signed x86 rel8 bytes.
 This is a verified native quirk, not corrected to conventional rel8 bounds.
 Near predicate excludes Int32 minimum through minimum+5. Negative near
 offsets subtract6 before LE32 encoding; nonnegative offsets stay unchanged.
-Candidate order is short then near; no matches diagnose1040188017.
+Both native collector and managed projection order passing candidates short
+then near. No matches diagnose1040188017.
 
 `NativeGeneratedByteLoopWrapper.AssembleCapturedBody` saves12868D0's
 initial mode0 wrapper around externally captured body bytes. It selects
 opening, OR EDX,EDX, store BL->[EAX], INC EAX, DEC EDX, JNZ back,
 JZ skip, closing—in that **construction/RNG order**—then concatenates
 opening, OR/JZ, body, store/INC/DEC/JNZ, closing.
-It consumes exactly24 raw UInt32 draws, including single-candidate steps.
+With nonempty candidate sets and the fresh nonzero `+0x18` flag, each
+wrapper makes 24 selector draws, including single-candidate steps; body
+generation consumes additional draws.
 OR has09D2/0BD2 alternatives; INC EAX has40/FFC0; DEC EDX has4A/FFCA.
+For the documented default mode-zero descriptors, a review of
+coordinator-supplied IDA disassembly confirms those unary candidate orders:
+the compact gate accepts kind4 codes37/39 and width32, the second gate
+rejects them, and the wide gate accepts them. This assumes initialized
+absent operands and registration order; runtime selection is unobserved.
 Backward offset is minus(body length+store/INC/DEC length), with the JNZ
 encoder subtracting its own6 bytes. Skip offset includes body and full tail.
 Both output bodies are built before either wrapper; inverse records are
@@ -452,15 +564,26 @@ Managed array/length overflow is explicit rather than emulated native wrap.
 
 `NativeGeneratedScratchTemplates` lowers initial scratch INC/DEC and
 byte ROL/ROR alternatives. BL unary has one FE candidate; EBX has compact
-43/4B followed by FFC3/FFCB. Immediate byte rotations use C0C3/C0CB
+43/4B followed by FFC3/FFCB; these mode-zero scratch candidates and their
+gate order were independently checked against the pinned image.
+Immediate byte rotations use C0C3/C0CB
 plus the captured count byte. Count1 adds D0C3/D0CB **after** that candidate;
 CL rotations use D2C3/D2CB. Counts are not normalized modulo8 in the
-emitted data. `NativeGeneratedImmediateMoveTemplates` saves ordinary
+emitted data. Independent pinned-image gate passes confirm the BL
+immediate candidate order and singleton CL-count candidate for initialized
+mode0. `NativeGeneratedImmediateMoveTemplates` saves ordinary
 mode0 register MOV preparation: B0+index/imm8 then C6/ModRM/imm8;
 B8+index/imm32 then C7/ModRM/imm32, preserving native table order.
+The CL and ECX rotate-count preparations and the ESI/EDI table
+preparations were independently traced for initialized mode0; each has
+two ordered MOV candidates.
 The captured table pointer is encoded as a DWORD, never obtained from the
 host. `NativeGeneratedArithmeticTemplates` now lowers the initial BL/EBX
 ADD/SUB/XOR forms. Direct immediates have exactly one80/81 group candidate;
+for initialized mode0, static gate checks confirm those immediate forms and
+the two ordered register-source forms for BL and EBX. A separate static
+address trace confirms the EDI and EDI+ESI*scale table candidates for
+scales1/2/4/8 with the initialized mode-zero descriptors.
 there is **no83 sign-shortened candidate** in the eight-entry native tables.
 Register CL/ECX or DL/EDX sources have r/m-first then register-first
 alternatives in table order. Table sources have one register-first candidate:
@@ -654,6 +777,11 @@ BL/RBX and its one matching INC/DEC candidate: `FE C3`/`FE CB` or
 the corresponding byte and64-bit register indexes0..7. Compact40..4F
 alternatives are mode0-only, not mode1 REX-prefix substitutes. Byte rotation
 candidates remain the existing BL immediate/CL forms.
+An independent gate/emitter pass confirms the BL and RBX scratch-unary
+candidates for this explicitly supplied mode1 path.
+Another pass confirms the BL immediate and CL-count rotation candidates
+for this path. Its modeled dispatcher supplies a zero-extended byte count;
+arbitrary direct caller count ranges are not established.
 
 Explicit mode1 body decisions and ADD/SUB/XOR candidates are also saved.
 Parity chooses BL/RBX and CL/RCX or DL/RDX; the wide preparatory immediate
@@ -662,13 +790,27 @@ candidate (no83/imm64), register forms retain their two ordered alternatives,
 and table forms use RDI/RSI with one register-first alternative. The264-byte
 table bounds include64-bit reads through offset255. These components feed the
 captured default-header assembler; they do not establish a native mode1 entry.
+Independent passes confirm RBX immediate, RCX/RDX register-source and
+RDI/RSI table-source candidate encodings for the supplied mode1 path.
+They also confirm the separate RCX/RSI imm32 and RDI sign-extended imm64
+MOV preparation candidate lists for these initialized descriptors.
+The mode1 rotate-count preparation separately uses CL imm8 with two
+candidates or RCX imm32 with one, as confirmed by a static gate pass.
 
 `AssembleCapturedBodyForModeOne` saves the enclosing64-bit byte loop: RDX
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original
 JZ/JNZ displacement choices, and the saved opening/closing sequence.
+An independent mode1 gate pass confirms the singleton `88 18` store for
+the default header, plus singleton `48 FF C0`/`48 FF CA` pointer/counter
+updates. Another confirms OR candidates `48 09 D2` then `48 0B D2`;
+the constructor is not known to select mode1.
 It consumes21 selector draws per wrapper versus24 in mode0, including draws
-for singleton candidates. Branch128/129 exclusions and wrapped130..255
-short displacements are retained, not normalized into canonical branches.
+for singleton candidates. An independent static pass checked the 21-call
+mode1 selection and append schedule, excluding prior body generation;
+another confirmed its opening PUSH/stack loads, closing POP and no-operand
+RET candidates. A further pass checked mode1 branch-offset construction
+and native gate order. Branch128/129 exclusions and wrapped130..255 short
+displacements are retained, not normalized into canonical branches.
 
 `NativeGeneratedDefaultHeaderImage.GenerateCaptured` now composes complete
 logical forward/inverse images for explicit mode0/1 and captured byte+18.
@@ -709,8 +851,11 @@ pointer ownership/allocation, or claim that construction has completed.
 
 `NativeAlgorithms\NativeMt19937.cs` saves the generator itself. Native
 allocation is0x9C8: vtable at0, index DWORD4,624 state DWORDs at8.
-Vtable VA`0x1C7EBAC` slot0 points to UInt32 output raw`0x127FEA0`;
-slot4 is a deleting destructor, **not the output method**.
+Vtable VA`0x1C7EBAC` byte offset `+0` points to UInt32 output
+raw`0x127FEA0`; byte offset `+4` points to raw `0x127FE40`, a
+deleting-destructor-like wrapper, **not the output method**. The latter
+restores a base table pointer and conditionally calls a cleanup backend;
+the backend's complete effects remain unresolved.
 Seeding`0x127FFD0` completes with index624. Twist`0x127FF20` uses the
 standard397-word lag, upper/lower masks`80000000`/`7FFFFFFF`,
 and table`{0,9908B0DF}` at VA`0x1C7EBA4`. Its227-word /396-word /
@@ -730,6 +875,59 @@ The model requires an explicit seed and performs no native activation.
 It is mutable, unsynchronized and **not cryptographically secure**.
 The inclusive unsigned wrapper is now saved below. Floating-point
 wrappers and other surrounding consumers remain outside this implementation.
+
+#### Focused scalar-seed/twist Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after the read:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only pass used Capstone, without IDA or REA access, on raw
+`[0x127FFD0,0x128000C)` and `[0x127FF20,0x127FFCA)`. Seeding stores state[0]
+at object `+8`, starts index `+4` at 1, multiplies by `0x6C078965`, adds the
+current index, and fills state words 1..623 through index 624. These accesses
+imply a footprint of at least `0x9C8`, but do not alone prove allocation size.
+
+Twist performs 227 iterations with tap `i+397`, 396 with updated tap `i-227`,
+then a separate last-word step using state 623, state 0 and state 396. The
+XOR/AND sequence combines the current upper bit with the next word's lower
+31 bits. Table VA `0x1C7EBA4` maps to raw `0x187D7A4`, whose DWORDs are
+`0` and `0x9908B0DF`. Native seed updates the index in-loop; twist resets it
+at `0x127FFA2` before the final state write at `0x127FFC3`. The C# model sets
+the index after each complete operation. Single-threaded completed states
+agree; intermediate observations and races are not modeled or established.
+Canonical/split-loop checks and seed anchors were inspected but not run in
+this focused pass; output tempering and array seeding were outside its scope.
+
+#### REA/Ghidra availability caveat
+
+The fresh REA session/tool version was 7.0.0; this is distinct from the
+Ghidra provider's installed-version check. The provider reported the
+installed Ghidra was unsupported and required 12.2+. `REA_IDA_MCP_CONFIG` was
+absent, while standalone IDA remained available. The fresh session retained
+no evidence; do not treat its empty ledger as negating prior REA evidence.
+Preserve the saved evidence bundles. These are tool-availability and
+retention notes, not new binary evidence or a validation run.
+
+#### Focused output/vtable cross-check
+
+The pinned `FirefallClient.exe` is 40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+the delegated Capstone read matched this identity. Vtable VA `0x1C7EBAC`
+maps to raw `0x187D7AC`; its first DWORD is VA `0x1680AA0` (raw
+`0x127FEA0`). Output `0x127FEA0` compares index `+4` with 624 and calls twist
+at `0x127FEAC` only on equality, then loads state at object `+8 + 4*index`,
+increments the index and tempers the word. An index greater than 624 is not
+guarded by that equality check.
+
+The vtable's byte offset `+4` contains VA `0x1680A40` (raw `0x127FE40`), not
+the fourth indexed entry at `+0x10`. This deleting-destructor-like wrapper
+tests argument bit zero, restores base vtable `0x1C7EB9C`, optionally calls
+cleanup backend `0x12C8D60`, then returns the object. A coordinator IDA
+pseudocode/disassembly cross-check agrees; an initial delegated report
+confused the byte offset with indexed slot 4 and was corrected. Backend
+effects and actual execution remain unresolved. Existing binary and model
+checks were inspected, not run; this pass does not establish invalid-index
+behavior or runtime results.
 
 ### MT19937 array initialization and inclusive unsigned range
 
@@ -752,6 +950,30 @@ Canonical seed words `[0x123,0x234,0x345,0x456]` begin
 Independent standard-library goldens cover key counts1/623/624/625/1000
 and outputs around624/1248-word boundaries.
 
+#### Focused array-seeder IDA cross-check
+
+The coordinator's active IDA database was attached to the pinned
+`FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+At raw `0x1280010`, the seeder pushes numeric immediate `19650218` at
+`0x1280016` and calls scalar seeder `0x127FFD0`; the nearby
+`loc_12BD6A7+3` operand is not a memory dereference. The first loop's
+unsigned `CMOVB` selects `max(624,keyCount)`, mixes with `0x19660D`, then
+adds `key[j]` and `j`. On state-index 624 it copies state 623 to state 0 and
+resets the index to 1. The second loop runs 623 times with `0x5D588B65`,
+subtracts the state index, wraps in the same way, and writes state 0 to
+`0x80000000`; `CMP/SBB/AND` wraps the key index to zero when it is no longer
+below the count.
+
+The delegated review compared these supplied IDA instructions with the C#
+model but did not access the binary, so it is not an independent cross-check.
+For count zero the native first loop is still selected and reads `key[0]`;
+the managed API rejects the empty span before initialization. This model
+boundary does not establish a native fault. Canonical and boundary-count
+checks were inspected, not run; pointer validity, concurrent observations,
+and runtime outcome remain unknown. The surrounding generator section is
+only partially audited.
+
 Generic wrapper`0x127FD70` calls virtual slot0 **before** checking bounds.
 It rejects unsigned lower>upper through an exception object carrying raw
 code`0x1C271921`; valid input uses
@@ -768,6 +990,26 @@ No native exception object, hardware fault, callback or activation is
 executed. `Draw` accepts an injected raw generator, since the wrapper is
 not specific to MT19937; `ProjectConsumedSample` selects the pure arithmetic
 stage only. Float wrappers remain untraced.
+
+#### Focused Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after decoding:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only pass used Capstone in 32-bit x86 mode on raw
+`0x127FD70..0x127FDED`; that agent had no IDA or REA access. The virtual
+slot-zero call is at `0x127FD87`, before the unsigned bounds comparison and
+invalid-bound branch at `0x127FD8F..0x127FD91`. The invalid path writes
+`0x1C271921` into an exception object at `0x127FDCB` and calls the C++ throw
+thunk at `0x127FDE8`; exception constructor and `_CxxThrowException` imports
+were identified from the PE. No exception was raised.
+
+The valid path computes `upper - lower + 1` in 32 bits, clears EDX, performs
+unsigned `DIV` on the drawn sample, then returns `lower + EDX`. Focused checks
+in `NativeMt19937Checks.cs:70-83` cover draw consumption, reversed bounds,
+full range, singleton and modulo examples; they were inspected but not run in
+this pass. This does not validate MT generator correctness or establish native
+exception/fault handling.
 
 ### Owning byte-buffer comparison and heap algorithms
 
@@ -791,6 +1033,51 @@ Do not use it as a general ordered-set equality/comparer, or silently repair it.
 Equal-length records have ordinary unsigned lexicographic order; an external
 equal-length invariant is **not established**.
 
+#### Focused byte-comparator Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after the read:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only Capstone pass, without IDA or REA access, covered the
+complete raw range `[0x127C8F0,0x127C972)`. It selects the unsigned smaller
+end-minus-begin length, skips equal four-byte groups, then compares individual
+bytes in increasing address order. Differing bytes reach `0x127C953`, which
+converts the unsigned comparison carry to the Boolean result. Exhausting the
+common prefix, including an empty prefix, returns false without a length
+tiebreak. Neither group-integer ordering nor an equal-length invariant follows
+from this body.
+
+The native body has no alignment, header, or pointer-validity checks.
+`NativeByteVectorHeapChecks` matches these bounded examples but was inspected,
+not run. Readable, correctly ordered buffers remain assumptions; the
+comparator-focused pass did not review adjacent heap algorithms, allocation,
+or copying.
+
+#### Focused heap adjust/push IDA cross-check
+
+The coordinator checked the pinned active `FirefallClient.exe` SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445` and
+disassembled raw `0x127FA80` and `0x127FBD0` in IDA. A delegated reviewer
+without binary or IDA/REA access compared the supplied instructions with the
+managed model; that review is not independent binary evidence.
+
+At `0x127FAA0..0x127FAB3`, adjust passes the right child as comparator
+receiver and left child as argument. `Less(right,left)` decrements the
+selected index; false, including equivalence, keeps the right child. It moves
+selected content into the hole through assignment `0x3C7AF0`, advances the
+hole, and repeats. At `0x127FAD6`, equality of right index and heap length
+selects the lone-left-child assignment; a greater index skips it. The
+original hole is passed as top to push `0x127FBD0`.
+
+Push compares the parent receiver against the saved value at
+`0x127FBF0..0x127FC00`; only a true comparison moves parent content into the
+hole, and the final path assigns the saved value. Signed comparisons bound
+the loop at top. These interpretations assume valid, nonnegative,
+nonoverflowing indices; the managed model's index validation and wider
+child-index arithmetic are not claimed as native behavior. Focused tests
+were inspected, not run. Copy-helper internals, invalid indices, pointer
+validity, and runtime effects remain outside this check.
+
 The saved algorithms preserve these comparator decisions:
 
 - `0x127F550`: make-heap, processing parents from `count/2-1` down to zero.
@@ -813,6 +1100,27 @@ copied ownership, duplicate multiplicities and fixed-width heap/sort results.
 No global ordering guarantee is claimed for arbitrary prefix-equivalent lengths.
 
 ### Byte-buffer introsort, pivot partition and insertion
+
+#### Focused cross-check provenance and limits
+
+On 2026-12-07, two independent delegated Capstone inspections checked local
+bytes from the pinned `FirefallClient.exe` (40,197,848 bytes;
+SHA-256`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+Neither inspection used IDA/REA. They support the wrapper's count-derived
+budget, the <=32 branch preceding the budget test, positive-budget decay, and
+the pivot threshold/order-three operations below; they do not establish the
+exact partition-dependent split. A separate delegated Capstone inspection
+checked insertion helper`0x127F6F0` and agrees with the special whole-prefix
+shift described below. With the documented prefix comparator, it statically
+predicts `[02, empty, 01]` becomes `[01, 02, empty]`, matching the managed
+model. These are static instruction checks, not runtime
+observations; the associated focused checks were inspected, not run.
+
+The top-level checks did not independently inspect heap-fallback callees.
+Those routines have separate coverage in the owning byte-buffer heap section.
+The forwarded opaque argument and indirect copy slot identity remain
+unresolved; malformed ranges, arbitrary invalid pointers, and copy-backend
+effects are not established by these checks.
 
 `NativeByteVectorSort.cs` saves the full bounded sorter`0x127E8A0`,
 partition`0x127EB60`, pivot helper`0x127F3D0`, order-three`0x127F8F0`

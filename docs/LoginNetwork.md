@@ -32,9 +32,51 @@ on the already-prefixed path bypasses root-list searching, not prefixing.
 `Development.InstallDir` instead expands `%INSTALLDIR%` in virtual-texture
 locations; their index files use `_idx` and data files decimal level suffixes.
 No actual file writes were performed during this investigation.
-Provider lookup, six language-field offsets, English fallback, table reset,
-and unresolved row-order origin are recorded with exact addresses in the
-handoff rather than inferred from configuration names.
+
+The provider global at VA `0x1E00100` is wrapper VA `0x1E000F0 + 0x10`;
+assignment raw `0x312799` / VA `0x713399` stores the `0x24`-byte
+`tfGlobalizationManager` there. Constructor raw `0x38FC50` (VA `0x790850`)
+installs its RTTI-identified vtable. Slot zero targets raw `0x3906F0` and
+leads through `0x3909C0` to lookup `0x6A8AB0`.
+Primary localization lookup `0x6A6B00` searches records at VA `0x1E55E48`,
+count VA `0x1E55E4C`, stride `0x1C`, using the unsigned key at record `+0x18`.
+Optional remapping uses pointer/count VAs `0x1E55DD8/0x1E55DDC` only when the
+flag low byte is zero; each 8-byte record contains the original ID at `+4`
+and replacement ID at `+0`. No match preserves the original ID.
+
+Manager `+4` supplies the selector at raw `0x3909D9`. The table at VA
+`0x1DE0868` maps selectors `0..5` to `en/ko/de/fr/zh/ru`, respectively, and
+text-pointer offsets `+0x10/+0xC/+0/+4/+0x14/+8`. Null or empty selected text
+falls back to English at raw `0x6A8C6F..0x6A8C84`; out-of-range selectors also
+select English. A missing ID sets `*out=0` and returns false; a found record
+returns true even when its English fallback is null/empty. The numeric setter
+accepts only values `<=5` that pass availability checks (English, German,
+French, Chinese; Korean is unavailable, Russian requires
+`Globalization.RussianEnabled`, default false). The case-sensitive string
+mapper at `0x10DB480` maps unknown strings to English before validation, while
+invalid numeric selectors leave state unchanged. `Config.ForceLanguage` is
+read at raw `0x307153`; its presence selects the string setter, otherwise the
+numeric config value is used only when `<=5`.
+
+The active sample identity was rechecked after a prior hash transcription
+error; its SHA-256 is
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Reset routine raw `0x330300` directly zeros
+both localization/remap pointer-context-count triples before holder
+destruction on inspected normal paths:
+
+| Triple (context/rows/count VAs) | Rows clear | Context clear | Count clear |
+|---|---:|---:|---:|
+| Remap, VAs `0x1E55DD4/0x1E55DD8/0x1E55DDC` | `0x330346` | `0x330350` | `0x33035A` |
+| Primary, VAs `0x1E55E44/0x1E55E48/0x1E55E4C` | `0x330495` | `0x33049F` | `0x3304A9` |
+
+The reset is reached indirectly through table raw `0x186097C`, slot `+8`
+(bytes `00 0F 73 00`), which resolves to VA `0x730F00` / raw `0x330300`;
+raw `0x1312065` calls that slot. Success callback `0x32C070` later rebinds the
+triples. Exception and concurrent-reader behavior remain unestablished.
+Helper `0x6AA040` assumes primary rows sorted by unsigned key `+0x18` with
+stride `0x1C`; it neither sorts nor validates them. Row construction and the
+ordering contract remain unresolved.
 
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
@@ -131,7 +173,7 @@ handoff rather than inferred from configuration names.
 # Round 18: UDP open, initial-packet emission, existing-code mapping
 
 ## Observed
-- `0xBD0960 MatrixGameSocket_OpenUdp(this=GameSocket, a2=two 8-byte addr blocks (remote/second), a3, a4=&port, a5=flags+addr...)`: asserts this+268 (handler) set and this+264 (state) == 0; stores security flags/addr at this+560..584; creates an overlapped UDP socket (`0xBE3510`, WSASocket) and sets a socket option (import thunk `dword_1AC4DDC`). Local port: tries bind candidates starting at the configured port (`*a4`) incrementing for up to 6 attempts (2 ephemeral attempts if port is 0), using the local address from `dword_1DFFF70`+48..; each failure is logged, after all fail the socket is closed and 0 returned. Then `getsockname` (`dword_1AC4D80`) records the bound endpoint at this+16..40; creates an 0x68-byte object (`0xBE8170`) at this+3448; sets state this+264=1, timestamp this+592; calls handler (this+8) vtable+4 with the socket (registers with IOCP); posts the first overlapped recv (WSARecvFrom-style import `dword_1AC4D54`): one buffer, 1400 bytes at this+632, address buffer at `*(this+3572)+24`. Pending (WSA 997) returns 1. Error path sets state 7.
+- `0xBD0960 MatrixGameSocket_OpenUdp(this=GameSocket, a2=two 8-byte addr blocks (remote/second), a3, a4=&port, a5=flags+addr...)`: asserts this+268 (handler) set and this+264 (state) == 0; stores security flags/addr at this+560..584; creates an overlapped UDP socket (`0xBE3510`, WSASocket) and sets a socket option (import thunk `dword_1AC4DDC`). Local port: tries bind candidates starting at the configured port (`*a4`) incrementing for up to 6 attempts (2 ephemeral attempts if port is 0), using the local address from `dword_1DFFF70`+48..; each failure is logged, after all fail the socket is closed and 0 returned. Then `getsockname` (`dword_1AC4D80`) records the bound endpoint at this+16..40; creates an 0x68-byte object (`0xBE8170`) at this+3448; sets state this+264=1, timestamp this+592; dispatches through the Network pointer at this+8 via vtable slot +4 (`0xBBD820`) with the socket to register it with IOCP. The connection-handler pointer at this+0x10C is separate. It then posts the first overlapped recv (WSARecvFrom-style import `dword_1AC4D54`): one buffer, 1400 bytes at this+632, address buffer at `*(this+3572)+24`. Pending (WSA 997) returns 1. Error path sets state 7.
 - `0x4980A0` (stdcall, arg = packet): builds a stack stream (vtable VA 0x1C81144 over a `0x1C80CC4` buffer), calls `0x498A00` to serialize, asserts the stream is non-empty, passes it to `0xBD3B20` (channel arg 1) and returns the byte count (v8-v10).
 - Existing `src\Startup\MatrixInitialPacket.cs` already records MessageId 0x11, 1962 constant, encoder `0x349E60`, emission `0x4980A0`, submit `0xBD3B20`; my round-17 field offsets agree (this+40 mode, +44 =1962, +56/60 pair, +64..72, +76/77 bytes, +80 text, +88 optional, +112 trailing blob). No mismatch found in the fields compared. Framing, sequence, reliability and datagram assembly are already documented in docs\MatrixConnection.md (lines ~180-320); incoming dispatch (translated table raw `0x33D424`) is in its server-message section.
 
@@ -168,9 +210,16 @@ handoff rather than inferred from configuration names.
 
 ## Observed
 - GameSocket vtable VA 0x1C73A5C slots: +0x18 = raw `0xBD2E30 GameSocket_HandleReceiveCompletion`, +0x1C = `0xBD2D10` close, +0x20 = `0xBD2D70` completion error (matches the PumpThread slot use in docs\MatrixConnection.md).
-- `0xBD2E30`: locks socket+0xD98; skips if suppression byte +0xD95; `WSAGetOverlappedResult` (`dword_1AC4D64`) on the operation record at this+3572 gives the byte count; decodes the sender sockaddr at record+24 (`0xBE3A00`); calls `0xBD3030 GameSocket_AdmitReceivedDatagram(count, sender)`; then reposts the 1400-byte `WSARecvFrom` into this+632 (address length 128). Error != 996/997 goes to slot +0x20.
+- The receive-callback prefix `[0xBD2E30,0xBD2ED1)` was independently read from the SHA-pinned sample and is now covered by a full-window binary fingerprint and call/branch-target checks. It passes `this+0xD98` to helper `0x12CD1A0`, tests byte `this+0xD95` and branches to `0xBD3001`, and reads `this+0xDF4`. It zeros two local DWORDs and passes their addresses in the output-pointer positions for the `WSAGetOverlappedResult` call beginning at `0xBD2ED1`; it rereads `this+0xDF4` after a possible diagnostic call. Calling the helper a lock, or treating the tested byte as observed runtime suppression, remains an interpretation. The static window establishes neither helper effects nor a successful API return.
+- On the success path, the caller invokes `0xBE3A00` using data derived from the operation record, then pushes EAX and a stack-relative value, sets ECX to `this`, and calls `0xBD3030 GameSocket_AdmitReceivedDatagram` at `0xBD2F25`; the callback later reposts the 1400-byte `WSARecvFrom` into `this+632` (address length 128). These instruction/argument shapes do not by themselves prove the helper's sender-decoding semantics, the count's source, or that either call returned.
+- If `WSAGetOverlappedResult` at `0xBD2ED1` fails, the callback obtains an error value, compares it with 996 at `0xBD2EE1`, then jumps to the shared gate at `0xBD2FF7`. That gate suppresses exactly 996 by branching to cleanup `0xBD3001`; other values, including 997, fall through to the slot `+0x20` callback. This is modeled by `GameSocketReceiveResultGateProjection` and anchored by the existing binary check.
+- Separately, after the reposted `WSARecvFrom` call at `0xBD2FE2`, a zero return branches directly to cleanup. A nonzero return obtains an error value and compares it with 997; equality branches to the same cleanup, while other values fall through to slot `+0x20`. A focused binary fingerprint and branch-target check now covers this return window. `GameSocketReceiveRepostCallPreparationProjection` stops at the repost call boundary and does not model its return; the binary anchor establishes static bytes and branches, not runtime API results.
 - `0xBD3030`: accepts 5..1400 bytes; first 4 bytes (network order, via `dword_1AC4D94`) must equal DWORD this+276 (context); sender must be specific/non-zero port (`0xBCCA60`); failure logs and increments this+236. Body = count-4 bytes at this+636: context 0 -> `0xBD39D0 GameSocket_ParseZeroContextHandshakeReply`; non-zero -> `0xBD3140 GameSocket_ParseNonzeroContextChunks`; tracks max size at this+3464.
 - Downstream (already documented, not re-derived): queue consumed by `0xBD3E50` in tick `0xBD4BC0`; channel1 descriptors reach the receiver dispatcher `0x33CE40` (ids 34..68, table raw `0x33D424`).
+
+## Audit qualification
+- At `0xBD2F19`, the caller invokes opaque helper `0xBE3A00`; it pushes EAX at `0xBD2F1E` and reads `[ESP+0x14]` at `0xBD2F1F` before calling `0xBD3030`. That stack operand refers to the bytes-out local prepared before `WSAGetOverlappedResult` only if ESP after the helper equals ESP at the original call setup. The relevant projections do not model or establish this stack equality. Thus “count” and “sender” in the historical call description are interpretations of the caller shape, not independently established lineage.
+- The full-prefix verifier fingerprint establishes bytes and static control-flow targets in the pinned sample; it does not establish runtime branch selection, helper/API effects, call returns, or packet admission.
 
 ## Unresolved
 - I did not decompile `0xBD3140`/`0xBD3E50` this round, and did not produce a new id->handler name list; names beyond `docs\MatrixServerMessageBodies.md` / `MatrixServerMessageCatalog.cs` are unproven. Fragment reassembly/ack internals not re-traced (see MatrixConnection.md).
@@ -332,32 +381,35 @@ handoff rather than inferred from configuration names.
 - The precise WinHTTP setup operation responsible for every stored
   pre-send failure is not established by this branch alone.
 
-# Round 30: ClientApi zero-byte DATA_AVAILABLE completion
+# Round 30: ClientApi zero-byte READ_COMPLETE completion
 
 ## Observed
 - In `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`), the
-  `DATA_AVAILABLE` branch reads the available-byte count from the first DWORD
-  of the callback payload. At `0xBC2423`, a zero count skips the response-body
-  capacity and `WinHttpReadData` path. If response kind at `+8` is still zero,
-  it writes 1, then returns 1 as a terminal dispatcher result. A nonzero
-  count continues to reserve body capacity and issue `WinHttpReadData`.
+  `READ_COMPLETE` branch treats callback argument 2 as the number of bytes
+  read. At raw `0xBC2423`, zero skips body processing; if response kind at
+  `+8` is still zero, it writes 1, then explicitly returns 1 at `0xBC2439`.
+  A nonzero length continues to append the returned bytes and request more
+  available data.
 - The outer callback (`0xBC26E0`, `0xBC2767` onward) stores that nonzero
   dispatcher result in context `+0x14` if unset, changes response kind to 4
   only if it is still zero, and closes the request handle. Since the
-  zero-available branch already set response kind 1, the callback preserves
-  that value while signaling completion and closing the handle. CompanionTools
-  checks the exact zero-count branch and the callback's result/close sequence.
+  zero-length branch already set response kind 1, the callback preserves that
+  value while signaling completion and closing the handle. CompanionTools
+  checks the exact zero-length branch and the callback's result/close sequence.
 
 ## Interpreted
-- An empty `DATA_AVAILABLE` notification is treated as end-of-body by this
-  client and is a terminal result, parallel to its previously documented
-  zero-byte `READ_COMPLETE` path. The response kind remains 1 through callback
-  closure; no body read is issued for the empty notification.
+- An empty `READ_COMPLETE` notification is treated as end-of-body by this
+  client and is a terminal result. The response kind remains 1 through callback
+  closure.
 
 ## Unresolved
-- The native status-payload length is not checked in this branch before the
-  DWORD read. Normal WinHTTP `DATA_AVAILABLE` notifications carry four bytes;
-  malformed callback payload behavior is not established.
+- For `DATA_AVAILABLE` (`0x40000`), the dispatcher instead reads a DWORD count
+  from the callback payload and still reaches `WinHttpReadData` when that
+  count is zero. The active-sample assembly and return behavior are documented
+  in `ClientApiWinHttp.md` Round 45. The status-payload length is not checked
+  before this DWORD read; malformed `DATA_AVAILABLE` payload behavior remains
+  unknown. `READ_COMPLETE` uses callback argument 2 as its length, while
+  buffer validity is not established by this static pass.
 
 # Round 31: ClientApi WinHttpOpenRequest flags
 

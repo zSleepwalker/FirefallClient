@@ -653,11 +653,14 @@
   reusable **RTTI name → type-descriptor → COL → vtable → constructor**
   raw-byte-search pipeline (IDA's automatic xref analysis is unreliable in
   this raw-loaded IDB) — see `src\Characters\README.md` "Technique" section.
-  Used it to fully trace two new classes, `ResetTutorialId` and
-  `DismissTutorialId`: both are a single `tutorialId` u32 field at `+0x28`
-  with a `[1,14]` range check in both a production and debug-logging
-  constructor variant; `DismissTutorialId` is built from a Lua-script-exposed
-  dispatcher (raw `0xa2ba30`), confirming it's reachable from in-game script.
+  Used it to trace two classes, `ResetTutorialId` and `DismissTutorialId`:
+  both store a separate first stack argument at `+0x28` (u32, inferred
+  `tutorialId`; range and wire format unknown). A later hash-pinned audit
+  corrected the production constructors' `[1,14]` diagnostic: it checks the
+  inherited target's low byte, not `+0x28`, and logs then continues. Callers
+  `0xa2b9c8` / `0xa2bb78` set the target low byte to 2 via `0x3264c0`.
+  `DismissTutorialId` is built from a Lua-script-exposed dispatcher (raw
+  `0xa2ba30`), confirming it's reachable from in-game script.
   **Caveat**: the 3 generic vtable slots per class are *not* per-class
   Sender/Encoder/Gate functions — IDA has merged many of these small stubs
   into large undifferentiated blobs (e.g. raw `0x9B73F0`, 0xEF8 bytes), so

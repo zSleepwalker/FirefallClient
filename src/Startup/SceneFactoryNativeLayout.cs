@@ -102,8 +102,10 @@ public static class SceneFactoryNativeLayout
     public const string SceneDefaultCubeTexturePath = "engine/textures/default_cube.dds";
     public const int SceneRegistryFullMessageVirtualAddress = 0x1BEE208;
     public const string SceneRegistryFullMessage = "Too many scenes were allocated.  Max is %i\n";
-    public const int RenderApiShutdownResetFileOffset = 0xED196B;
-    public const int RenderApiShutdownDeleteFileOffset = 0xED194C;
+    public const int RenderApiInitFailureRollbackStartFileOffset = 0xED194C;
+    public const int RenderApiInitFailureTexturePlaceholderStoreFileOffset = 0xED1952;
+    public const int RenderApiInitFailureApiSlotZeroCallFileOffset = 0xED1964;
+    public const int RenderApiInitFailureApiPlaceholderStoreFileOffset = 0xED196B;
     public const int RenderApiInitializeFileOffset = 0xED1650;
     public const int RenderApiInitializeVtableOffset = 0x34;
     public const int RenderApiFailedInitMessageVirtualAddress = 0x1BE934C;
@@ -115,6 +117,9 @@ public static class SceneFactoryNativeLayout
     public const int SceneRegistryTableVirtualAddress = 0x1EDACD8;
     public const int SceneRegistryCapacity = 32;
     public const int SceneRegistryIndexFieldOffset = 0x27C;
+    public const int SceneRegistryScanFileOffset = 0xF104B0;
+    public const int SceneRegistryTableEntryStoreFileOffset = 0xF104C2;
+    public const int SceneRegistryIndexStoreFileOffset = 0xF104C9;
     public const int TfWorldInitializeFileOffset = 0x64B460;
     public const int TfWorldScenePointerOffset = 0x14;
     public const int OtherFactoryCallerFileOffset = 0x9B2D1A;

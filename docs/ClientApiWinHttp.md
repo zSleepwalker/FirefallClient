@@ -5,6 +5,13 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 20: ClientApi URL lookup and host-suffix fallback
 
 ## Observed
+- Active-binary evidence in this round is from `FirefallClient.exe`
+  (40,197,848 bytes; SHA256
+  `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+  The `0xBCxxxx` addresses below are direct flat-IDB coordinates/file
+  offsets; for `.text`, the corresponding PE VA is the coordinate plus
+  `0x400C00`. Resolve data through its PE section mapping rather than
+  applying this `.text` conversion.
 - `0xBC1460` is called by request handler `0xBC1990`; it returns the input
   integer plus the selected global-tree entry's field at `+0x14`. It acquires
   the tree lock through import slots `0x1AC4284/0x1AC4278`, increments the
@@ -13,18 +20,25 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 - The first lookup uses key builder `0xBC1040`. On a miss, the routine scans
   the parsed host from its first `.` through later dots, forming suffixes
   starting with each dot (for example `.example.com`, then `.com`). It
-  lowercases each suffix before lookup. This fallback runs only for HTTP on
-  port 80 or HTTPS on port 443. The direct key is lowercased `host:port`,
-  formatted by `"%s:%d"` at VA `0x1C73534`. The tree search is an ordered
-  string search using `strcmp`.
+  lowercases each suffix before lookup. This fallback runs only for the
+  default-port cases selected by a 0/1 URL discriminator, with ports 80
+  and 443 respectively. Those discriminator values and ports are verified;
+  this bounded audit did not trace the discriminator's producer, so its
+  mapping to HTTP versus HTTPS is not established here. The direct key is
+  lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`
+  (raw `0x1872134`). The tree search is ordered; the comparison at `0xBC61C0`
+  is an inline NUL-terminated byte comparison, not a literal `strcmp` call.
 - The host-suffix behavior is modeled by
   `CaptureUrlHostPortLookupKey`, `CaptureDefaultPortHostSuffixLookupKeys`,
-  and `CaptureClientApiServerClockOffsetEntries`, covered by CompanionTools
-  cases for key normalization, default/non-default ports, case folding,
-  multiple labels, and missing hosts. `CaptureClientApiAdjustedTimestamp`
-  models the native 32-bit timestamp-plus-offset arithmetic. Sample guards
-  verify the direct key formatter, lookup order, `strchr` suffix path, and
-  direct/suffix value writes.
+  and `CaptureClientApiServerClockOffsetEntries`; CompanionTools model cases
+  use synthetic inputs for key normalization, default/non-default ports,
+  case folding, multiple labels, and missing hosts.
+  `CaptureClientApiAdjustedTimestamp` models the native 32-bit
+  timestamp-plus-offset arithmetic. Separately, CompanionTools contains
+  binary guards for the direct key formatter, lookup order, `strchr` suffix
+  path, and direct/suffix value writes, based on a different
+  `FirefallClient.exe.original` sample, not the active binary identified
+  above.
 - `0xBC1680`, called by `ClientApi_PumpRequestWorker` at `0xBC338D`, inserts
   or updates the direct `host:port` entry and, for default ports, the same
   suffix entries. The worker extracts the `"date"` response header and parses
@@ -34,35 +48,77 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   node field `+0x14`, an offset in seconds. Lookup `0xBC1460` adds the
   matching offset to the input timestamp; no match leaves the timestamp
   unchanged. `0xBC4CB0` returns an existing value slot or inserts a missing
-  key, and `0xBC7A10` performs balanced ordered-tree insertion. Sample-mapped
-  bytes/imports and CompanionTools guards confirm the date/clock-offset path.
+  key, and `0xBC7A10` performs balanced ordered-tree insertion. The previously
+  documented sample-mapped bytes/imports and CompanionTools guards for this
+  date/clock-offset path are from a different `FirefallClient.exe.original`,
+  not the active binary.
+
+Round 20 Ghidra evidence: lookup-function mapping
+`ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
+maps VA `0xFC2060` to raw `0xBC1460`; the earlier report's VA `0xFC1460`
+maps instead to raw `0xBC0860`
+(`ev_a3b924126b652ad72aa391851c56acae5ea83b1d37796c1bc2e3e935ca1fe45a`).
+The string mapping for VA `0x1C73534` to raw `0x1872134` is
+`ev_c3fe3743d35b8e9de6b059d76ec5dc799505915531d8fccc327b859e605d4521`;
+the lookup-function and pseudocode records are
+`ev_e36b497c53759c76d585165d52dcdaeac5f06434ad0b50b668692a34b4f501e7`
+and `ev_78db2b6c1a8fa84c68662281982478bff42d03f7da40bce13f00b740eed6a03c`.
+The separate round-20 report had no REA/IDA access: its raw-byte notes are
+supporting observations, but its incorrect PE coordinate is not used. These
+are static observations, not runtime provider verification or outcomes;
+indirect-call and API return outcomes were not established.
 
 ## Unresolved
 - The application policy for the learned server clock correction, including
-  how long entries persist and when they are invalidated, is unknown. IDA's
-  string read at `0x1C73534` disagreed with the PE-section-mapped sample bytes,
-  so prefer the latter for data addresses.
-  Earlier attempted mapping of these `0xBCxxxx` code addresses using the
-  unrelated `+0x400C00` scheme was incorrect; analyze them at their direct
-  IDA addresses.
+  how long entries persist and when they are invalidated, is unknown. The
+  PE-section-mapped string at VA `0x1C73534` is at raw `0x1872134`; a flat IDA
+  read at raw `0x1C73534` instead returns unrelated text, so continue to use
+  PE section mapping for data addresses.
 
 # Round 21: ClientApi adjusted-time query field
 
 ## Observed
-- Request handler `0xBC1990` passes the timestamp returned by `0xBC1460` as
-  the last argument to builder `0x12E4100`. In that builder the value is
-  formatted as the unsigned `tc` field in the inner request query.
+- The active sample pinned in Round 20 was independently hash-verified by the
+  auditor before and after this analysis. In request handler `0xBC1990`,
+  `0xBC1460` is called at raw `0xBC1A18`. Its return is pushed at
+  `0xBC1A3F` and remains on the stack across an intervening indirect call
+  through `[eax+0x0c]`; it becomes builder `0x12E4100`'s `[ebp+0x1C]`
+  argument, formatted as `tc`. The indirect call's return is pushed at
+  `0xBC1A61` as builder argument `[ebp+0x18]`, which is used in the `hbody`
+  preparation path, not as `tc`.
+- Builder `0x12E4100` formats its `tc` argument as the unsigned `tc` field
+  in the inner request query.
 - PE-mapped sample VA `0x1C57568` contains
   `ver=%d&tc=%u&nonce=%04x%04x%04x%04x&uid=%s&host=%s&path=%s&hbody=%s&cid=%llu`.
   The version argument is fixed at `2`; four calls to imported `rand()` supply
   nonce values truncated to 16 bits and rendered as four-digit lowercase hex;
   the named string fields are supplied in the order `uid`, `host`, `path`, and
   `hbody`; the `cid` conversion consumes a 64-bit unsigned value from two
-  adjacent object words.
+  adjacent object words. The three other string inputs pass through raw
+  helper `0x12E4810`. The local `hbody` value is prepared through the call
+  chain `0x12EE8F0` -> `0x12EE980` -> `0x12EE800`: `0x12EE8F0` processes
+  input, `0x12EE980` retrieves a 20-byte digest, and `0x12EE800` converts it
+  to lowercase hexadecimal. The hash algorithm and the input's meaning were
+  not established in this bounded pass.
 - Builder `0x12E4100` then wraps the inner query as the middle `%s` in
   `"Red5 %s %s %s"` at VA `0x1C576D0`; the other two fields are separately
-  constructed strings. `CaptureClientApiRequestQuery` models the inner query.
-  The sample-backed CompanionTools checks cover the format and `rand` import.
+  constructed strings. `CaptureClientApiRequestQuery` is a formatting
+  projection over supplied strings and omits the native string-preparation
+  path. CompanionTools contains synthetic-input checks for this projection
+  and separate binary guards based on a different `FirefallClient.exe.original`
+  sample, not the active sample.
+
+Round 21 Ghidra evidence: builder VA `0x16E4D00` to raw `0x12E4100`
+(`ev_16c1f9699cc3ad54735a692b25f01839956435e85df9ad16e17e3ff59ea5913b`);
+format-string mappings to raw `0x1856168` and `0x18562D0`
+(`ev_4c2c8afd0a0cdf7914d95d0b17248ca937c4d96e646129b4f4302471f3d9eab0`,
+`ev_946440188300e270d0064c8ba755227d49ee090f0d8b50141f221746f32e4982`);
+and formatter-callsite VA `0x16E4F99` to raw `0x12E4399`
+(`ev_c772ac69df708c62f92be36f26af6fee1477dacf0393bf912abaa7b5677c0b57`).
+The raw string reads confirm the query and wrapper formats; the flat IDB does
+not resolve those PE VAs as string addresses, so use the mapped file offsets.
+The agents' reports lacked REA/IDA access and are supporting static observations,
+not live-provider verification. The target was not executed or modified.
 
 ## Unresolved
 - The native text encoding and semantic roles of several string/ID fields
@@ -71,42 +127,97 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 22: ClientApi request signatures
 
 ## Observed
-- Builder `0x12E4100` applies the CryptoAPI SHA-1 construction to the inner
-  query twice, with separate keys from object fields at `+0x3C` and `+0x40`.
-  The helper at `0x12EEAD0` hashes keys longer than 64 bytes, zero-pads the
-  key block, and hashes its XOR-with-`0x36` inner pad. `0x12EECF0` appends the
-  query bytes. `0x12EED70` completes the inner SHA-1 digest, hashes the
-  key-block XOR `0x5C` plus that digest, and obtains the outer digest.
+- Code coordinates in this round are flat IDA/raw file offsets. The hex table
+  operand is PE VA `0x1C58590`, which maps to raw `0x1857190`; the mapped bytes
+  are `0123456789abcdef`.
+- Builder `0x12E4100` enters a CryptoAPI SHA-1 construction using the key
+  pointer at object `+0x3C`; a null pointer is replaced with the empty-string
+  buffer and length zero before the helper call. The helper reports a null or
+  shorter-than-eight-byte key, but whether that reporter returns is unknown.
+  It enters a second construction using `+0x40` only when that pointer is
+  nonnull and its measured length is nonzero. Otherwise, the second digest
+  buffer remains initialized empty and is passed as the third `%s` field.
+  Import evidence identifies `CryptCreateHash`, `CryptHashData`,
+  `CryptGetHashParam`, and `CryptDestroyHash`; the hash-algorithm argument is
+  `0x8004` (CALG_SHA1). Helper `0x12EEAD0` reduces keys longer than 64 bytes
+  to the 20-byte hash, zero-pads the key block, then hashes its XOR-with-`0x36`
+  inner pad. `0x12EECF0` appends the query bytes. `0x12EED70` completes the
+  inner SHA-1 digest, hashes the key-block XOR `0x5C` plus that digest, and
+  obtains the outer digest.
 - `0x12EE800` converts each 20-byte digest to 40 lowercase hexadecimal
   characters using the table at VA `0x1C58590`. The two strings become the
   first and third fields of `"Red5 %s %s %s"`, surrounding the query.
-  `CaptureClientApiRequestSignature` models the byte-level HMAC-SHA1 and
-  lowercase-hex conversion; a known-vector test and sample import/table guards
-  cover the model.
+  `CaptureClientApiRequestSignature` models byte-level HMAC-SHA1 and
+  lowercase-hex conversion. Its known-vector test uses synthetic inputs; the
+  import/table guards inspect the separate `FirefallClient.exe.original`,
+  not the pinned active executable.
+
+Round 22 Ghidra evidence: builder VA `0x16E4D00` / raw `0x12E4100`
+(`ev_9c0e9cab8fa02018bc337df06097ae7e6117ea460a87914cc9869f056099840a`)
+and builder pseudocode
+(`ev_24b2e241c44ed080889d8cfb540d403f9e3ef173ffad58761f542e932bb856e7`).
+Helper mappings: VA `0x16EF6D0` / raw `0x12EEAD0`
+(`ev_87bf026e43868381530d09562854dc83f52204b5171e45f95b8e9edb21c2d0a6`),
+VA `0x16EF8F0` / raw `0x12EECF0`
+(`ev_c42ff01a46bd54eb0de9f82b46f739e6145d80ca65fbebc38bee6c252727ef9b`),
+VA `0x16EF970` / raw `0x12EED70`
+(`ev_753f3aaceb25455eb6a51e75ba5701ebb7bf7ec8568ebbed56e329b0da315449`),
+and VA `0x16EF400` / raw `0x12EE800`
+(`ev_b689500f0d9b300bb72621f478c0bbb3301ec7583bdb1fdb901fd7389cf88269`).
+Active-file import Evidence
+`ev_1f7b34da09dc9c75fc4db724dfad1842e2be8b52ef85512a67e28a98213b8e09`
+identifies ADVAPI32 imports at VAs `0x1AC4038`, `0x1AC402C`, `0x1AC4010`,
+and `0x1AC4030`; table mapping Evidence
+`ev_819cfd05cf3e3f9ccababf10a43e7298883a80fef0a3dc252ba8265c990ac003`
+maps VA `0x1C58590` to raw `0x1857190`. These records support static
+construction and coordinate claims, not runtime key values or outcomes.
 
 ## Unresolved
-- The source and semantics of both signing keys, including whether either can
-  be absent, and the native text encoding used when hashing the query remain
-  unresolved.
+- Runtime sources and semantics of both signing keys, whether the `+0x3C`
+  empty/short-key path is reached, whether its diagnostic returns, and the
+  native text encoding used when hashing the query remain unresolved. The
+  `+0x40` second construction is explicitly gated by a nonnull pointer and
+  nonzero measured length; its runtime source remains unknown.
 
 # Round 25: ClientApi signature header key
 
 ## Observed
-- `0xBC1990` inserts the string produced by `0x12E4100` into the request map
-  at `this+0x20` using key VA `0x1BB5328`. The PE-mapped sample string is
-  `"X-Red5-Signature"`, now modeled as
-  `ClientApiRequestSignatureHeaderName`.
+- Active-sample Ghidra pseudocode and assembly for VA `0xFC2590` (raw
+  `0xBC1990` under the repository's `.text` mapping) show the request value
+  being built by `0x16E4D00`, key VA `0x1BB5328` passed to the string helper,
+  and a map lookup/insert using the head at `this+0x20`. The returned value
+  slot is conditionally replaced with the new signature. Ghidra's source
+  mapping places the key bytes at raw file offset `0x017B3F28`, where the
+  literal is `"X-Red5-Signature"`; it is modeled as
+  `ClientApiRequestSignatureHeaderName`. Evidence:
+  `ev_9209cc2e507772fe2f38e5c16bc209f4b63be89ca8f8178a32f460fb2e1abf2d`,
+  `ev_372434fcd356e70b2347ca8acd045ef197b5cf6f3cecb1575d7006ce970c7a8c`,
+  `ev_235273ce9f1ec65afe5632d37560a4859f96ee609440c08be46e15122e506c68`,
+  and `ev_c7ca3bed052a06c88b23d76d672e9fc0af3acb77afe13d18f6033397ed4315e4`.
 - The header-shaped key supports interpreting the signed query as an HTTP
-  request header. `ClientApi_PumpRequestWorker` traverses a name/value tree,
-  formats each pair as `"%s: %s\r\n"`, and calls
-  `WinHttpAddRequestHeaders`; a separate call adds the `Content-Type` header.
-  `CaptureClientApiRequestHeaderLine` models the map-entry format, and
-  CompanionTools checks the native format, imports, and both worker callsites.
+  request header. Coordinator Ghidra confirms
+  `ClientApi_PumpRequestWorker` calls through slot `0x1AC4CF4` at worker VAs
+  `0xFC3C69` and `0xFC3D7E`
+  (`ev_ad69c04b9939bd921e7b35a9a97d30ba707573a0be403fb30bdc8b0404e9bce3`,
+  `ev_942fc070a17de6c6dcc80284beeb04a6c547db8ddba294cad9987c9270c0c904`).
+  The pinned PE import table identifies the slot as
+  `WINHTTP.dll!WinHttpAddRequestHeaders` (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`),
+  and Ghidra's string inventory identifies VA `0x1C736C8` as
+  `"%s: %s\r\n"` (`ev_3ed3f8b5d41a5f9356f8c4cd7ed6644831719443b10e96ca3ae8ec2f3cc7dd8d`).
+  The agent's bounded local observations and the CompanionTools binary
+  guards independently describe both worker callsites, but those guards load
+  `FirefallClient.exe.original`, not the pinned active sample.
+  `CaptureClientApiRequestHeaderLine` models the map-entry format.
+
+The supporting MAI Code 2 Flash report had no REA/Ghidra/IDA access and ran no
+tests, so its byte observations are not provider verification. The coordinator's
+cited Ghidra and PE-import records above are the active-sample cross-checks.
 
 ## Unresolved
 - The worker tree's precise relation to the map object at `request+0x20` is
   inferred from the matching name/value layout and store path; a full request
-  object type has not been reconstructed.
+  object type has not been reconstructed. Runtime header submission and
+  callback/network outcomes were not observed.
 
 # Round 26: ClientApi request timer defaults
 
@@ -115,16 +226,21 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   `timeGetTime` at `0xBC1367` and writes the returned 32-bit tick at request
   offset `+0x68`. It then decrements EAX and writes that value to offsets
   `+0x6C`, `+0x70`, and `+0x74` (`0xBC136D` through `0xBC1377`).
-- The sample is
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`.
-  Its PE-mapped code VA for IDA `0xBC1367` is `0x00FC1F67` under the already
-  validated `raw + 0x400C00` code mapping. Bytes there are
-  `FF 15 24 4D AC 01 89 47 68 48 89 47 6C 89 47 70 89 47 74`, confirming the
-  import call and four destination offsets. The IAT slot `0x1AC4D24` resolves
-  to `WINMM.dll!timeGetTime`.
+- Ghidra assembly for the pinned active sample confirms the call at VA
+  `0xFC1F67`, the `+0x68` store, `DEC EAX`, and all three predecessor stores
+  (`ev_41c90663b7cac5dbdf8a247a9bf9f1944a971a593861b6fa9d1be04405175afe`).
+  Active PE import Evidence identifies IAT slot `0x1AC4D24` as
+  `WINMM.dll!timeGetTime`
+  (`ev_69cb517e3682b1474c16471eb457fa2e257ed48d34631bd96e217e36c4e7443a`).
+  A paired local static comparison reports the same bounded call/store bytes
+  in `FirefallClient.exe.original`; its distinct SHA-256 is
+  `e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`,
+  while the pinned active target is
+  `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
 - `ClientApiRequestTimerDefaults` models the tick and its predecessor with
   unsigned 32-bit wraparound. CompanionTools covers both ordinary and zero
-  tick behavior and checks the sample import and instruction bytes.
+  tick behavior; its binary assertion loads `.original`, not the pinned active
+  target. These checks were inspected but not run during this audit.
 
 ## Interpretation and unresolved details
 - The initialized fields likely participate in request timeout/elapsed-time
@@ -140,18 +256,28 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   the tracker at `0xBC4503`, then calls the import at `0xBC4508` and stores the
   result at request `+0x6C` (`0xBC4512`).
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) calls the `WinHttpOpenRequest`
-  thunk at `0xBC2DB7` when a URL is available, then calls `timeGetTime` at
-  `0xBC2DD5` and stores the result at request `+0x70` (`0xBC2DE1`). When no URL
+  IAT at `0xBC2DB7` when a URL is available. The worker loads the
+  `timeGetTime` IAT entry into a stack-local function pointer at `0xBC2B9D`;
+  both URL branches converge on an indirect call through that pointer at
+  `0xBC2DD5` and store the result at request `+0x70` (`0xBC2DE1`). When no URL
   is available, the branch still samples the tick before the handle check.
 - In the worker's response-completion path, after response processing and
   immediately before acquiring the request callback pair, it samples the same
-  import at `0xBC37C9` and stores the result at request `+0x74` (`0xBC37D5`).
-- The sample is
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`.
-  The validated code-VA mapping is `IDA address + 0x400C00`. The byte stores
-  are `89 46 6C` at mapped VA `0xFC5112`, `89 41 70` at `0xFC39E1`, and
-  `89 41 74` at `0xFC43D5`. CompanionTools checks these stores in addition to
-  the reset initialization and import identity.
+  stack-local pointer at `0xBC37C9` and stores the result at request `+0x74`
+  (`0xBC37D5`).
+- Ghidra assembly for the pinned active executable confirms the dispatch call
+  order (request-link helper, `timeGetTime` IAT call, then `+0x6C` store), the
+  worker's indirect tick calls and `+0x70` store, and the completion tick call
+  and `+0x74` store (`ev_634946e8c003fa34bfa71ae7f69f6ee18620ce7c5853a6b4fbf902a599a20327`,
+  `ev_3a6b5d1d001a18dc73b075bf4b909a2aef61c6c6cb52a125b32198e06d09dd77`).
+  Active PE import Evidence confirms `WINMM.dll!timeGetTime`,
+  `WINHTTP.dll!WinHttpOpenRequest`, and `WINHTTP.dll!WinHttpCloseHandle`
+  (`ev_69cb517e3682b1474c16471eb457fa2e257ed48d34631bd96e217e36c4e7443a`).
+  A paired local static comparison reports the same bounded lifecycle bytes
+  and import identities in `.original`; its identity remains distinct from
+  the active target. CompanionTools loads `.original` and checks the reset
+  sequence and three lifecycle store bytes, but not the lifecycle call/branch
+  instructions. Those assertions were inspected but not run during this audit.
 
 ## Interpretation and unresolved details
 - The stores provide request tracking, open-branch, and pre-callback tick
@@ -161,29 +287,42 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 28: ClientApi WinHTTP callback close transitions
 
 ## Observed
-- `ClientApi_WinHttpStatusCallback` at IDA address `0xBC26E0` first checks
-  that callback handle `a1` equals the handle in its context at `a2+0`.
-- For status `0x800`, the callback sets the response-kind word at
-  `*(a2+0x18)+8` to 3 only when that field is zero, clears the context handle,
-  and, when context byte `+0x11` is set, invokes the object at `a2+0x18` with
-  argument 1 and clears that pointer before releasing the callback context.
+- Coordinator Ghidra pseudocode and assembly for the pinned active sample
+  (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+  identify VA `0xFC32E0` as the callback (`0xBC26E0` under the repository's
+  `.text` mapping). It compares the callback handle with the context handle;
+  a mismatch reports a diagnostic and then continues. For status `0x800`,
+  VA `0xFC331D` sets response-kind at context `+0x18`, offset `+8`, to 3 only
+  when zero; VA `0xFC3328` clears the context handle. When byte `+0x11` is set,
+  the callback invokes the object at `+0x18` with argument 1 only when it is
+  nonnull, clears that pointer, then calls the cleanup helper at VA
+  `0xFC3346`. The helper target is VA `0x16C9960`; although Ghidra flags the
+  call as no-return, the helper has a static return epilogue at raw
+  `0x12C9458–0x12C945B`. Runtime return behavior remains unknown. Evidence:
+  `ev_e5db79123e4ad4b8c62482336646f0fec00bfe8a1a3838c8020accfd8526e0c8`,
+  `ev_fa2b34801d3cd000b54c5f6ba0baf7c9b0dbc2fa529c6a9f3e7ee8c73b15a302`,
+  `ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`.
 - For other statuses, dispatch is skipped once context `+0x14` is nonzero.
-  Otherwise it calls `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`). A nonzero
-  return is saved to context `+0x14` if still empty, response kind is set to 4
-  only if unset, and the callback closes `a1` through the IAT slot at
-  `0x1AC4CF8`, resolved as `WINHTTP.dll!WinHttpCloseHandle`.
-- In the sample
-  `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`,
-  IDA `0xBC26E0` maps to code VA `0x00FC32E0` under `IDA + 0x400C00`. The
-  comparison for status `0x800` is at `0xFC330C`; the response-kind 3 and
-  handle-clear stores are at `0xFC331D` and `0xFC3328`. Response-kind 4 and
-  the indirect close call are at `0xFC337D` and `0xFC3385`. CompanionTools
-  checks these instructions and the import slot.
+  Otherwise the callback calls dispatcher VA `0xFC29A0` (`0xBC1DA0` under
+  the same mapping). A nonzero result is saved to context `+0x14` if still
+  empty, response kind is set to 4 only if unset, and the callback closes
+  the original handle through IAT slot `0x1AC4CF8`. The pinned PE import
+  table identifies that slot as `WINHTTP.dll!WinHttpCloseHandle`
+  (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`).
+  Ghidra pseudocode for the dispatcher is retained as
+  `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`;
+  it exposes several status branches but does not complete the status map.
+- The previous bounded local audit of
+  `FirefallClient.exe.original` reported the same callback store/call
+  addresses, and CompanionTools checks those instructions and the import
+  slot in `.original`. Those checks are not independent checks of the pinned
+  active file; the Ghidra evidence above is.
 
 ## Interpretation and unresolved details
 - The callback has explicit handle-closing and close-after-dispatch paths,
-  but the full status-code mapping in `ClientApi_DispatchWinHttpStatus` and
-  the meanings of response-kind values 3 and 4 have not been established.
+  and the status map has since been partially verified in Rounds 32 and 45.
+  The meanings of response-kind values 3 and 4 and runtime callback effects
+  remain unresolved.
 
 # Round 29: ClientApi response context layout
 
@@ -233,9 +372,10 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   reserved argument zero. At `0xBC31F8`, the worker pushes this context as
   the final `dwContext` argument to `WinHttpSendRequest` (`0x1AC4D10` resolves
   to `WINHTTP.dll!WinHttpSendRequest`).
-- `ClientApi_WinHttpStatusCallback` checks that the callback's handle equals
-  context `+0`, gates non-closing status dispatch on context `+0x14`, accesses
-  the response through `+0x18`, and tests byte `+0x11` on HANDLE_CLOSING.
+- `ClientApi_WinHttpStatusCallback` compares the callback's handle with
+  context `+0`; a mismatch logs a diagnostic but continues. It gates
+  non-closing status dispatch on context `+0x14`, accesses the response
+  through `+0x18`, and tests byte `+0x11` on HANDLE_CLOSING.
 - No nonzero write to byte `+0x11` was found in `ClientApi_PumpRequestWorker`;
   whether another path sets it and what ownership behavior it enables remain
   unresolved. Other context fields at `+4`, `+8`, `+0xC`, and `+0x10` are kept
@@ -473,15 +613,48 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   `GetLastError` and `ClientApi_WinHttpFailureHelper`; exact setup operation
   ownership remains unresolved.
 
-# Round 45: ClientApi empty response body
+# Round 45: ClientApi empty-body status correction
 
-- For `DATA_AVAILABLE`, the dispatcher reads the four-byte available count.
-  Zero skips capacity growth and `WinHttpReadData`, sets response kind 1 only
-  if unset, and returns terminal status. The callback then records its
-  completion result, preserves the already-set kind 1 (it writes kind 4 only
-  when the kind is zero), and closes the request handle. `LoginNetwork.md`
-  Round 30 and CompanionTools capture this empty-body path; the status length
-  is not validated before the DWORD read.
+- The empty-body terminal path is `READ_COMPLETE` (`0x80000`), not
+  `DATA_AVAILABLE` (`0x40000`). For `READ_COMPLETE`, argument 2 is the number
+  of bytes read. At VA `0xFC3023` / raw `0xBC2423`, zero skips body processing;
+  response kind `+8` is set to 1 only if unset, and VA `0xFC3039` explicitly
+  sets `EAX=1` before jumping to the epilogue at `0xFC2CCF`. This bypasses the
+  normal `EAX=0` assignment at `0xFC2CCD`. Evidence: dispatcher pseudocode
+  `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`
+  and assembly
+  `ev_ef7ae58f548660c6a2f4807e359cb3f73313b37102abefcd96229885f69f4aa1`.
+- For `DATA_AVAILABLE`, the dispatcher reads the available-byte DWORD at VA
+  `0xFC2FBC` / raw `0xBC23BC`, then reaches `WinHttpReadData` at VA
+  `0xFC2FF9` / raw `0xBC23F9` even when the count is zero. On API success it
+  jumps to the `EAX=0` path at `0xFC2CCD`; on API failure it calls the
+  `ClientApi_WinHttpFailureHelper` at `0xFC2840`. Thus a zero available count
+  does not itself set response kind 1 or produce the terminal return.
+- The callback tests the dispatch result at VA `0xFC3367` / raw `0xBC2767`.
+  The explicit `READ_COMPLETE` result 1 is stored at context `+0x14`; response
+  kind 4 is written only if the existing kind is zero, so the kind 1 set by
+  the dispatcher is preserved before the callback closes the handle. Callback
+  assembly Evidence is
+  `ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`.
+- On the `DATA_AVAILABLE` read-failure path, the dispatcher calls
+  `ClientApi_WinHttpFailureHelper` (`0xFC2840`) and jumps past the common
+  `EAX=0` assignment. The helper maps positive errors to
+  `0x80070000 | (error & 0xFFFF)`, preserves negative values, and maps other
+  nonnegative results to `0x80004005` (Evidence
+  `ev_7e5980dbd29e0c0ef8f43357fbe07df9364062d178e46c8382a2b4b547bde6f0`).
+  The epilogue helper at `0x176B896` compares ECX with the stack cookie and
+  returns without changing EAX on a match (assembly Evidence
+  `ev_c624ce936405950abe9acb7615747cc7a4f563a8252b16ac25c8fd5a80478b2b`),
+  preserving that error result for the callback.
+- The prior `LoginNetwork.md` Round 30 and CompanionTools assertions mislabeled
+  the `READ_COMPLETE` zero-length branch as `DATA_AVAILABLE`; those records
+  have been corrected. The `DATA_AVAILABLE` DWORD read is not preceded by a
+  payload-length check.
+- At the time of this correction, `CompanionTools.Checks --samples` reported
+  2,780 passed and 0 failed. Its binary assertions inspect
+  `FirefallClient.exe.original`, not the pinned active sample.
+
+Runtime API behavior and notification ordering are not observed.
 
 # Round 46: ClientApi WinHttpOpenRequest flags
 
@@ -497,10 +670,17 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 # Round 47: ClientApi route-worker timeout
 
 - `ClientApi_PumpRouteWorkers` at `0xBC3F80` pumps each worker. A nonzero
-  completion pointer at worker `+0x1C` bypasses timeout evaluation; otherwise
+  callback-context pointer at worker `+0x1C` bypasses timeout evaluation; otherwise
   it computes unsigned 64-bit elapsed microseconds from `timeGetTime()*1000`
   and the worker timestamp at `+0x28/+0x2C`. Elapsed time must be strictly
   greater than `0x07270E00` (120 seconds) to remove the worker.
+- A pinned-image trace ties `+0x1C` to the WinHTTP callback-context pointer;
+  its presence does not by itself prove request completion or success. The
+  route pump calls `0xBC2B30`, whose response-completion path contains a
+  guarded indirect interface call at `0xBC37FC`.
+- `ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling` projects
+  the presence and zero-handle gate only; it does not infer a successful
+  request or callback delivery.
 - Removal logs, swap-removes the array entry, calls
   `ClientApi_WorkerDetachCompletionOnTeardown` (`0xBC2890`), then destroys
   the worker. That helper marks callback-context byte `+0x11` if present,
@@ -516,7 +696,7 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
 
 - After pumping workers, `ClientApi_PumpRouteWorkers` considers appending one
   when tracker field `+0x20` is nonzero, the count of workers with nonzero
-  completion field `+0x1C` is at least the worker-array length, and that length
+  callback-context pointer `+0x1C` is at least the worker-array length, and that length
   is below `*(DWORD *)(*(DWORD *)(tracker + 0x28) + 0x24)`.
 - It allocates a `0x30`-byte worker, initializes it through `0xBC27A0`,
   appends it with dynamic-array helper `0xBC55C0`, and pumps it once through

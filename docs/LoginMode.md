@@ -36,12 +36,21 @@ were established; this is not a complete native struct definition.
 
 ## Initialization behavior
 
-Initialize loads `LoginUI.xml` through raw `0x30AF50`; failure logs
-`Couldn't load Login GUI` and returns false. It registers 15 named input
+Initialize passes `LoginUI.xml` to UI initialization/loading helper raw
+`0x30AF50`; if the helper returns zero, it logs `Couldn't load Login GUI`
+and returns false. This does not identify a unique failure cause. It registers 15 named input
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
 `ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
-registers that context on the global layer stack and shutdown unregisters it.
+At raw `0x6382AA`, Initialize passes that context to the global layer-stack
+add helper; its constructor sets context index 9, which the helper uses to
+select a slot. Shutdown requests removal; the removal helper checks that the
+context's index is at most 10 and that the indexed global entry is the same
+pointer before removing it.
+
+A pinned-image trace also found that a failed background-picker call reaches
+the same `Couldn't load Login GUI` log and false-return path. The initializer
+does not branch on the results of the 15 action-binding calls in that trace.
 
 The initializer reads `Development/ConsoleMacro` and may set it through a
 configuration callback. In the demo path, if both `Demo/DemoMode` and
@@ -52,12 +61,20 @@ deletion.
 
 The login zone object is loaded from `this+0x10`; inability to load the login
 screen zone logs `Unable to load Login screen Zone` but is not fatal. A later
-scene-picker call at raw `0x639840` is fatal if it cannot choose a background.
+scene-picker call at raw `0x639840` returning false takes the initializer's
+failure path.
 The picker gathers candidates using `Development/InstallDir` plus fallbacks,
 seeds `rand()` once, selects a background entry from a 0x68-stride table at
 VA `0x1DFAEF0`, and references
 `gui/components/LoginUI/LoginBackground/title%02i.dds` and `fade`. The table
 entry semantics and exact candidate-key behavior remain unresolved.
+If the candidate count is zero, the picker calls a diagnostic and then, if it
+returns normally, reaches `div esi` with a zero divisor at raw `0x63996B`;
+it does not explicitly return false for that condition. Whether the diagnostic
+returns and how an exception is handled remain unknown.
+The indirect cell at VA `0x1C15EA0` initially points to raw `0x12C2BC0`,
+which forwards to formatted-assert helper `0x12C38E0`; both have normal
+return paths. Runtime replacement and non-normal outcomes remain unknown.
 
 If a global flag is set, initialization assigns 30 to a global `+0x168` value;
 shutdown clears it. The initializer also ensures a cvar at VA `0x1E742C0` is
@@ -86,16 +103,27 @@ translating their PE VAs through `BinaryLayout.md`:
 | `+0xA00` | `0xA3DE70` | `0x63D270` | Zone-list response |
 
 The target immediates are initialized at constructor raw offsets `0x636743`,
-`0x6367C2`, and `0x63684C`; each matching object is then retained in the Login
-member through the same reference-counted wrapper helper. This directly ties
+`0x6367C2`, and `0x63684C`; the helper creates a new control block for each
+zeroed Login member pair, initializing its strong and weak counts to one.
+This statically ties
 the callback objects to their handlers. `Login_QueueLoginRequest` at raw
 `0x63B550` copies the first callback/member pair at `+0x9D8/+0x9DC` into
 offsets `+0x50/+0x54` of a newly allocated `0x78`-byte request object, sets
 that object's type field at `+8` to 2, and submits it through the global
 request manager. The Login object uses `+0x9E0` as an in-flight guard and
 records the caller's option byte at `+0x9E2` after successful submission.
-Thus the login request carries the Login-response callback. The exact runtime
-handler dispatch is now traced through the shared request worker below.
+The builder returns false if the guard is nonzero, the `clientapi_host`
+lookup is null or empty, or submission is rejected. Pending and missing-host
+diagnostics are conditional; rejected submission calls the request's first
+virtual slot before logging. The guard is an ordinary byte check, not by
+itself evidence of a concurrency-safe single-flight guarantee. The
+allocation-failure contract is unresolved.
+The response handler clears `+0x9E0` at raw `0x63C20D`, after its event
+dispatch. A bounded static control-flow traversal, including its jump-table
+targets, found that ordinary paths reaching the normal return pass through
+that clear; exceptions and reentrant behavior are not established.
+Thus the login request carries the Login-response callback. The static
+handler-dispatch path is traced through the shared request worker below.
 The other two wrappers' request attachment sites are also identified.
 
 All three request paths allocate `0x78` bytes, initialize the object through
@@ -112,8 +140,8 @@ The request-type DWORD at `+8` selects the WinHTTP verb in worker `0xBC2B30`:
 Character refresh returns without submitting when Login `+0x9F0` is
 nonzero. It sets that byte to 1 only when submission succeeds. Failure
 destroys the request and logs `Unable to queue refresh characters request
-to %s`. The pair copy explicitly retains the source control block and
-releases the previous destination control block.
+to %s`. The pair copy increments the source control block's weak count and
+releases the previous destination weak reference.
 
 The zone-list construction lies in the state dispatcher at `0x63E390`,
 which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
@@ -137,15 +165,112 @@ stored response-handler address. The response pointer already on the stack
 is preserved across the tail call.
 
 The login-response handler has a bounded retry branch: after clearing the
-response-in-progress byte at `+0x9E1`, it retries only when the request's
-option byte at `+0x9E2` is nonzero and the response contains nonempty text.
+response-in-progress byte at `+0x9E1`, it retries only when the Login
+member `+0x9E2`, which records the submission option, is nonzero and the
+response contains nonempty text.
 It decrements the counter at `+0x9E4`, initialized to 3 by the constructor.
 If the decremented value remains positive, it waits 500 ms and calls
 `Login_StartAutoLogin` again; otherwise it routes the response text through
 the shared error/display path. The interactive request path at `0x6411A0`
 passes option 0, while the auto-login path passes option 1. This describes the
 observed retry gate, not the meaning or completeness of the server error
-classification.
+classification. If the auto-login helper successfully submits a request,
+the builder stores option 1 at `+0x9E2`, but the original response handler
+clears that byte at raw `0x63C4C6` after the helper returns. Therefore the
+counter alone does not establish a repeated retry loop: absent an intervening
+writer, a later response sees the option cleared. A separate Login Update
+path can call the auto-login helper at raw `0x638C12` under additional gates;
+if it runs after the clear and its request is accepted, the builder can set
+the option again. The helper also has paths that bypass submission, and it
+sets its own success byte after the builder call without checking that call's
+result. Timing, other writers, concurrency and reentrancy remain unresolved.
+
+On the inspected Update path, the call at raw `0x638C12` requires Login
+`+0x1C` to be zero, Login byte `+0xA4C` nonzero, byte `+0x34` of the
+object at Login `+0x24` zero, global byte VA `0x1E4B0B0` zero, and a
+nonzero result from raw `0x63DDC0`. That helper accepts either a nonzero
+slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
+on the object at VA `0x1E46774`, nonempty shared text at VA `0x1E4B2DC`, or nonzero
+byte at VA `0x1E4B2E1`; their meanings remain unknown. The Login
+constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
+under application-object gates, then tail-call auto-login if the nested
+`+0x34` byte is zero. The application DWORD at `+0xA4C` is a distinct
+field. The bounded writer search does not exclude other or indirect writes.
+At raw `0x63DE10`, the gate returns unless Login byte `+0xA4C` is zero,
+App byte `+0xA45` is nonzero and App DWORD `+0xA4C` is nonzero. After
+setting the Login byte, it reads the `+0x34` byte of the object at Login
+`+0x24` under its critical section; a nonzero byte returns, while zero
+tail-jumps to raw `0x63DE80`. Neither local exit clears the Login byte.
+The object pointer has no local null check. The constructor calls this
+gate at raw `0x636AB0`; raw `0x63B537` is another direct tail jump, after
+logging branches which all continue to the gate. Indirect callers and
+runtime ordering remain unknown.
+Helper `0x63DE80` is also called directly by Update at `0x638C12` and by
+the response-retry path at `0x63C480`; it does not itself retest the App
+gates. It selects among ticket, Youxi, 369 and cached/reboot inputs. A
+selected provider's setup failure does not fall through to a later provider.
+On successful credential setup it calls request builder `0x63B550` and
+returns true without testing that builder's result. The return therefore
+does not prove request acceptance or successful login; the response-retry
+caller ignores it. Provider and request-manager side effects and runtime
+selection remain unknown.
+Provider errors can reach raw `0x63E1E0`, which may select replacement text
+and calls App raw `0x30BEF0` with a nonnull selected-or-empty pointer and
+zero as its second argument. On normal return, that path forwards the text
+to the conditional logger and App `+4` string helper, skips the `App+8`
+store, then invokes raw `0x30BFE0` with `"login"`. When the global guard is
+clear, the latter calls raw `0x48E8B0` with `"shutdown"`, `"login"`, and
+App `+4` text, then sets global byte VA `0x1E4B0B0`. Indirect calls,
+non-returning assertions, runtime values and external effects are unknown.
+Under additional precheck, host, URL and request-manager gates, raw
+`0x48E8B0` builds a ClientApi request for
+`%s/api/v1/client_event`: the observed inputs select event `"Event"`,
+action `"shutdown"`, message from App `+4`, and source `"login"`. It
+attempts to submit the request through raw `0x49AEF0`; a rejected request
+is destroyed on the inspected normal path. This is a conditional submission
+attempt, not proof of network transmission or server receipt.
+An earlier alternate path tests a context's `+0x820` pointer and `+0xC == 7`
+at raw `0x48FB40`. If both pass and its helpers return normally, raw
+`0x498230` returns a nonzero local-buffer length; the caller then skips the
+normal request construction. That return does not test the downstream
+`0xBD3B20` call's result or prove delivery. Assertions and indirect effects
+remain unresolved.
+In raw `0x498230`, the serializer's `+0x1C` points to a local wrapper.
+The reserve path at raw `0x12ED9B0` sets the serializer's cursor and base
+to the wrapper's backing data, and the parser writes into that allocation.
+Finalizer raw `0x12ED900` computes cursor minus base and resizes the wrapper.
+On the selector-1 fragment path, raw `0xBD3D7B` calls `0x12CB8C0` to
+assign the backing reference to a fragment wrapper; raw `0x12CC447–0x12CC453`
+increments a nonnull owner's reference count. Fragments are queued through
+raw `0xBE47C0`; this is shared-reference retention, not proof of a payload
+copy or socket send. The indirect switch at `0xBD3C12` uses absolute VA
+entries; selector 1 targets raw `0xBD3C3C`. Later processing and delivery
+remain unknown.
+On the inspected App constructor path, a WORD zero store clears App `+0xA45`
+and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
+routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
+both fields being zero. App initialization can pass `App+0xA48` to an
+insertion path at raw `0x307F51`; through `0x310410` and `0x31D720`, the
+empty-container insertion branch reaches `0x31E930`, which increments the
+element's `+4` at `0x31E962–0x31E963`. Thus that conditional path can make
+App DWORD `+0xA4C` nonzero. Its use as a container count is inferred;
+whether insertion occurs before Login initialization, other writers and
+runtime ordering remain unknown.
+In the traced initialization path, conditional registry enumeration opens
+the `Operator` subkey under a parent selected from App `+0xC54`, then queries
+enumerated values. Successful type-1 (`REG_SZ`) results feed the map insertion
+path. An exact key match reuses the existing payload and assigns the new
+value without incrementing the count. The loop is bounded at 1,000 indices;
+`ERROR_MORE_DATA` skips an index rather than retrying with a larger buffer.
+The configuration predicate, registry contents and actual insertions remain
+unobserved.
+The predicate looks up `[Operator] ReadRegistryCache` through App `+0xA6C`,
+not the map at `+0xA48`. A null lookup takes the caller's default of
+proceeding toward registry enumeration. A nonnull value is converted with
+a false fallback; empty or unrecognized text therefore skips enumeration.
+The lookup consults a linked configuration object when the local section is
+absent, not when the section exists but the key is missing. Runtime contents
+remain unknown.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
@@ -165,20 +290,22 @@ as `WINHTTP.dll!WinHttpOpenRequest`, called at raw `0xBC2DB7`, and
 
 At `0xBC2C81`, the worker reads request `+8`, subtracts 2, and uses an
 unsigned bound check against 3. Its four-case table VA `0xFC44C0`
-(raw `.text` `0xBC38C0`) selects UTF-16 verb literals POST, PUT, DELETE,
-HEAD for types 2, 3, 4, 5. All other values take GET, including type 1.
+(raw `.text` `0xBC38C0`) contains absolute VAs of code blocks, which load
+UTF-16 verb literals POST, PUT, DELETE, HEAD for types 2, 3, 4, 5.
+All other values take GET, including type 1.
 The chosen literal is pushed as `WinHttpOpenRequest`'s verb argument.
 `ClientApiRequestNativeLayout.ResolveHttpMethod` reconstructs this mapping,
 including the native default, without sending any request.
 
 The bounded completion path is directly visible in instructions:
 
-1. Worker `+0x1C` must hold a completion pointer. At `0xBC32B5` its
+1. Worker `+0x1C` must hold a callback-context pointer. At `0xBC32B5` its
    request-handle DWORD at `+0` must be zero; otherwise the worker returns without delivery.
-   The completed pointer is detached from worker `+0x1C`.
+   The context is detached from worker `+0x1C` at `0xBC32BE` before later
+   response handling; this path can also precede retry handling.
 2. Completion `+0x18` holds a `0x20`-byte response object; response `+4`
    holds the associated request. The response reset at `0xBC11D0` clears
-   `+4`, initializes result kind `+8` to 1 and status word `+0x0C` to zero,
+   `+4`, initializes result kind `+8` to 1 and status DWORD `+0x0C` to zero,
    clears its metadata tree at `+0x10/+0x14`, and resets text fields
    `+0x18/+0x1C`. Their complete semantic meanings remain unresolved.
 3. After status handling, raw `0xBC37DF` adds `0x50` to the request pointer.
@@ -199,13 +326,14 @@ The bounded completion path is directly visible in instructions:
 
 This establishes manager-to-wrapper-to-handler delivery for the attached
 callbacks, with a live-owner gate. Completion signaling is now established
-below; all retry/error branches, thread affinity, and full wire representations
+below; remaining untraced retry/error branches, thread affinity, and full wire representations
 remain incomplete.
 
 ### WinHTTP completion signaling
 
 The completion record is `0x1C` bytes. Its `+0` is a **live WinHTTP request
-handle**, not a boolean state; `+0x14` is an internal status-dispatch result,
+handle**, not a boolean state; `+0x14` is an internal result/error field
+written by callback dispatch and worker-side error handling,
 and `+0x18` is the response pointer. The worker allocates it at `0xBC2D10`,
 associates the response at `0xBC2D47`, stores the `WinHttpOpenRequest`
 handle at `0xBC2DEC`, and stores the completion in worker `+0x1C` at
@@ -218,6 +346,9 @@ Raw `0xBC31E9` calls imported `WinHttpSetStatusCallback` (IAT VA
 is its internal status dispatcher, **not** the registered callback.
 The completion pointer itself is pushed at `0xBC31F8` as the final
 `dwContext` argument to `WinHttpSendRequest` (`0xBC3213`).
+The worker stores the pointer in `+0x1C` afterward at `0xBC3280`, without
+a visible check of the send call's return on that path. Callback timing and
+the outcome of a synchronous send failure remain unobserved.
 
 The callback loads that context and compares context `+0` to the incoming
 handle. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets
@@ -234,10 +365,12 @@ A nonzero return is retained at `+0x14`, assigns result kind 4 only if no
 result was already assigned, and calls `WinHttpCloseHandle` at `0xBC2785`.
 For `READ_COMPLETE` (`0x80000`) with zero data length, the dispatcher
 assigns result kind 1 if still zero and returns 1. A `REQUEST_ERROR`
-(`0x200000`) validates an eight-byte status-info record and passes its
-second DWORD through the error formatter returning a negative HRESULT.
-Both terminal paths therefore reach handle close, then HANDLE_CLOSING,
-then worker delivery. The numeric result kinds are not labeled as a full
+(`0x200000`) checks the status-info length against eight bytes and passes its
+second DWORD through the error formatter returning a negative HRESULT. A
+mismatched length invokes a diagnostic but continues reading that DWORD if
+the diagnostic returns normally. Both terminal paths reach a handle-close
+call; subsequent HANDLE_CLOSING and worker delivery depend on runtime
+notifications and ownership. The numeric result kinds are not labeled as a full
 success/error enum without tracing every producer.
 
 A separate synchronous failure path closes an existing request handle and
@@ -278,9 +411,12 @@ These checks target this analyzed build, not arbitrary client versions.
 ## Character refresh and outgoing message boundary
 
 The character-refresh handler at `0x63C5F0` walks the record range described
-by begin/end pointers at `this+0x9F4/+0x9F8`, using `0xD0`-byte records. It
-compares the selected text against record `+8`; on a match it copies the first
-two DWORDs to `this+0xA40/+0xA44`. This is a selected 64-bit pair; calling it
+by begin/end pointers at `this+0x9F4/+0x9F8`, using `0xD0`-byte records.
+On the inspected cleanup path it calls `0x63DC70` per record, then resets
+the end to the begin at `0x63C747–0x63C74F`. A later search selects a
+record when its first two DWORDs match a parsed pair, or otherwise when
+selected text matches record `+8` via `_stricmp`. It copies the selected
+record's first two DWORDs to `this+0xA40/+0xA44`. This is a selected 64-bit pair; calling it
 a character GUID is plausible from context but not proven by the copy alone.
 The handler then makes an indirect call through an object vtable at `+0xAC`,
 passing message ID `0x89` and a local message buffer, before callback cleanup.
@@ -289,8 +425,9 @@ At raw `0x63CEF2`, the receiver is loaded from global VA `0x1E002B8`
 pushes zero, the local buffer address, and `0x89`, then dispatches through
 receiver vtable `+0xAC`. Other callers submit different message IDs through
 the same global/slot. This identifies a shared runtime message endpoint,
-not its concrete class. The call is an asynchronous boundary; it does not
-directly enqueue an app mode in the traced body.
+not its concrete class. This is an indirect dispatch boundary, not proof of
+asynchronous execution; the caller does not directly enqueue an app mode in
+the traced body, but the unknown target's effects remain unresolved.
 
 ## Zone-list decoding and selection
 
@@ -308,13 +445,14 @@ record decoder `0x635BE0`. Correctly translated literals establish:
 | `+0x10` | `matrix_url` | Shared text |
 | `+0x14` | `players` | Low 16 bits of `strtoull` conversion |
 
-The numeric decoder passes base zero and maps tokens starting with `-` to
-zero. This records native behavior, not a recommended JSON validation policy;
+The numeric decoder passes base zero and maps tokens whose first byte is `-`
+to zero; leading whitespace instead enters `strtoull`. This records native
+behavior, not a recommended JSON validation policy;
 the C# selector accepts already-decoded values and does not reproduce parsing.
 
 Only records with `protocol_version == 0x4C5F` and `players != 0` survive.
-Rejected records are replaced by the last record before shrinking the vector,
-so surviving order is **not** a stable filter. This order matters because
+Rejected records are replaced by the last record, the tail is cleaned, and a
+local end pointer is lowered; surviving order is **not** a stable filter. This order matters because
 selection uses `rand() % candidateCount`. The count's JSON name is proven,
 but the filter does not establish whether it counts current players, capacity,
 or something else.
@@ -323,9 +461,10 @@ Login text member `+0xA20` serves as the selection filter before the handler
 and is overwritten with the selected record's **matrix_url** (`+0x10`),
 not the zone name or zone ID. If `_stricmp(filter, "random") == 0`, selection
 uses all surviving records; otherwise it randomly selects among records
-whose zone ID passes `0x63D160`. That helper performs a zone-ID lookup,
-checks a table-derived name, a localized lookup, then a category-derived
-text fallback. Exact table types and category meanings remain unresolved.
+whose zone ID passes `0x63D160`. That helper performs a zone-ID lookup;
+a missing lookup returns false before the text checks. Otherwise it checks
+table-derived text, localized text, then a category-derived fallback. Exact
+table types and category meanings remain unresolved.
 
 The string matcher searches case-insensitively through native helper
 `0x12B9D60`, using CRT `tolower`, then requires the **first** occurrence to
@@ -349,7 +488,9 @@ Auto-login state 5 in `0x63E390` targets raw `0x63E890`. It validates the
 selected pair at Login `+0xA40/+0xA44`, searches the `0xD0`-stride character
 records for a matching first two DWORDs, then calls `0x63EB50` on the record
 and `0x63EE30` on its property map at `record+0xC8`. This is a concrete
-post-selection path, not proof of a completed World-mode transition.
+post-selection path, not proof of a completed World-mode transition. A
+rejected selected pair returns without changing `+0xA48`; the store of
+`-1` at `0x63E954` belongs to the separate state-7 case.
 
 The preparation routine `0x63EE30` reads property keys `name`, `is_dev`,
 `race`, and `gender`. An empty name logs `SetupCharacter : empty name` and
@@ -369,12 +510,16 @@ when connection-object unsigned state DWORD `+0x0C` is at least 2, logging
 `Matrix is already connected / connecting`. On the permitted path it calls
 `0x494CA0` on the Login-owned connection object with the retained destination
 text and returns success.
+The state-5 caller does not test that result: it increments `+0xA48` after
+the call regardless, so the increment does not prove a connection started.
+Its argument is data VA `0x1E66BEC`, whose runtime meaning remains unknown.
 
 Although `0x494CA0` has a preexisting message-24-oriented name in the IDB,
 this call must not be described as an immediate message-24 send:
 the preceding state gate allows only state <2, and on that branch
-`0x494CA0` resets connection state, sets it to 2, retains the supplied text,
-and calls `0x494E30`. Its message-24 descriptor branch is instead for states
+`0x494CA0` resets connection state, sets it to 2, retains the supplied text
+when nonempty, and calls `0x494E30`. Empty text does not clear an older
+preference. Its message-24 descriptor branch is instead for states
 6/7. The oracle-ticket request and its callback/transport-open boundary are now
 documented in [`MatrixConnection.md`](MatrixConnection.md). The app-mode
 transition remains unresolved.
@@ -406,7 +551,8 @@ Lua argument to empty shared text through `0x2FCC90`, then passes it to
 prefers a nonempty Login `+0xA20` URL over `Development/MatrixOverride`; either
 nonempty value replaces the Lua argument. `LoginMatrixDestinationSelection.cs`
 models that source precedence. If all three are empty, the validator allows
-the empty-destination branch when the connection state is below 2 and calls
+the empty-destination branch when the connection object exists and its state
+is below 2, and calls
 `MatrixConnection_BeginConnection` (`0x494CA0`) on the Login-owned object at
 `Login+0x1C`, without host/port validation for an absent URL. This reaches the
 state-2 oracle-ticket path described in
@@ -460,13 +606,23 @@ control-flow path at `0x638BCD`/`0x638C12`, not an outcome of the guard-set
 default branch. The guard's writer and the producer of selector values greater
 than 4 remain unresolved.
 
-The mode-3 helper itself has six static callers, including replay-reader
+The mode-3 helper itself has seven observed direct caller functions, including
+the Login state routine at `0x63E390` (call at `0x63E853`), replay-reader
 request paths at `0x65D400`, `0x6AE3E0`, and `0x6AF120`, plus the text-and-pair
-request utility at `0x306050`. Some callers invoke the reader setup directly
-when LookingGlass is already active and queue mode 3 otherwise. This confirms
+request utility at `0x306050`. The helper attempts to queue only when App
+`+0xB80` is not 3; its return does not prove queue acceptance. Some callers
+invoke the reader setup directly when LookingGlass is already active and
+request mode 3 otherwise. This confirms
 that the disabled `GoLookingGlass` UI binding is not the only native route
 that can request LookingGlass; it does not identify all external entry
 conditions or establish a Login-response-to-queue transition.
+
+The `0x63E853` call is in auto-login state 2. It requires `Login+0xA1C`
+empty, byte `+0xA38` nonzero, a nonempty local value, and App mode
+`+0xB80` different from 3. It passes the App pointer and an initialized
+local context; the caller does not test the helper's return. The meanings of
+the byte and local value, runtime reachability, and queue acceptance remain
+unresolved.
 
 Neither `Login_HandleLoginResponse` nor `Login_HandleCharacterRefreshResponse`
 has a direct call edge to this queue path. The default-update mode-2 request is
@@ -483,7 +639,7 @@ Auto-login settings are read from `autologin-*` command-line entries, with
 Steam, Youxi, and 369 ticket branches are present, but their wire formats are
 not reconstructed.
 
-Shutdown unregisters input, releases the owner/reference objects, destroys
+Shutdown requests input removal, releases the owner/reference objects, destroys
 the zone object, restores two cvars through a virtual setter, and performs
 application cleanup calls. The C# snapshot in
 `src\Startup\LoginModeNativeLayout.cs` records addresses, object offsets,
@@ -493,7 +649,7 @@ send login requests or parse network responses.
 ## Unknowns
 
 - The behavior of the other 16 `tfLogin` vtable slots.
-- All worker retry/error branches, thread affinity, guarantees that detached
+- Remaining untraced worker retry/error branches, thread affinity, guarantees that detached
   request handles close on teardown, and the ticket protocols.
 - The background-zone table layout and the `Development/InstallDir` key
   semantics.

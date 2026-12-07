@@ -50,7 +50,7 @@ the slot is written indirectly (computed base/loop or struct copy), not found.
 Whether the case-1 node is an error/notification event is inferred from the
 `0x146` send only.
 
-### World scene-factory root and owned renderer interface
+### World scene-factory root and renderer interface
 
 The static sample is
 `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`
@@ -85,16 +85,17 @@ the database's flat/raw code addresses are not treated as PE VAs.
   `.?AVtfPhysicsDrawInterface@@`. Its constructor stores the scene pointer at
   child `+0x44`, clears `+0x48/+0x4C`, copies four floats from
   `xmmword_1DFF438` to `+0x50..+0x5C`, clears byte `+0x60`, and initializes
-  bounds at `+0x16C..+0x180` to `FLT_MAX`/`-FLT_MAX`.
+  bounds at `+0x16C..+0x180` to `FLT_MAX`/`-FLT_MAX`. The pointer at child
+  `+0x44` alone does not establish ownership or a release relationship.
 - Root `+0x10` gets the result of a helper called with global VA `0x1E001A0`,
   a per-call object, and static descriptor VA `0x1DFC4FC`. The destructor
   `0x9B8490` invokes the handle's vtable slot 0 with argument 1 and clears the
-  field. It also destroys/releases child objects in their root slots and
-  releases the three scene references; this supports ownership, but does not
-  identify the registry's higher-level meaning. The factory also copies the
-  pair at root `+0x44` into an 8-byte temporary and passes it to an insertion
-  helper on the container at `[root+0x3C]+0x3C`; the registered object's type
-  and exact semantics remain unresolved.
+  field. It also calls cleanup routines for child objects in their root slots
+  and releases the three scene references; this records explicit cleanup, but
+  does not establish ownership of every internal pointer field. The factory
+  also copies the pair at root `+0x44` into an 8-byte temporary and passes it
+  to an insertion helper on the container at `[root+0x3C]+0x3C`; the registered
+  object's type and exact semantics remain unresolved.
 - `TfWorld_Initialize` calls the factory at `0x64B500`, stores its result in
   `tfWorld+0x14` at `0x64B508`, and on success publishes root `[0]` to global
   VA `0x1E00060+0xF8`. The other static callsite is `0x9B2D1A`; that caller
@@ -105,12 +106,13 @@ the database's flat/raw code addresses are not treated as PE VAs.
 `StartupBinaryEvidence` checks the allocation, constructor call, three
 lookup/store instruction sequences, exact NUL-terminated scene keys, return
 sequence, `tfWorld+0x14` store, child allocation/constructor and vtable write,
-RTTI chain/name, registration-handle sequence, and destructor clearing of
-root `+0x14`. The vtable VA is `0x1C70968` (file offset `0x186F568`); its
-complete-object-locator VA is `0x1CC7700`, type-descriptor VA `0x1E28A34`,
-and RTTI name file offset `0x1A26E3C`. These are checked using PE section
-mapping, not by subtracting a universal VA delta. No runtime execution or IDB
-write was performed.
+RTTI chain/name, registration-related sequence, and destructor clearing of
+root `+0x14`. It also fingerprints the full scene-table branch, render-init
+failure rollback, and physics-interface destructor helper ordering. The vtable
+VA is `0x1C70968` (file offset `0x186F568`); its complete-object-locator VA
+is `0x1CC7700`, type-descriptor VA `0x1E28A34`, and RTTI name file offset
+`0x1A26E3C`. These are checked using PE section mapping, not by subtracting a
+universal VA delta. No runtime execution or IDB write was performed.
 
 ### tfPhysicsDrawInterface vtable, constructor and global scene publish
 
@@ -131,8 +133,11 @@ write was performed.
   `+0x16C/+0x170/+0x174` and `0xFF7FFFFF` to `+0x178/+0x17C/+0x180`. If
   `+0x44` is null it calls an indirect assertion-like function pointer
   (`[0x1C15EA0]`) with a `0x7F` argument; the callee is unresolved.
-- Slot 0 stores the vtable back, pushes 1, calls a helper, and conditionally
-  tests the delete flag (`[esp+8] & 1`) before a second call.
+- Slot 0 (raw `0x9B6930`) stores the vtable back, pushes 1, and calls a helper
+  at raw `0x9B6968`, then unconditionally calls a second helper at
+  `0x9B6976`. Only afterward it tests `byte ptr [ebp+8] & 1` at `0x9B697B`;
+  when set, it calls a third helper at `0x9B6983`. The helpers' semantics and
+  any ownership implied for child `+0x44` remain unresolved.
 - Slot 9 (`0x9B6730`) is a thunk: `jmp [vtable+0x20]`, i.e. slot 8.
 - Slot 10 returns false immediately when argument 2 has bit `0x2000` set.
 - Slot 13 (`0x9B68F0`) sign-extends a 24-bit argument, logs the string
@@ -154,7 +159,9 @@ write was performed.
 
 - Slots 1-8 are likely debug-draw primitives and 13 a model-release
   callback, from float-heavy bodies and the log string; names unverified.
-  Root `[0]` (RenderScene result) is plausibly the "global scene".
+  Root `[0]` (RenderScene result) is plausibly the "global scene"; this
+  interpretation does not establish the active-scene global's producer or
+  its relationship to the observed `+0xF8` store through `0x1E00060`.
 
 ### Scene factory named lookup: oRenderSystem getter -> oD3DRenderAPI create-scene slot
 
@@ -176,14 +183,15 @@ write was performed.
   `0xED1650`, which is itself `oRenderSystem` vtable slot `+0x34`) after
   `new 0x49B8` (`68B8490000E8FC673E00`, raw `0xED17AA`) and the constructor at
   raw `0xF05FE0`, which stores vtable VA `0x1C79ED4` (`C707D49EC701` at
-  `+0x3C`). RTTI: type descriptor `0x1E311F0`, `.?AVoD3DRenderAPI@@`. A second
-  store at `0xED196B` assigns static `0x1E72DF8` (alternate path, not traced).
+  `+0x3C`). RTTI: type descriptor `0x1E311F0`, `.?AVoD3DRenderAPI@@`. The
+  store at `0xED196B` assigns API placeholder `0x1E72DF8` in the
+  initialization-failure rollback described below.
 - `oD3DRenderAPI` vtable slot `+0x30` is raw `0xF255A0`: allocates `0x18F48`
   bytes and calls `0xF0FCD0(obj, this, name)`. That routine passes the name
   to base ctor `0xE11E40`, stores vtable `0x1C7A334` (`+0x46`), and inserts
   the object into a 32-entry static table at VA `0x1EDACD8` at the first free
-  index (`893C85D8ACED01 89877C020000` at raw `0xF104C2`: table entry and
-  `this+0x27C`).
+  index (table-entry store at raw `0xF104C2`, followed by the `this+0x27C`
+  index store at `0xF104C9`).
 
 **Follow-up observations: scene class, name, ctor fields, `0xED196B`**
 (IDA static read-only; bytes checked against `.original`)
@@ -198,28 +206,34 @@ write was performed.
   and zeroes `+0xC/+0x10`. No compare or hash of the name appears in the
   `0xF0FCD0` body or the base ctor (the only use of the name argument in
   `0xF0FCD0` is the forward at `0xF0FD00`). Readers of `obj+8` were not traced.
-- Ctor fields: `+0x27C` registry index (`0xF104C9`); `+0x284`=0 byte;
+- Ctor fields: `+0x27C` receives the registry index on the free-slot path
+  (`0xF104C9`); `+0x284`=0 byte;
   `+0x290`=8; `+0x1758` array (6 x `0x188`); `+0x2090` = result of a
   `[[0x1DFE970]+0x40]` object's slot `+0x60` call given
   `"engine/textures/default_cube.dds"` (VA `0x1BEE1E4`; string verified);
   `+0x17C28` = `0x12CE400()-1` if positive, else `lock xadd [obj+0x18F00]`;
   `+0x18F38/+0x18F3C(-1)/+0x18F40`. On a full table the ctor logs
   `"Too many scenes were allocated.  Max is %i\n"` (VA `0x1BEE208`) with `0x20`
-  via `[[0x1E60EA4]]` slot `+0x24` and still returns the object (`+0x27C`=32).
-- `0xED196B` is `mov [0x1DE05FC], 0x1E72DF8` (`C705FC05DE01F82DE701`) after
-  `0xED194C` deletes the old `0x1DE0600` object (`8B01 6A01 FF10` = slot 0
-  with arg 1) and reloads `0x1DE05FC`. File-image initial values:
+  via `[[0x1E60EA4]]` slot `+0x24` and still returns the object. On the full
+  table branch, the jump at `0xF104C0` goes to `0xF104CF`, bypassing the
+  insertion and index stores at `0xF104C2`/`0xF104C9`; that branch does not set
+  `+0x27C` to 32, and its resulting value is unknown.
+- Init-failure rollback in `0xED1650`: raw `0xED194C` loads the old API pointer
+  from `0x1DE05FC`; `0xED1952` stores the texture-manager placeholder at
+  `0x1DE0600`; if the API pointer is non-null, raw `0xED1964` calls its slot 0
+  with argument 1; raw `0xED196B` stores API placeholder `0x1E72DF8` to
+  `0x1DE05FC`. File-image initial values:
   `0x1DE05FC=0x1E72DF8`, `0x1DE0600=0x1E730E0`, `0x1DE0604=0x1E73230`.
   Stores to `0x1DE05FC` by raw byte pattern: `0xED17DC`, `0xED196B`, and
-  `0xED1AC4` (inside a no-function byte region; not decoded).
+  `0xED1AC4` (in the `0xED1A10` slot `+0x38` shutdown body; see below).
 
 **Interpretation** (not proven)
 
 - `0xF255A0` is a by-name scene factory returning a new `oD3DScene`; the name
   is only retained as `oScene` text, not used as a registry key. `0xED196B`
-  looks like the render API's shutdown path restoring the static placeholder
-  after virtual deletion of the previous object; that it is a teardown (vs
-  re-init) is inferred from `push 1; call [vtable+0]`, not proven.
+  is the API-placeholder store in the `0xED1650` initialization-failure
+  rollback; the shutdown placeholder store is at `0xED1AC4` in the slot
+  `+0x38` path. Helper semantics remain unresolved.
 
 **Interpretation** (not proven)
 
@@ -294,25 +308,30 @@ write was performed.
   `0xE96380`). No direct call xrefs exist.
 - Body: thread check (`[0x1AC43B0]` vs `[0x1E49B24]`, assert-like call); virtual
   call `[[0x1DE05FC]+0xC](0)`; `[[0x1DFE9C8]+4]()`; then for `0x1DE0608`,
-  `0x1DE0604`, `0x1DE0600`, `0x1DE05FC` in order: load old pointer, store the
-  placeholder (`0x1E61E0C`, `0x1E73230`, `0x1E730E0`, `0x1E72DF8`), and if the old
-  pointer was non-null call virtual slot 0 with arg 1. Then `esi=[edi+4]`,
-  the `0xED1AC4` store, `[0x1E49B7F]=0`, and if `esi` non-null `call 0x11F3650`,
+  `0x1DE0604`, `0x1DE0600`, `0x1DE05FC` in order: load the old pointer, and if
+  non-null call its virtual slot 0 with arg 1 before storing its placeholder
+  (`0x1E61E0C`, `0x1E73230`, `0x1E730E0`, `0x1E72DF8`). Conditional slot-0
+  call instructions are at raw `0xED1A70`, `0xED1A8A`, `0xED1AA4`, and
+  `0xED1ABE`; the corresponding placeholder stores are at `0xED1A78`,
+  `0xED1A92`, `0xED1AAC`, and `0xED1AC4`. The second call is preceded by
+  `push 1` at `0xED1A88`. Afterward `esi=[edi+4]` at `0xED1AC1`, then the API
+  placeholder store at `0xED1AC4` and `[0x1E49B7F]=0`; if `esi` is non-null,
+  `call 0x11F3650`,
   `call 0x16C9960`; finally `[edi+4]=0`. Condition: runs only if the byte
   `0x1E49B7F` (initialized flag) is non-zero.
 - `0xED196B` is in `0xED1650` (slot `+0x34`, the init that publishes the new API
-  at `0xED17DC`), in a block with the same four-object delete/placeholder
-  sequence, followed by a log with `"Failed to initialize \"%s\" rendering API\n"`
-  (VA `0x1BE934C`). Both stores write the same value `0x1E72DF8`.
+  at `0xED17DC`): after loading the old API at `0xED194C`, it stores the texture
+  placeholder at `0xED1952`, conditionally calls the old API's slot 0 at
+  `0xED1964`, and stores the API placeholder at `0xED196B`, before the failed-init
+  log (`"Failed to initialize \"%s\" rendering API\n"`, VA `0x1BE934C`).
 - Raw search for the VAs of `RenderScene`/`WorldMapScene`/`SinvironmentScene`
   finds only the factory at `0x9B7D23/0x9B7D42/0x9B7D62`; no other code
   references them.
 
-**Interpreted** (not proven): `0xED1AC4` is the render-system shutdown that
-resets the API pointer to the placeholder; this corrects the earlier guess that
-`0xED196B` is a shutdown: it is the init-failure rollback. The name-keyed
-"lookup" remains a create-by-name call (`0xF255A0`) with index registration;
-no name-keyed registry was found.
+**Interpreted** (not proven): `0xED196B` belongs to the initialization-failure
+rollback and `0xED1AC4` to shutdown, based on their containing `+0x34`/`+0x38`
+paths. The name-keyed "lookup" remains a create-by-name call (`0xF255A0`) with
+index registration; no name-keyed registry was found.
 
 **Unresolved**: callers of slot `+0x38`/`+0x34` (indirect); what the
 `0x1DE0600/04/08` objects are; readers of `oScene+8`; a binary-wide negative
@@ -323,8 +342,9 @@ for name-keyed registries (only direct string refs were searched).
   `ecx` set to, that global finds exactly one real init call: raw `0xE53C72`
   (`mov eax,[0x1DFE970]; mov ecx,0x1DFE970; ... call [eax+0x34]` with six pushes;
   `0xED1650` ends `retn 0x18`). It is inside `0xE53AC0`, whose only direct
-  caller is `0xE550D5` (in `0xE54BF0`, after `0xE546F0` returns true). Its next
-  step calls getter `+0x3C` and slot `+0x13C` on the result. Other `+0x34/+0x38`
+  caller is `0xE550D5` (in `0xE54BF0`, directly when `this+0xC0` is zero or
+  after `0xE546F0` returns true otherwise). Its next step conditionally calls
+  getter `+0x3C` and slot `+0x13C` on the result. Other `+0x34/+0x38`
   hits are on objects returned by getter `+0x48`/`+0x3C`/`+0x44` or on
   unrelated objects, not on oRenderSystem.
 - **Observed.** No direct `call [reg+0x38]` on oRenderSystem exists in any
@@ -342,48 +362,76 @@ for name-keyed registries (only direct string refs were searched).
   model, shader, texture managers then the render API, restoring placeholders
   `0x1E61E0C`, `0x1E73230`, `0x1E730E0`, `0x1E72DF8` and clearing `0x1E49B7F`.
 - **Interpreted.** `0xE53AC0` is an application/window start routine passing
-  window-size/fullscreen-like fields (`edi+0x138/0x13C/0x140`, `edi+0x130==1`).
+  mode-dependent initialization fields (`edi+0x138/0x13C/0x140` and a
+  `mode==1` predicate).
 - **Unresolved.** Shutdown's caller, the meaning of the six init arguments, and
   the `0x1DFE9C8` object type.
 
 ### Render init arguments, oEngineSystem, and the oShaderBuilderSystem global
 
 - **Observed.** `0xE53AC0` (non-virtual, `this`=edi) pushes the six `0xED1650`
-  args at `0xE53C42..0xE53C6F`: arg1 = `(this+0x130 == 1)`, arg2 = `this+0x138`,
-  arg3 = `this+0x13C`, arg4 = `this+0x140`, arg5/arg6 = window client
-  width/height from `GetClientRect` (clamped >= 1). `0xED1650` forwards all six
-  to oD3DRenderAPI vtable (`0x1C79ED4`) slot +8 = `0xF08680`, which stores them
+  args at `0xE53C42..0xE53C6F`: arg1 = `(mode == 1)` after any earlier mode
+  adjustment; args2-4 = `this+0x138`, `this+0x13C`, `this+0x140`. Args5/6
+  start from `this+0x144/+0x148`. Modes 1 and 3 bypass `GetClientRect`; mode 3
+  obtains args5/6 from `GetSystemMetrics(0/1)`, while mode 1 retains the
+  initially loaded values unless it was promoted to mode 3. Other modes call
+  `GetClientRect` and clamp each dimension to at least 1 (raw `0xE53B81..0xE53C3C`).
+  Mode 1 is promoted to 3 when `this+0xC0 > 1` (raw `0xE53B20..0xE53B37`).
+  `0xED1650` forwards all six to oD3DRenderAPI vtable (`0x1C79ED4`) slot +8 =
+  `0xF08680`, which stores them
   at api `+0x4928` (byte), `+0x492C`, `+0x4930` (clamped >= 1), `+0x4934` (raw),
-  `+0x493C`, `+0x4940` (clamped >= 1). `this+0x130` is a window mode (1 and 3
-  are fullscreen-style: popup style, mode 3 sizes to `GetSystemMetrics(0/1)`;
-  mode 1 is promoted to 3 when `this+0xC0 > 1`). After init the code reads the
+  `+0x493C`, `+0x4940` (clamped >= 1). After init the code reads the
   display values back via api slot +0xA4 and compares them with cvars whose
   descriptor names are `rd.fullscreenWidth`, `rd.fullscreenHeight`,
   `rd.fullscreenRefresh`, `rd.windowWidth`, `rd.windowHeight`, `rd.videoMode`
   (descriptors at `0x1E6A830..0x1E6AA38`, constructed near `0xE53CF3..0xE53DC5`).
+  The +0xA4 call receives pointers only to the three `+0x138/+0x13C/+0x140`
+  fields; the later width/height comparisons use locally selected dimensions
+  and the mode comparison reads `this+0x130`. A separate pinned-image
+  PE/Capstone trace confirmed this bounded flow, not runtime mode selection.
 - **Observed (class).** `0xE54BF0` is vtable slot 0 of `0x1C77C2C`; its COL names
   `.?AVoEngineSystem@@` (bases: `oEngineSystem`, `oEngineInterface`). `0xE53AC0`
-  is a non-virtual helper (sole caller `0xE550D5` in `0xE54BF0`, after
-  `0xE546F0`); neighbouring slots 20/21 are `0xE53A40`/`0xE53FA0`. `0xE54BF0` logs
+  is a non-virtual helper (sole caller `0xE550D5` in `0xE54BF0`, reached
+  directly when `this+0xC0` is zero or after `0xE546F0` succeeds otherwise);
+  neighbouring slots 20/21 are `0xE53A40`/`0xE53FA0`. `0xE54BF0` logs
   "Initializing Main Window", "Operating System", memory and
   "--- Initialization ---"/"--- Finished Initialization (%.2f seconds) ---".
-  It has no direct callers (virtual); the vtable is stored by a ctor at `0xE4DFE0`.
+  It has no direct callers (virtual); constructor entry is raw `0xE4DFA0`,
+  and its vtable store is at raw `0xE4DFDE`.
+- **Observed (failure boundary).** A pinned-image PE/Capstone trace found
+  that `0xE53AC0` does not test the renderer-initialization call's EAX at
+  `0xE53C72`; the subsequent branch tests the mode predicate. The documented
+  target `0xED1650` tests global byte `0x1E49B7F` and performs rollback and
+  failure logging when it is zero. Its caller `0xE54BF0` does not test
+  `0xE53AC0`'s return and returns success on its normal continuation.
+  Runtime flag values and branch execution remain unknown.
 - **Observed (`0x1DFE9C8`).** Static by-value global whose initial vtable
   `0x1C79E00` has COL -> `.?AVoShaderBuilderSystem@@`; `0xED1650` calls its
   slot 0 with the render API pointer, `0xED1A10` calls slot +4.
-- **Interpreted.** arg1 = fullscreen flag; arg2/arg3 = back-buffer/display
-  width/height (`rd.fullscreenWidth/Height` or window values depending on mode);
-  arg4 = `rd.fullscreenRefresh`-style third display value (stored unclamped, so
-  not a dimension); arg5/arg6 = window client size. Pairing of each field with a
-  specific cvar is inferred from comparison order, not proven.
-- **Unresolved.** Exact cvar-to-field mapping; caller of ctor `0xE4DFE0` and the
+- **Interpreted.** arg1 is a mode-1 predicate, not a universal fullscreen flag;
+  args5/6 follow the mode-specific branches above. Arg2/arg3 may be
+  back-buffer/display dimensions and arg4 a refresh-like value (stored
+  unclamped), but those pairings and all cvar associations remain inferred.
+- **Unresolved.** Exact cvar-to-field mapping; caller of ctor `0xE4DFA0` and the
   path up to the app main loop; whether `oEngineSystem` slot 0 is `Init`.
 
 ### oEngineSystem construction and vtable (static pass)
 
-- **Observed (addressing).** The IDB maps code at raw offsets; the doc's "ctor `0xE4DFE0`" is
-  imprecise: the constructor function starts at raw `0xE4DFA0` (size `0x15E`) and stores the
-  vtable VA `0x1C77C2C` at raw `0xE4DFDE` (`C7 07 2C 7C C7 01`). It zero/initialises
+**Pinned-client follow-up:** For `FirefallClient.exe` SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`,
+the CRT initializer entry VA `0x1AC78D4` points to raw `0x2D2E00`, which
+links the candidate factory node. Raw `0xE4F630` also contains link/setup
+code, but its invocation is not established by that CRT entry. A separate
+alias chain reaches a conditional slot-zero dispatch at raw `0x10D8C7F`;
+if the instance has the candidate vptr, it targets raw `0xE54BF0`.
+Allocation failure can leave the factory marked created with a null instance.
+Runtime registration, instance contents and vptr are unobserved. See
+`CrashHandler.md` for the pinned-client trace. The earlier claims below
+must not be treated as proof of the pinned client's complete caller set.
+
+- **Observed (addressing).** The constructor function starts at raw `0xE4DFA0`
+  (size `0x15E`) and stores vtable VA `0x1C77C2C` at raw `0xE4DFDE`
+  (`C7 07 2C 7C C7 01`). It zero/initialises
   fields through `+0x168` (`+0x164 = 0x8F`, `+0x134 = 1`, `+0x158/0x15C = -1`).
 - **Observed (constructor caller).** Sole direct caller is `0xE4E660` (call at `0xE4E6E3`):
   allocates `0x170` bytes via `0x12B7FB0`, runs the ctor, stores the object at `factory+0x10`,

@@ -783,14 +783,26 @@ is used plus one, guarded at maximum `0x0FFFFFFF`.
 If `max - floor(capacity/2) >= capacity`, it selects the larger of
 required and capacity plus half; otherwise it selects required.
 
-`0xC97FA0` requests count times sixteen through
-`0x12B7FB0 -> 0x12C8A20`, copies, frees old storage, then publishes
-capacity/end/begin. Null allocation reaches indirect IAT VA `0x1AC4424`;
-max-count paths also cross indirect guards. Their precise binding and
-nonreturn behavior must be resolved before claiming old-buffer failure
-preservation or continuation. A separate code task projects only bounded
-count selection, not allocation, pointer publication, or guard behavior.
-These are raw IDB addresses despite the report's VA labels.
+At `0xC97FA0`, count zero skips allocation, counts greater than
+`0x0FFFFFFF` branch directly to the error call, and only counts from 1 through
+`0x0FFFFFFF` request `count * 16` through allocation helper `0x12B7FB0`. If the
+error call through IAT VA `0x1AC4424` returns, control reaches the
+common path, which calls `0xC9BBD0`; if the old begin pointer is nonnull, it
+then calls `0x12C8D60`, before publishing descriptor fields `+8`, `+4`, and
+`+0` in that order. The hash-pinned helper slice `[0xC9BBD0,0xC9BC10)` shows
+`ECX` as begin, `EDX` as end, and a destination argument. For a nonempty
+range, it copies four DWORDs per 16-byte step in the forward direction until
+the source pointer equals end. When the current destination is zero it skips
+the stores but still advances. The equal-begin/end branch reaches raw
+`0xC9BC0D`, which reads destination; its epilogue is outside the capture.
+Within this slice there are no visible length, capacity, null-source, or
+overlap checks. This describes only the captured loop, not a complete helper
+contract; the effects of `0x12C8D60` remain unknown and no freeing semantics
+are established. The path after the error call is hypothetical; its actual
+return behavior is unknown. No allocation success or runtime outcome is
+claimed. Max-count paths also cross indirect guards. A separate code task
+projects only bounded count selection, not allocation, pointer publication,
+or guard behavior. These are raw IDB addresses despite the report's VA labels.
 
 ## Bounded vector count projection implemented independently of allocation
 
