@@ -304,8 +304,9 @@ downloader `0x386D90` to `0x3865C0`.
   exception-registration prologue; an exception leaving before an epilogue may
   therefore leave the count incremented, subject to unexamined exception
   handling and side effects. No such exception outcome is observed.
-- When either the `@(...)` or `${...}` callback returns null, their shared
-  expansion helper `0x12DDEE0` selects the extracted body as the replacement,
+- When either callback returns null on the **later-marker delimiter scan**,
+  their shared expansion helper `0x12DDEE0` selects the extracted body as
+  the replacement,
   or an empty string if its
   pointer is null, before replacing the formatted token at `0x12DE0B8`.
   After replacement it searches again from the initially saved match offset plus two
@@ -315,11 +316,19 @@ downloader `0x386D90` to `0x3865C0`.
   observed environment values or expansion outcomes.
 - The `@(...)` callback tokenizes the extracted body using delimiter bytes
   `(|)` at VA `0x1C56DBC`; `0x12B8580` skips delimiter runs and empty spans,
-  while spaces are not delimiters. If one- or two-token lookup returns null,
-  the shared fallback uses the original extracted body rather than a single
-  split field. Other token counts reach a diagnostic and, if it returns
+  while spaces are not delimiters. In the later-marker scan, if one- or
+  two-token lookup returns null, the fallback uses the original extracted
+  body rather than a single split field. Other token counts reach a diagnostic and, if it returns
   normally, the callback returns the original body itself. A nonnull empty
   lookup value is distinct from null and does not select that fallback.
+- The direct single-marker path is different: if there is no later marker
+  and the second character is not a quote, `0x12DDFC7–0x12DDFD9` passes
+  the entire text after the initial marker to the callback, then assigns
+  its result to the original string. A null or empty result follows the
+  empty-assignment branch at `0x2FCC90`. For a lone `${NAME}`, this passes
+  `{NAME}` to the `getenv` callback rather than stripping the braces. Braced
+  extraction above requires a later marker; shorthand `${...}` in these notes
+  does not establish conventional single-marker environment expansion.
 - In the helper's later-marker scan, `0x12DE010–0x12DE040` skips a
   candidate if the marker is not followed by its opening delimiter, or if
   the matching closing delimiter is absent or immediately follows the
