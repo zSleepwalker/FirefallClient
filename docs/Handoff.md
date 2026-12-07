@@ -1610,6 +1610,10 @@ Mode-one preparation checks distinguish RCX and RSI's width-32 immediate
 descriptors from RDI's sign-extended width-64 descriptor. The former have
 one `REX.W C7` candidate; RDI has compact then `C7` candidates.
 
+For the explicit mode-one rotate-count path, a separate pass confirms
+the CL imm8 compact-then-ModRM alternatives and the singleton RCX imm32
+preparation. Actual mode selection and candidate selection remain unknown.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of

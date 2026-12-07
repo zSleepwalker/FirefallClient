@@ -740,6 +740,8 @@ Independent passes confirm RBX immediate, RCX/RDX register-source and
 RDI/RSI table-source candidate encodings for the supplied mode1 path.
 They also confirm the separate RCX/RSI imm32 and RDI sign-extended imm64
 MOV preparation candidate lists for these initialized descriptors.
+The mode1 rotate-count preparation separately uses CL imm8 with two
+candidates or RCX imm32 with one, as confirmed by a static gate pass.
 
 `AssembleCapturedBodyForModeOne` saves the enclosing64-bit byte loop: RDX
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original
