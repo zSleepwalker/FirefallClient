@@ -94,7 +94,15 @@ performs payload cleanup. A separate lower-level rejection path at
 `0xC16688–0xC166A0` releases the candidate key and node without an observed
 payload release; `0xC06A60` ignores that result and returns true. Whether
 this path can occur after the earlier search, and its payload ownership
-consequences, are unresolved. Teardown similarly does not establish a
+consequences, are unresolved. The search helper `0xC09060` calls lower-bound
+search `0xC0EE50` and changes a nonmatching bound to the header; under a valid,
+stable ordered tree and unchanged key bytes, an existing equal key therefore
+returns before the lower insertion helper is called. Absent keys below or
+between existing keys also pass the first gate, so reaching the lower
+rejection cannot be ruled out solely by that gate. Both stages use unsigned
+NUL-terminated byte comparisons, with null pointers replaced by an empty
+string. Mutation, invalid pointers, ordering violations and the complete
+lower insertion boundary behavior remain unverified. Teardown similarly does not establish a
 destruction contract for node `+0x14`.
 
 The third dispatch site, inclusive raw bytes `0xC06770..0xC06777`, loads the outer tree entry's `+0x14` value into ECX and directly calls raw helper `0xC376A0` for tree `+0x5E4`; the call-site range and method target are distinct addresses. After the helper returns, the outer walk checks the entry byte at `+0x0D`; a nonzero value skips successor calculation and can re-dispatch the current entry, while zero proceeds through links `+0x8`, `+0x0`, and `+0x4`. The helper's nested dispatch order is trees `+0xE8` and `+0x118` (receiver at each node `+0x14`, virtual slot `+0x14`), then container `+0x120` (entry at `+0x8`, virtual slot `+0x14`). Coordinator Ghidra and IDA independently show the two nested tree walks use the same post-callback `+0x0D` branch and successor links `+0x8`, `+0x0`, and `+0x4`; a nonzero byte skips successor calculation and can re-dispatch the current node. The final container walk calls each entry and advances through the link at entry `+0x0` until it reaches the head; no `+0x0D` test appears in that loop. The raw target `0xC376A0` maps to Ghidra VA `0x10382A0` under the established `.text` mapping, not VA `0x10082A0`. Ghidra function evidence is `ev_83d61828c5144523b9cb4161b9344172b20004940eb4e240b178c4bd3bec3add`, with pseudocode pages `ev_eadda90f87040a23a66af024776aa2a6c60caac7d0a22c2e017981854f7f3f29` and `ev_11fe10589bc5e95502d5ec4301f8f6bf76d99d9e9ced97db0a74598154504f0c`; direct IDA disassembly independently corroborates the helper. These instruction observations do not identify the byte's meaning or establish callback effects, mutation safety, or runtime termination.
