@@ -181,8 +181,8 @@ found function, it marshals Lua stack arguments starting at index 3 through
 `0xCBBDB0` into a `JSArray`. The shared state at VA `0x1E686C4` offset `+8`
 selects `JSObject::InvokeAsync` (IAT VA `0x1AC4EEC`) when nonzero and
 `JSObject::Invoke` (IAT VA `0x1AC4EDC`) otherwise. The synchronous return
-value is used for the function-return diagnostic; it is not shown being
-returned to Lua. Diagnostics include the missing-function and unavailable-
+value is used for the `Javascript function returned: %s` diagnostic; the
+successful Lua binding returns zero values. Diagnostics include the missing-function and unavailable-
 object formats at VAs `0x1BD49A8` and `0x1BD4A10`.
 
 `LoadUrl` at raw `0xCCABA0` accepts a string directly or converts a numeric
