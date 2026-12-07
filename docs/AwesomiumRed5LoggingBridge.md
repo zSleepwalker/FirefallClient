@@ -42,7 +42,8 @@ incoming remote ID. A mismatch goes to the unknown-callback log path.
 
 When the remote ID matches, the handler performs an ordered, string-keyed
 lookup rooted at offset `+0x474` of the enclosing object, using the incoming
-method name. The lookup helper at raw `0xCCD640` uses `strcmp`; an exact
+method name. The lookup helper at raw `0xCCD640` contains an inline
+string-comparison loop; an exact
 match enters the mapped callback path, while a miss (or the helper's
 additional sentinel condition) falls through to the special-method check.
 The mapped path creates a 12-byte record holding retained method-name text,
@@ -54,10 +55,16 @@ source is at VA `0x1BD4570`:
 `(function (object) { return !!(object && object.constructor && object.call && object.apply); })`.
 The helper invokes the predicate's `call` method (method-name literal
 `call` at VA `0x1BD4544`) with `null` and the candidate object. If the result
-is defined and truthy, the handler stores that trailing value separately and
+is Boolean true, the handler stores that trailing value separately and
 pops it from the copied argument array; otherwise it preserves the full
 array. Raw `0xD66B70` appends the record to the handler's collection at
 `this+0x34`.
+
+A bounded pinned-image PE/Capstone audit checked the handler, predicate call
+shape and record construction. The helper accepts only a Boolean true result,
+not arbitrary truthy values; the predicate's `!!` expression yields a Boolean
+on normal evaluation. The full lookup ordering and queue-consumer claims were
+outside that audit.
 
 The queue consumer is raw function `0xD64AE0` (VA `0x11656E0`), virtual
 slot20 of the primary `uiWebFrameInternal_17` vtable at VA `0x1C765FC`.
