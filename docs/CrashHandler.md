@@ -108,6 +108,12 @@ The traced factory walker dispatches slot `+4`, and the inspected application
 initialization dispatches slots `+0x64` and `+0x54` instead. A bounded
 `.text` scan found no direct relative call or jump to `0xE54BF0`; indirect
 calls, runtime vtables, and later execution remain unresolved.
+Candidate factory-list setup raw `0xE4F630` links a node into the head at VA
+`0x1E4B0A4`, but its invocation is unresolved: a bounded scan found no direct
+relative reference, literal VA pointer, or entry in the examined CRT
+initializer ranges. The inspected post-initialization run loop and shutdown
+dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
+do not establish a receiver-verified slot-zero dispatch.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
