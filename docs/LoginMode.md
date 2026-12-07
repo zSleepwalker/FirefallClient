@@ -221,6 +221,13 @@ store, then invokes raw `0x30BFE0` with `"login"`. When the global guard is
 clear, the latter calls raw `0x48E8B0` with `"shutdown"`, `"login"`, and
 App `+4` text, then sets global byte VA `0x1E4B0B0`. Indirect calls,
 non-returning assertions, runtime values and external effects are unknown.
+Under additional precheck, host, URL and request-manager gates, raw
+`0x48E8B0` builds a ClientApi request for
+`%s/api/v1/client_event`: the observed inputs select event `"Event"`,
+action `"shutdown"`, message from App `+4`, and source `"login"`. It
+attempts to submit the request through raw `0x49AEF0`; a rejected request
+is destroyed on the inspected normal path. This is a conditional submission
+attempt, not proof of network transmission or server receipt.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
