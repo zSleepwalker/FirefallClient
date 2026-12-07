@@ -50,7 +50,19 @@ This does not prove that texture predictors constrain residuals to that range
 or that this writer produces their residuals.
 
 No direct callers or literal pointers to the writer were found in the bounded
-pass. The known texture call at raw `0xEA05DF` reaches `0xE993B0`, which calls
-indirect thunk `0x15D2614` at `0xE9942E`; resolving that target is the next
-bounded step before asserting an encoder-to-predictor link. The writer's
-destination capacity and broader serialization contract remain unresolved.
+pass. The known texture call at raw `0xEA05DF` reaches `0xE993B0`, which
+passes callback VA `0x19A27A0` (raw `0x15A1BA0`) through thunk `0x15D2614`
+at `0xE9942E`. The PE import table identifies the thunk's IAT slot VA
+`0x1AC4CB0` as `VCOMP120.DLL!_vcomp_fork`; its live target and callback
+execution are unobserved. The callback has a branch that stages three
+`0x4000`-byte planes and calls `0x12A9E30` at `0x15A1D86`. A static chain
+continues via `0x12A9D70`, `0x12A9900`, and `0x12A94D0`, which selects
+processing calls `0x12AE070` or `0x12AC170`. This does not establish a
+link to the residual writer.
+
+A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
+byte-pattern candidate targeting `0x1308970`; whole-file searches found no
+DWORD literal equal to its raw offset or VA. Neither scan rules out indirect
+or dynamically computed targets. The writer's destination capacity, broader
+serialization contract, and relationship to texture predictors remain
+unresolved.
