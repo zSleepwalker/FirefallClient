@@ -575,35 +575,11 @@ remain unresolved.
 
 ## Latest focused module-path provider cross-check
 
-The adjacent module-path provider was cross-checked against the pinned image.
-Ghidra evidence `ev_fded775dbc5d841201e36b8f41d3e6093ab5d2d9b1aef30c3a1b51f05a04b0a2`
-and `ev_ce052d35e0915bd3e1407215a778add3559460b376e1604434e1563d01d9d578`
-cover VAs `0x166D7D0` and `0x166E5E0`; full pseudocode views are
-`ev_d19030cbbaf70cc590ff97db0b2b4e5b45c9889a154763f18f3a00b5e19ce82d`
-and `ev_e1a628d27be7437d6a380882b2930a475cfeed8f8f94ad43187fe90437fece29`.
-IDA independently confirms raw offsets `0x126CBD0` and `0x126D9E0`.
-The 16 bytes at raw `0x126CEE0` are four little-endian DWORDs containing
-PE VAs `0x166DA53`, `0x166D9EF`, `0x166DA01`, and `0x166DA27`; these map to
-the four IDA-flat switch targets listed in `docs\MatrixCollectionAndSync.md`.
-`GetModuleFileNameW(NULL, ...)` begins with 260 UTF-16 units and retries
-whenever the subsequent `GetLastError()` is 122, regardless of the return
-count; the next capacity is `260 + 4 * previous`. The terminal non-122 path
-requires a nonzero return and a successful `_wsplitpath_s` call. Its output
-buffers have capacities 3 for drive and 256 each for directory, filename, and
-extension. Selectors 0–3 yield full path, filename, filename plus extension,
-and drive plus directory; unsupported selectors are rejected only after the
-query and split gates. The C# projection consumes captured API/split results
-only and does not query host state.
-
-The existing checks cover retry capacities, return/error ordering, selector
-outputs, split failures and unresolved captures. Static analysis does not
-establish actual module-path results, API behavior on a running client, or
-downstream folder enumeration.
-The previously started full Startup.Checks run against the pinned executable
-completed with exit code 0: 6,532 checks passed and none failed. The build
-emitted nullable warning CS8629 at
-`NetworkDispatcherFencedPublicationProjection.cs:385`; no test failure was
-reported.
+Provider behavior, switch-table coordinates, active-sample Ghidra Evidence IDs,
+and projection limits are documented in `docs/MatrixCollectionAndSync.md`.
+If continuing, capture actual API results and trace downstream folder
+enumeration; the projection does not establish host paths or runtime API
+behavior.
 
 ## Latest focused AssetDB list-writer cross-check
 

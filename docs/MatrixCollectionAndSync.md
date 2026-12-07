@@ -374,6 +374,19 @@ mapping to IDA-flat targets `0x126CE53`, `0x126CDEF`, `0x126CE01`, and
 `0x126CE27`. Reading the entries as VAs, not flat offsets, recovers the
 four-case switch above; no executable bytes were modified.
 
+Static cross-check against the pinned active `FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`):
+
+| Routine | Ghidra VA | IDA raw offset | Assembly Evidence | Full pseudocode Evidence |
+|---|---:|---:|---|---|
+| Module-path provider | `0x166D7D0` | `0x126CBD0` | `ev_fded775dbc5d841201e36b8f41d3e6093ab5d2d9b1aef30c3a1b51f05a04b0a2` | `ev_d19030cbbaf70cc590ff97db0b2b4e5b45c9889a154763f18f3a00b5e19ce82d` |
+| Path split helper | `0x166E5E0` | `0x126D9E0` | `ev_ce052d35e0915bd3e1407215a778add3559460b376e1604434e1563d01d9d578` | `ev_e1a628d27be7437d6a380882b2930a475cfeed8f8f94ad43187fe90437fece29` |
+
+`NativeModulePathProviderChecks` covers retry capacities, return/error
+ordering, selector outputs, split failures, and unresolved captures. These
+projection checks do not establish actual module-path results, API behavior
+in a running client, or downstream folder enumeration.
+
 ### Generated transformation provider: saved initialization prefix
 
 `NativeGeneratedTransformProviderPrefix` saves only the initial deterministic
