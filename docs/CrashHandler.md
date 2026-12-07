@@ -130,6 +130,11 @@ The global candidate object's constructor initializes that reference via
 `_time64`. Invalid dates, later writes, runtime receiver/vtable identity and
 filesystem outcomes remain unknown; setup and this method are not proven to
 operate on the same runtime receiver.
+The inspected parser writes the first six 32-bit time fields but has no
+visible initialization of the remaining three before `_mktime64`. Under the
+standard CRT `struct tm` layout these include `tm_isdst`; its input and any
+effect on conversion remain unknown. The unchecked 64-bit addition wraps
+without a signed-overflow check; reachability of extreme values is unproven.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
