@@ -104,8 +104,21 @@
   not the query result. The alternate gate removes that literal only after a
   nonempty query result. The writer normalizes the literal, including a
   trailing backslash, then inserts only a nonempty result into the `+8` list.
-  Further path composition, indirect effects, the gate's meaning and runtime
-  list contents remain unknown.
+  Both the writer and query call `0x1317AD0`; they pass 1 and 0 respectively
+  for its last argument. That argument gates a diagnostic call at
+  `0x1317BFF–0x1317C34`, not root composition: both paths converge on the
+  `0x12BBEC0` call at `0x1317C40` after successful validation. For
+  `localassets\`, `0x12BBEF0` copies it unchanged if manager `+0` is empty;
+  otherwise it joins that root and candidate, adding a separator if the root
+  lacks one (`0x12BBF60–0x12BC11C`).
+- Query `0x1317DC0` compares the normalized, potentially root-prefixed query
+  against node `+8` strings using `MSVCR120!_stricmp` (IAT VA `0x1AC48A8`;
+  raw `0x1317E13–0x1317E3F`). In contrast, the removal branch passes a copy
+  of the literal `localassets` to `0x1317F80` (`0xE5247C–0xE52497`), which
+  performs a case-sensitive byte comparison without calling the normalizer
+  (`0x1317F80–0x1317FE7`). Thus a successful normalized query does not by
+  itself establish that removal matches the same entry. Runtime root and list
+  values, indirect effects and the gate's meaning remain unknown.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
