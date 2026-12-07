@@ -91,6 +91,13 @@ and invokes `_wfopen`, without checking conversion results. An association
 through the conditional virtual dispatch is established, but the actual
 strings in those fields and the runtime vtable are unknown; this does not
 establish which file is read or written.
+The candidate opens `+0x14` in `"wt"` mode and, on success, writes a
+clean-shutdown marker and closes it without checking write or close results.
+It opens `+0x10` in `"wt"` and retains the returned stream on success.
+For `+0x0C`, it attempts `"rt"` first, then `"wt"`; failed read-open still
+reaches the write attempt. Successful writes and closes are unchecked in
+the inspected path. This callback does not access `+0x1C`, and its runtime
+dispatch, file contents and actual filesystem results remain unknown.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
@@ -227,3 +234,22 @@ state0/2 comparisons establish admission behavior only; state2 is still
 not named as completed/ready. The generic direct immediate2 stores
 previously found at `0x422625`, `0x4226EB`, and `0x4227AC` have no verified
 alias to this debugger owner.
+
+## Client UI script traceback
+
+The uiManager vtable slot `+0xFC` is VA `0x1C73FB8` / raw `0x1872BB8`;
+its bytes resolve to VA `0x1006BF0` / raw `0xC05FF0`. That wrapper checks
+manager `+0xA00` and its `+0x78` context before calling raw `0xC294A0`.
+This is a VM-context frame walk, not an operating-system stack walk: it
+starts from context `+0x10`, checks sentinel `+0x30`, and advances through
+node `+8`. For control string `"lnS"`, formatter `0xCCFB20` emits line,
+source, and conditionally name data; line lookup uses node PC `+0x14` against
+prototype code `+0x30` and line table `+0x38`. Uppercase `L` and `f` are
+absent from `"lnS"`, so neither the alternate source path nor generic value
+append is established for this traceback.
+
+The decoded state-0 unwind map has no restore action. Frame insertion/removal
+and exact frame-field ownership remain unresolved bounded stops; the traversal
+does not identify a Lua version or complete frame lifetime. Do not equate
+this VM-frame cleanup with callable selection on the earlier partial-parse
+path. These are static observations, not runtime traceback behavior.
