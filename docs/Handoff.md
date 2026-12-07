@@ -1425,3 +1425,19 @@ model for valid ordered ranges. The indirect copy slot's identity, full
 partition/insertion behavior, runtime values and invalid pointers remain
 unresolved. Focused checks were inspected, not run. See the session ledger
 for addresses and evidence boundaries.
+
+Insertion helper raw `0x127F6F0` was independently checked against the pinned
+image using Capstone. It saves each record, either shifts the entire prefix
+when the saved value compares less than the first record, or shifts backward
+only while it compares less than the predecessor. With the previously
+documented prefix comparator, this statically predicts `[02, empty, 01]`
+becomes `[01, 02, empty]`, matching the managed model. The focused check was
+inspected, not run; malformed ranges and copy backend effects remain unknown.
+
+The heap fallback callees `0x127F550` and `0x127F610` were reviewed against
+coordinator-supplied IDA disassembly, not independently re-read by the agent.
+For valid 12-byte-record ranges, make-heap visits parents from `count/2-1`
+down to zero; sort-heap repeatedly moves the root to the last slot and
+adjusts the shortened prefix, leaving one record. The managed loop boundaries
+agree. Invalid ranges, cleanup backend effects and general ordering for
+unequal-length prefix-equivalent buffers remain unresolved.
