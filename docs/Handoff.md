@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,282 bounded units: 993 unchecked, 289
+currently covers 61 files and 1,283 bounded units: 993 unchecked, 290
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,282 bounded units (993 unchecked, 289 partial,
+tracker covers 61 files and 1,283 bounded units (993 unchecked, 290 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1491,6 +1491,13 @@ emitter bytes, pair values and modulo-seven selection agree with the managed
 models. The branch pass did not establish runtime candidate-array order;
 operation names and indirect RNG behavior rely on other evidence. Checks
 were inspected, not run.
+
+A pinned-image pass established writer inline storage `+0x1C..+0x2B`:
+initialization returns with cursor `+0x1E`, and subsequent descriptor
+writes can consume more capacity. A second pass found distinct branch
+variant registrations and selection from an already-ordered span; native
+combined short/near order remains unproven. Documentation now distinguishes
+that uncertainty from the managed list order.
 
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as

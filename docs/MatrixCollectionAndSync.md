@@ -437,6 +437,8 @@ it uses `bitWidth >> 3`, accepting byte counts1/2/4/8, not just exact
 bit widths8/16/32/64. Other counts diagnose1040336665.
 Bytes are the corresponding low1/2/4/8 little-endian bytes of the supplied
 64-bit value; fixed native16-byte builder capacity remains a separate gate.
+The builder has inline storage at `+0x1C..+0x2B`; initialization returns
+with its cursor at `+0x1E`, before further descriptor-dependent writes.
 Its switch metadata was repaired from unchanged original PE targets at
 raw1299DD8; no binary bytes were changed.
 Both this switch and the module-path switch are now user-defined so IDA
@@ -471,13 +473,16 @@ the model does not dereference or obtain a host address.
 Full template lowering and output routine behavior remain incomplete.
 
 `NativeGeneratedConditionalBranches` saves JNZ18/JZ22 shaped candidates.
+Their short/near gates are at raw `0x12900D0`/`0x12901C0` for JNZ
+and `0x1290850`/`0x1290940` for JZ.
 Short predicate is exactly `(offset & FFFFFF00)==0` excluding128/129:
 it accepts0..127 and130..255, **not negative offsets**.
 Accepted130..255 values truncate to negative signed x86 rel8 bytes.
 This is a verified native quirk, not corrected to conventional rel8 bounds.
 Near predicate excludes Int32 minimum through minimum+5. Negative near
 offsets subtract6 before LE32 encoding; nonnegative offsets stay unchanged.
-Candidate order is short then near; no matches diagnose1040188017.
+The managed candidate order is short then near; native combined-array order
+remains unverified. No matches diagnose1040188017.
 
 `NativeGeneratedByteLoopWrapper.AssembleCapturedBody` saves12868D0's
 initial mode0 wrapper around externally captured body bytes. It selects
