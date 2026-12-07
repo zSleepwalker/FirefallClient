@@ -81,8 +81,12 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   literal `date` in the response tree. The search helpers `0x3104D0` and
   `0x316840` use case-sensitive bytewise comparisons. A sentinel result,
   null value, or empty value skips the parser at `0xBC3350–0xBC335F`.
-  This lookup alone does not establish whether differently cased header
-  names are normalized before insertion.
+  The `HEADERS_AVAILABLE` producer parses raw headers and calls name
+  lowercasing helper `0x12B9B00` at `0xBC22C6` before ordinary map insertion
+  at `0xBC2313`; the helper includes a `tolower` fallback. Thus differently
+  cased ASCII `Date` names are normalized on this path before the
+  case-sensitive lookup. Other producers, duplicate handling, and runtime
+  header contents remain unverified.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
