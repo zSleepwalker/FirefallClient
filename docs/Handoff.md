@@ -1606,6 +1606,10 @@ ESI and EDI, with ESI prepared only for scaled addressing. The EDI
 descriptor's high DWORD is sign-extended but its width-32 emission uses
 only the low DWORD.
 
+Mode-one preparation checks distinguish RCX and RSI's width-32 immediate
+descriptors from RDI's sign-extended width-64 descriptor. The former have
+one `REX.W C7` candidate; RDI has compact then `C7` candidates.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
