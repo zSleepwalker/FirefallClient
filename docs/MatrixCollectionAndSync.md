@@ -749,6 +749,8 @@ candidates or RCX imm32 with one, as confirmed by a static gate pass.
 `AssembleCapturedBodyForModeOne` saves the enclosing64-bit byte loop: RDX
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original
 JZ/JNZ displacement choices, and the saved opening/closing sequence.
+An independent mode1 gate pass confirms the singleton `88 18` store for
+the default header; the constructor is not known to select mode1.
 It consumes21 selector draws per wrapper versus24 in mode0, including draws
 for singleton candidates. Branch128/129 exclusions and wrapped130..255
 short displacements are retained, not normalized into canonical branches.

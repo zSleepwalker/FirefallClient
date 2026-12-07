@@ -1618,6 +1618,10 @@ For explicitly supplied mode one, BL immediate and CL-count rotation
 gates and bytes also match the managed forms. The modeled dispatcher
 zero-extends the count byte; arbitrary direct callers are not bounded.
 
+For an explicitly supplied mode-one wrapper and default header, a
+pinned-image gate pass confirms the singleton `88 18` store to `[RAX]`
+from BL, with no prefix. Runtime mode and selection remain unobserved.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
