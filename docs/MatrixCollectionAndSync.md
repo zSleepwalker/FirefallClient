@@ -294,6 +294,16 @@ transformation**, not proof that this path activated at runtime.
 
 ### Metadata text shortening and strict UTF8 tail
 
+Static cross-check against the pinned active `FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`):
+
+| Ghidra VA | Evidence ID | IDA-confirmed raw offset |
+|---|---|---|
+| `0x1674130` | `ev_760bcd050f7305e243a0eb7fe1e4a4b7b8ba8d5893ad7332e7c695f3e9e0b1e0` | `0x1273530` |
+| `0x1684320` | `ev_ce90f3ea7fd8774d4c2a223856bcaee01839cf982e10d03c9f3d36227cc892e4` | `0x1283720` |
+| `0x1659870` | `ev_2590333f4cb79b5756003a538bd9e1aac4fa371badf401eb784614c22ddc79c3` | `0x1258C70` |
+| `0x1659A90` | `ev_3747946e8e0c5cdc0db52b2de2e58a51f0c88b7e4b2539d8889a99a3afefbe9c` | `0x1258E90` |
+
 `NativeMetadataTextTail` reconstructs`0x1283720`, `0x1258C70` and
 `0x1258E90` after the earlier normalization and locale case-conversion
 boundary. Text with at most64 UTF16 code units is unchanged. Longer text
@@ -303,13 +313,15 @@ Equivalently, the final64 units are **first31 + dots + last30**.
 These are code-unit offsets, not Unicode scalar or grapheme counts.
 
 Encoding walks the full stored range, preserving embedded zero. High
-surrogates require a following low surrogate; an orphan low surrogate,
-missing low surrogate or mismatched next unit triggers native invalid-UTF16
-handling, not replacement characters. For a mismatched pair the first
-native diagnostic carries the following unit. Shortening can itself split
-an otherwise valid pair at either retained boundary; this failure is
-preserved. Scalar encoder accepts0..10FFFF excluding D800..DFFF and emits
-standard one-to-four-byte UTF8, without BOM or appended terminator.
+surrogates require a following low surrogate and valid pairs combine into one
+scalar; an orphan low surrogate, missing low surrogate or mismatched next unit
+triggers native invalid-UTF16 handling, not replacement characters. For a
+mismatched pair the first native diagnostic carries the following unit.
+Shortening can itself split an otherwise valid pair at either retained
+boundary; this failure is preserved. Scalar encoder accepts0..10FFFF
+excluding D800..DFFF and emits standard one-to-four-byte UTF8, without BOM or
+appended terminator. These static checks do not establish native exception
+effects or runtime behavior.
 The checks compare every valid Unicode scalar against independent standard
 UTF8 and exercise exact64/65 boundaries and both surrogate-splitting edges.
 

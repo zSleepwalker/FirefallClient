@@ -567,22 +567,10 @@ UI-manager implementation remains an unresolved audit item.
 
 ## Latest focused metadata-tail cross-check
 
-The metadata text tail was cross-checked against the same pinned image.
-Ghidra evidence `ev_760bcd050f7305e243a0eb7fe1e4a4b7b8ba8d5893ad7332e7c695f3e9e0b1e0`,
-`ev_ce90f3ea7fd8774d4c2a223856bcaee01839cf982e10d03c9f3d36227cc892e4`,
-`ev_2590333f4cb79b5756003a538bd9e1aac4fa371badf401eb784614c22ddc79c3`,
-and `ev_3747946e8e0c5cdc0db52b2de2e58a51f0c88b7e4b2539d8889a99a3afefbe9c`
-cover Ghidra VAs `0x1674130`, `0x1684320`, `0x1659870`, and `0x1659A90`.
-IDA independently confirms raw offsets `0x1273530`, `0x1283720`,
-`0x1258C70`, and `0x1258E90`. The converter attempts folder aliasing, falls
-back to the original input on no match, applies locale `towlower`, shortens
-only strings over 64 UTF-16 code units to first31 + `...` + last30, then
-encodes strict UTF-8. Valid surrogate pairs combine; malformed pairs take the
-native exception path, with a mismatched pair first diagnosing its following
-code unit. The scalar encoder rejects surrogate values and values above
-`0x10FFFF`; embedded NUL is encoded, with no BOM or trailing terminator.
-These checks corroborate the representation algorithm only: locale-dependent
-mapping, opaque source-field meaning, exception effects, and runtime behavior
+The metadata-tail algorithm, sample identity, Ghidra Evidence IDs, and IDA
+coordinates are in `docs/MatrixCollectionAndSync.md`. If resuming this scope,
+focus on the captured lowercase-map integration and metadata field ownership;
+locale-dependent mapping, native exception effects, and runtime behavior
 remain unresolved.
 
 ## Latest focused module-path provider cross-check
