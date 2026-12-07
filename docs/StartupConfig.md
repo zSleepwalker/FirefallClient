@@ -290,6 +290,15 @@ downloader `0x386D90` to `0x3865C0`.
 - The App-config accessor selects the supplied default only when its lookup returns null. A found key with an empty value returns a nonnull empty string rather than the HTTP default; the caller builds empty shared text from it. Null may also arise through unexamined error paths, so it is not unconditionally proof of a missing key.
 - The underlying lookup raw `0x12DC190` follows its `+0x10` linked configuration only if the local section is absent. If the section exists but the key does not, it returns null without consulting that link. A missing section with no parent also returns null: both branches reach `0x12DC2D8`, which returns the still-zero `EBX`. The key helper itself clears only `AL` on a miss, but its full `EAX` is not propagated by the outer lookup. A found empty key passes unchanged through the two observed expansion calls and shadows any linked value. The post-increment `+0x14` guard uses signed `JLE`: ordinary values through eight proceed, while a positive value above eight reaches a diagnostic and null return if the diagnostic returns. Negative or wrapped values can pass.
 - The diagnostic text names an INI recursion limit. Normal returns decrement `+0x14`, so it counts active nesting rather than lifetime calls; updates are not atomic. Recognized `@(...)` expansions can call back into lookup on the same receiver; the `${...}` callback uses `getenv` instead. Parent recursion uses the linked receiver, which may be the same only with a self-link or cycle; neither was established. Actual concurrent or recursive calls remain unknown.
+- Callback `0x12DA630` selects `0x12DC080` for one token and re-enters
+  `0x12DC190` on the same receiver for exactly two (`0x12DA69E–0x12DA6B0`);
+  other token counts reach a diagnostic. At lookup entry, pre-increment
+  depth 7 becomes 8 and passes the signed guard; 8 becomes 9 and reaches the
+  limit diagnostic. Explicit decrements occur on the normal limit, miss,
+  expansion and parent-return paths. The bounded lookup body has no local
+  exception-registration prologue; an exception leaving before an epilogue may
+  therefore leave the count incremented, subject to unexamined exception
+  handling and side effects. No such exception outcome is observed.
 - When the `${...}` callback returns null, expansion helper `0x12DDEE0`
   selects the extracted name as the replacement, or an empty string if its
   pointer is null, before replacing the formatted token at `0x12DE0B8`.
