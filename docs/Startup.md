@@ -87,6 +87,19 @@ Two observed payload dispatches are recorded narrowly. The `+0xE8` loop at `0xC3
 
 After the ordered container resets, the path calls helper `0xC3FC10` for container `+0x120` at `0xC33C31` (receiver LEA at `0xC33C2B`), then calls `0xC0BD90` for container `+0x118` and passes its current sentinel to `0x12C8D60` in `0xC33C3A..0xC33C58`. In `0xC3FC10`, the three calls at `0xC3FC1A`, `0xC3FC52`, and `0xC3FC61` pass the conditional container `+8` value, successive list-node addresses, and the sentinel pointer to `0x12C8D60`; this wrapper does not dereference node-relative `+8`. The backend's effects and any callback-object ownership remain unresolved, so these calls do not prove callback-object destruction. The other later helpers/releases remain unverified here.
 
+Ghidra evidence for the scripting-object teardown is function dossier
+`ev_7abedf327e3d890aa055ad3188b4ca9c069686f55e99ab657bc8624f5694a22f`
+and pseudocode pages
+`ev_77222b98d20e4366344a9f36768143fab183eac07da5e70c174169311e50c4c9`,
+`ev_8d182945a87c51d7af290a7f5dc7fd6ebbb920a91fd078c59db7722efffe76b0`,
+`ev_e2e5ac7754dfe8bae9785d84efb48efafcffb985a95d78894ca6f020939380a2`,
+and `ev_1e9db61922243f3ee1ddeb4d9f1855414223058e81a2cd534e8b8ac6cdee7889`.
+For the `+0x118` reset helper, the Ghidra function dossier is
+`ev_3ab340c14f1659f1fb4928fc9ab22ee8663f8944bd9f9241963b20e23ddd09ee`
+with pseudocode pages
+`ev_0de1685e93353da6591705ffafaaa5cc30de32f4481425393019a4df74e22878`
+and `ev_52a5e997a2509280d701fc38a25b7957ea0848153e7df7e5d598e6df7ff50b55`.
+
 The nested `+0x120` container is initialized by `0xC41670` from the caller at `0xC32A79` (receiver setup at `0xC32A73`). The observed fields are head `+0`, count `+4`, backing begin `+8`, backing end `+0xC`, and capacity `+0x10`; these are zeroed before initialization. A separate 12-byte sentinel allocation at `0xC52A10` has self-links at sentinel-relative `+0` and `+4`. The separate backing helper `0xC53290` receives count `16` and a source pointing to the local sentinel pointer; the capacity-times-four calculation is at `0xC52D10..0xC52D23`, yielding 16 four-byte slots (0x40 bytes), which are filled at `0xC52E50` with the captured sentinel runtime pointer. This is a backing array plus circular list; the evidence does not establish a hash-container interpretation.
 
 The additional container fields at `+0x14`, `+0x18`, and `+0x1C` hold observed values `7`, `8`, and bit pattern `0x3F800000`; they are kept as neutral structural values, not labeled as mask, bucket count, or load factor. Container-relative `+8` is the backing-begin field, distinct from node-relative `+8`; independent ownership and release of the latter's callback object remain unresolved. `ProjectContainer120InitialBackingSlots` is only a pure, read-only snapshot projection from a captured sentinel pointer to sixteen repeated slot values. It does not perform native allocation or emulate native state, and does not infer a value for the node-relative `+8` field.

@@ -54,165 +54,25 @@ retire their old notes, which must be reviewed before reattaching.
 
 ## Latest audit passes: scripting-object teardown and fingerprints
 
-The first unchecked Startup unit was cross-checked against the pinned
-`FirefallClient.exe` SHA-256 below. Ghidra maps VA `0x1033C60` to raw
-`0xC33060` (`ev_7abedf327e3d890aa055ad3188b4ca9c069686f55e99ab657bc8624f5694a22f`);
-its function analysis and pseudocode pages (`ev_77222b98d20e4366344a9f36768143fab183eac07da5e70c174169311e50c4c9`,
-`ev_8d182945a87c51d7af290a7f5dc7fd6ebbb920a91fd078c59db7722efffe76b0`,
-`ev_e2e5ac7754dfe8bae9785d84efb48efafcffb985a95d78894ca6f020939380a2`,
-`ev_1e9db61922243f3ee1ddeb4d9f1855414223058e81a2cd534e8b8ac6cdee7889`)
-corroborate the teardown sequence. Direct IDA disassembly confirms the call
-at raw `0xC33291` precedes the `+0xF0` loop; payload dispatch at `+0xE8` and
-`+0x118` uses virtual slot byte offset 0 with explicit argument 1. The separate
-callback walker at raw `0xC376A0` maps to VA `0x10382A0`
-(`ev_83d61828c5144523b9cb4161b9344172b20004940eb4e240b178c4bd3bec3add`);
-Ghidra pseudocode (`ev_eadda90f87040a23a66af024776aa2a6c60caac7d0a22c2e017981854f7f3f29`,
-`ev_11fe10589bc5e95502d5ec4301f8f6bf76d99d9e9ced97db0a74598154504f0c`)
-and IDA independently show that it instead dispatches through slot `+0x14`
-on the `+0xE8`, `+0x118`, and `+0x120` lists.
-
-The `+0x118` reset at raw `0xC33973..0xC33993` calls `0xC0BE90`, then resets
-the sentinel links and count. Ghidra maps VA `0x100CA90` to raw `0xC0BE90`
-(`ev_3ab340c14f1659f1fb4928fc9ab22ee8663f8944bd9f9241963b20e23ddd09ee`);
-its pseudocode (`ev_0de1685e93353da6591705ffafaaa5cc30de32f4481425393019a4df74e22878`,
-`ev_52a5e997a2509280d701fc38a25b7957ea0848153e7df7e5d598e6df7ff50b55`)
-shows recursion through node-relative `+8` and reference-count handling for
-nonzero `+0x10` values. At the call sites, Ghidra treats the shared raw
-`0x12C8D60` backend as no-return, but IDA shows caller fallthrough; do not
-infer runtime termination. Similarly, `0xC3FC10` passes the conditional
-container `+8` value, list-node addresses, and sentinel pointer to that backend;
-the wrapper does not dereference node-relative `+8`. The backend's effects,
-callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
-cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,284 bounded units (994 unchecked, 290 partial,
-0 complete). The latest retained REA export contains 384 records and no
-tracked unknowns.
-
-The sorted adapter-address MD5 and Windows-drive storage-serial MD5 units
-received focused static cross-checks. Adapter Ghidra Evidence is recorded in
-the ledger; IDA confirms the GetAdaptersInfo gates, type/length filters,
-registry/PnP filtering, declared-length copies, sorting and MD5 sequence.
-Windows-drive Ghidra dossiers `ev_219a31d859bcbb20ea44675012ffdf1f5627861a94a090db4a16bb6b8c87fa7b`
-and `ev_154427f6635dc480a3f4a66679cfdbcf5813ab7d25dc8d8f61a5841057362050`
-cover VA `0x167D330`/raw `0x127C730` and VA `0x167D150`/raw `0x127C550`.
-IDA confirms the directory prefix, `CreateFileW` arguments, two storage-query
-gates and MD5 input; it also confirms fallthrough where Ghidra marks cleanup
-calls no-return. Both are static-only; no adapter, registry, directory, drive
-handle or storage serial was queried. The full `Startup.Checks` run against
-the pinned SHA-256 completed with 6,532 passes and 0 failures. The build
-emitted nullable warning CS8629 at
-`CapacityFinalCalleeAlternateShiftedFrameGateProjection.cs:222`; no check
-failed. Both fingerprint units remain partial because the broader claims and
-runtime behavior are not fully reconciled.
-
-The legacy Windows-version code in `docs\MatrixCollectionAndSync.md` also
-received a focused static cross-check. Ghidra's VA `0x1680CF0` maps to raw
-`0x12800F0` (dossier `ev_517100f0269b5cc496fad93cbd013f06724686d58efebef09efd58f6617c7bd4`);
-IDA confirms the `GetVersionExW` size/field packing and its mode-zero caller
-passes zero, including service-pack bits. `Startup.Checks` validates the
-projection and binary anchors; no host version API was queried. The broader
-mode-zero descriptor/framing unit remains only partially reconciled.
-
-The adjacent compressed-descriptor path was cross-checked at raw
-`0x11E8910`, `0x1256370`, `0x124BC10`, and builder `0x124E720`. Ghidra
-confirms zlib 1.2.8, default level 6, method 8, window 15, memory 8,
-strategy 0, and flush 4. The version-string VA `0x1C7DF28` maps to file
-offset `0x187CB28` (data mapping is address-specific, unlike the `.text`
-rule); IDA reads `1.2.8` at that offset. Native code appends the original
-length before hashing the compressed bytes plus footer, then appends the
-digest. The synthetic framing check passed; no native compression was run.
-This focused cross-check does not complete the broader mode-zero unit.
-
-The mode-zero callback path was then traced across raw `0x124E010`,
-`0x1286F00`, `0x12868D0`, and `0x12510F0`. Ghidra instruction Evidence
-confirms the `+0x10` generated buffer pointer is passed as an indirect callback,
-the callback receives the framed buffer and its length, and the callback's
-return is ignored before the buffer is queued under the owner lock. Its arena
-allocator calls the PE's imported `VirtualAlloc` with `0x3000` allocation type
-and `0x40` protection (`PAGE_EXECUTE_READWRITE`); the generated provider stores
-two assembled-span pointers at `+0x10` and `+0x14`. Evidence IDs are
-`ev_252d23b31365cc1928c2b3772ccd056082bc02809d0b2d91698f35bce7108d9d`,
-`ev_6ca3e0b70b66b9d69054841440b115900807694032fcf4270426ea51d3245dcc`,
-`ev_fb15ab3335844969f002bbd763719b6a10c09785d0d80356f1e928c375968510`,
-and PE imports `ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`.
-This is static evidence of generated executable memory being called through
-the provider pointer; the transform algorithm, cipher identity, runtime
-execution, and downstream packet/send ownership remain unresolved.
-
-The pinned active sample and address-mapping rules are recorded below. A
-different `.original` file must not be used as evidence for it. The current
-IDA MCP health probe and survey confirmed the active `FirefallClient.exe`
-database and pinned SHA-256. Its IDB presents one flat segment at base zero;
-direct IDA addresses in this pass are file offsets, not loaded PE VAs. REA's
-Ghidra import timed out at 330,000 ms and then at 900,000 ms, with no confirmed
-out-of-memory failure. The runtime startup budget was raised from 900,000 to
-1,800,000 ms; subsequent Ghidra segment, address-mapping, and function queries
-succeeded. REA's `address_to_file_offset` verified the mapping for focused
-cross-checks; use provider-normalized Ghidra addresses there and flat file
-offsets for direct IDA queries. REA's IDA adapter remains unconfigured, but the
-separate IDA MCP is available. Do not execute the sample or modify the
-executable or IDB.
-
-A `reverse-engineer` sub-agent was launched with the pinned hash and explicit
-notice of the coordinator's REA/Ghidra and standalone IDA MCP access. Its
-runtime reported that it exposed neither the audit artifacts nor those MCP
-tools, so it produced no binary evidence. Do not count that attempt as an
-audit result or delegate another binary-dependent scope to that runtime unless
-tool access is confirmed.
-
-Recent committed corrections include case 12's owner-count/map comparison
-model (`db854a5`), conditional Vehicle selector evidence (`11ee3f8`,
-`cfc62f7`), and message 39's receiver-base and null-path clarification
-(`54737a0`). The case 12 focused checks passed; its count branch and empty
-map initializer remain direct static observations, not binary-check byte
-assertions. Vehicle route 3 constrains the input key low byte to `0x1A..0x1F`:
-if unchanged at the callback, it takes `0x800420`, not the direct
-`0x81BB90` branch. Its downstream receiver and forwarding remain unknown.
-Message 39's store at receiver `+0x89C` corresponds to connection `+0x8A0`
-on the documented static receiver-adjusted path; the managed null rejection
-is a precondition, not a reconstruction of native failure behavior.
-
-Recent bounded evidence covers World chat identity inputs, UI initialization
-and angle correction, selected Matrix messages 35 and 38–68, and combat
-selectors 0x5D–0x73. Secondary game-protocol selectors 0x74–0x75 have also
-received focused live cross-checks; 0x75's parser/receiver discrepancy remains
-static evidence only. The 0x5D/0x5E docs now distinguish allocation-failure
-paths, field-width mismatches, and the 0x5E conversion split. Focused IDA reads
-confirmed 0x5F parser-helper/consumer extents, the 0x60 consumer's four gated
-metric calls, the 0x61/0x62 reader and receiver offsets, the 0x63 pointer
-fields, the 0x64 gated blob helper and receiver arguments, and the 0x65
-receiver's helper arguments. Ghidra additionally confirmed receiver paths for
-0x66–0x73; it reports two unresolved calls in the 0x67 receiver. The 0x68
-receiver's output labels and the 0x69 receiver's 64-byte copies and static
-null-return path were also cross-checked; the 0x6A receiver path was
-corroborated, the 0x6B and 0x6D wrapper arguments match, and the 0x6C wrapper
-call was confirmed. Ghidra assembly also cross-checks the 0x6E float/key
-fields; the 0x6F receiver pseudocode identifies its literal marker label.
-The 0x70 receiver pseudocode also corroborates its `encounter` label and
-conditional object call. Selector 0x71's receiver label and event ID, plus
-helper `0xC24780`'s conditional record operations, were corroborated with Ghidra.
-Selector 0x72's owner-state check and list walk were also corroborated. For
-0x73, Ghidra confirms the receiver arguments and helper's list/table walks,
-numeric code `0xD5`, and `playVO` label. The lookup target uses populated
-`0x54`-byte vector entries; their semantic identity remains unknown.
-Several parser dispatcher routes and nested
-callees were not re-derived in this pass; all static size discrepancies remain
-runtime-unknown. Native malformed-input and refill behavior, runtime delivery,
-and most field semantics remain unresolved.
-Ghidra independently resolved the 0x63 receiver and narrowed its type-string
-branches: one compares against an unresolved static sequence, the other the
-literal `"announce"`. Its log format is consistent with a 64-bit field at
-`+0x28/+0x2C`, but that interpretation remains an inference. For 0x65, Ghidra
-confirmed the receiver's three forwarded field addresses; its helper analysis
-retains five unresolved calls and was not fully reconciled.
-The selector 0x68 two-model trial was not comparable: neither sub-agent could
-access REA/Ghidra, while MAI additionally inspected repository evidence. On
-selector 0x69, both models reviewed the identical Ghidra evidence excerpt;
-their technical conclusions were comparable, and MAI Code 2 Flash matched
-Luna's analysis while adding a useful caution about inferred helper semantics.
-Use MAI Code 2 Flash when the task and tool access are comparable to the
-successful Luna comparison; later MAI reports without binary/REA access were
-not comparable for binary verification.
+Startup unit `b6347e4386556bd2` and both fingerprint units remain **partial**,
+not complete; later cleanup helpers and ownership claims remain unchecked.
+Continue reconciling partial units first, then unchecked units, and regenerate
+the tracker after documentation changes. The broader mode-zero
+descriptor/framing unit also remains partial. See `Startup.md` for teardown
+and fingerprint details, `StartupUiManager.md` for callback traversal, and
+`MatrixCollectionAndSync.md` for mode-zero serialization and generated-provider
+details. Use the active sample SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+IDA addresses are flat file offsets, while PE VAs require the mapping in
+`BinaryLayout.md`. Do not substitute `.original`, execute the sample, or modify
+the executable/IDB. Keep conclusions static: shared cleanup effects,
+ownership, runtime termination, host fingerprint inputs, and generated-code
+execution/transform remain unresolved. Workflow caveat: the selector `0x68`
+model trial was not comparable because neither reviewer had REA/Ghidra access
+(MAI also used repository context); the `0x69` pair used the same Ghidra
+excerpt and reached comparable conclusions. Treat model comparisons as
+informative only when evidence and tool access are matched; no-tool reports
+are not independent binary verification.
 
 ## Live continuation: AssetDB root and path routes
 

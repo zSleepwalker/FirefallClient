@@ -124,7 +124,8 @@ REA/Ghidra independently maps receiver VA `0xECD9F0` to file offset
 `0xACCDF0` and corroborates the `0x10`-byte stride, three handled kinds,
 empty-range path, and dispatch value `0xA7` (167). It also observes the literal
 field label `"banner_type"` for the nonzero byte at `+0x8C`; this label alone
-does not establish the field's semantics.
+does not establish the field's semantics. Ghidra reports two unresolved call
+targets in this receiver; their effects remain unknown.
 
 The parser requests only `0x30` bytes and writes the WORD at `+0x28` and bytes
 at `+0x2A/+0x2B`. Thus the receiver's vector begin/end header starts at and

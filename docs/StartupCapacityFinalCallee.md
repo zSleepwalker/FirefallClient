@@ -39,6 +39,12 @@ first-transfer return to only its selected above or at/below branch.
 Successor entry registers come from fresh return reads and local arithmetic;
 opaque downstream call captures remain independent. Supplied unselected
 branch evidence is retained as unreached rather than executed.
+Historical validation: the full `Startup.Checks` run against the pinned
+sample completed with 6,532 passes and 0 failures; the build emitted nullable
+warning CS8629 at
+`CapacityFinalCalleeAlternateShiftedFrameGateProjection.cs:222`. This records
+that run only and does not establish current-source validation or completion
+of the audit.
 `CapacityFinalCalleeEntryAlignmentLifecycleProjection` derives the original
 loaded EAX, masked ECX, and admitted ESI for the alignment window while
 requiring independent EBP/ESP captures. Clean alignment branches remain
