@@ -1626,6 +1626,10 @@ The same pass confirms singleton `48 FF C0` and `48 FF CA` candidates
 for the mode-one wrapper's RAX increment and RDX decrement; compact unary
 gates reject mode one.
 
+A separate mode-one wrapper pass traces OR RDX,RDX through all nine
+collector entries: slots 1 and 3 admit `48 09 D2`, then `48 0B D2`.
+This is conditional on the supplied mode and header, not runtime evidence.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
