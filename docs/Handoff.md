@@ -1485,6 +1485,13 @@ The helper's indirect target and runtime flag are not established by this
 pass; invalid storage and candidate pointers remain unknown. Checks were
 inspected, not run.
 
+Pinned-image Capstone passes checked the conditional-branch gates and
+emitters and the seven numeric generated-operation pairs. Gate quirks,
+emitter bytes, pair values and modulo-seven selection agree with the managed
+models. The branch pass did not establish runtime candidate-array order;
+operation names and indirect RNG behavior rely on other evidence. Checks
+were inspected, not run.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
