@@ -14,8 +14,8 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
   7. `0x386430(.., App+0xC64, ..)` on the non-null load-state object `[App+0xC64]` (assert line 91).
   8. Profiler-sampled section (`dword_1E0004C`, `0x481430` samples). It calls slot `+0x24` of `[App+0xB98]` at `0x309C9B` (guarded by `test ecx,ecx`), then virtual calls on the returned context and the `0x35E700` stack.
 - `[App+0xB98]` is the current mode object. `Client_ApplyPendingAppModes` builds it: `AppMode_Login_Ctor 0x6365B0` (size 0xA58, default case, selector 1), `AppMode_World_Ctor 0x64AE40` (0x2904, selector 2, arg `App+0x9E8`), `AppMode_LookingGlass_Ctor 0x65A190` (0x1368, selector 3, args `App+0x9F0`, `[App+0x9E8]`). `App+0x9E8` is cleared after world/looking-glass construction (`0x30DB8A`). Any other selector hits an assert (line 3045).
-- At `0x30976B` (`ClientApplicationShutdown`): `mov eax,[ecx]; push 1; call [eax]` is **vtable slot 0, the deleting destructor** with delete flag 1. It follows the slot +0x14 call (leave/exit hook) at `0x30975A`, and `App+0xB98` is zeroed immediately after.
-- Shutdown then calls the `dword_1DFC82C` slot +0x64 with 0, clears `App+0xB80`, runs `0xBC4620`/`0xBBD570(0xBB8)` against `dword_1DFFF70`, and tears down `[App+0xC64]` (`0x386290`, `0x12C8D60`).
+- At `0x30976B` (`ClientApplicationShutdown`): `mov eax,[ecx]; push 1; call [eax]` is **vtable slot 0, the deleting destructor** with delete flag 1. After the slot +0x14 call (leave/exit hook) at `0x30975A`, the pointer is reloaded and the destructor is called only if `App+0xB98` is still non-null; the field is then zeroed.
+- Shutdown then clears `App+0xB80`, calls the `dword_1DFC82C` slot +0x64 with 0, runs `0xBC4620`/`0xBBD570(0xBB8)` against `dword_1DFFF70`, and tears down `[App+0xC64]` (`0x386290`, `0x12C8D60`).
 - Initialize (`0x3063D0`, large) stores `App+0xBDC = (v == 183)` (`0x306441`), and calls `0xBBD110(.., dword_1DFFF70, ..)` near its end.
 
 ## Proven App fields
