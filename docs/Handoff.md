@@ -1441,3 +1441,18 @@ down to zero; sort-heap repeatedly moves the root to the last slot and
 adjusts the shortened prefix, leaving one record. The managed loop boundaries
 agree. Invalid ranges, cleanup backend effects and general ordering for
 unequal-length prefix-equivalent buffers remain unresolved.
+
+Partition helper `0x127EB60` was reviewed against both pages of a
+coordinator-supplied IDA listing. Its equivalent-entry expansion, scan
+branches, terminal rotations and two returned pointer boundaries agree with
+the managed content-level model. This was not an independent binary reread
+or runtime test, and it does not establish copy-helper ownership semantics or
+general ordering for unequal-length common-prefix inputs.
+
+An independent pinned-image Capstone pass checked byte-buffer construction
+`0x3C60C0`, allocation helper `0x3C6180`, and assignment `0x3C7AF0`. It
+resolved their copy slot VA `0x1AC489C` to `MSVCR120.dll!memmove` in the PE
+import table. Empty assignment retains destination capacity; larger values
+reuse capacity or free and allocate as needed. Distinct overlapping headers
+are not established safe, and the managed sort/heap models project content,
+not native allocation or lifetime behavior. No tests were run.
