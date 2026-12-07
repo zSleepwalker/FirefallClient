@@ -146,38 +146,12 @@ reconciling partial units before unchecked ones.
 
 ## Live continuation: ClientApi round 22
 
-IDA pseudocode for builder raw `0x12E4100` shows the first HMAC path using
-object field `+0x3C`, then a second path using `+0x40` only when its pointer
-and measured length are nonzero. REA/Ghidra independently maps VA `0x16E4D00`
-to raw `0x12E4100` (`ev_9c0e9cab8fa02018bc337df06097ae7e6117ea460a87914cc9869f056099840a`);
-its builder pseudocode (`ev_24b2e241c44ed080889d8cfb540d403f9e3ef173ffad58761f542e932bb856e7`)
-shows the same optional second-key branch and `"Red5 %s %s %s"` wrapper. A null
-first-key pointer is replaced with the empty-string buffer and length zero
-before the helper call. The second digest buffer is initialized empty and
-remains so when the `+0x40` branch is skipped.
-
-Ghidra helper pseudocode supports the construction: `0x16EF6D0`
-(`ev_87bf026e43868381530d09562854dc83f52204b5171e45f95b8e9edb21c2d0a6`)
-normalizes keys longer than 64 bytes with SHA-1, forms the inner `0x36` pad,
-and creates a SHA-1 hash; `0x16EF8F0`
-(`ev_c42ff01a46bd54eb0de9f82b46f739e6145d80ca65fbebc38bee6c252727ef9b`)
-feeds query bytes; `0x16EF970`
-(`ev_753f3aaceb25455eb6a51e75ba5701ebb7bf7ec8568ebbed56e329b0da315449`)
-finishes the inner digest and hashes the outer `0x5C` pad plus the 20-byte
-inner digest; `0x16EF400`
-(`ev_b689500f0d9b300bb72621f478c0bbb3301ec7583bdb1fdb901fd7389cf88269`)
-converts 20 bytes to 40 lowercase hex digits. The key helper emits a diagnostic
-for null/short input, but whether that reporter returns is not established.
-Active-file PE import Evidence
-`ev_1f7b34da09dc9c75fc4db724dfad1842e2be8b52ef85512a67e28a98213b8e09`
-identifies the ADVAPI32 imports at VAs `0x1AC4038`, `0x1AC402C`, `0x1AC4010`,
-and `0x1AC4030`. The 20-byte digest formatter uses VA table `0x1C58590`,
-mapped to raw `0x1857190` (`ev_819cfd05cf3e3f9ccababf10a43e7298883a80fef0a3dc252ba8265c990ac003`);
-IDA reads `0123456789abcdef` there. Runtime key sources/values, whether the
-first-key empty/short path is reached, reporter behavior, native query encoding,
-and runtime behavior remain unknown. The synthetic known-vector test validates
-only the managed HMAC projection; binary import/table guards target
-`FirefallClient.exe.original`, not the pinned active sample.
+The HMAC construction, helper/import and table coordinates, all eight Evidence
+IDs, and the synthetic-test/alternate-binary caveats are in
+`ClientApiWinHttp.md`. Key sources and runtime values, reachability of the
+null/short-key path, reporter return behavior, and native query encoding remain
+unresolved there. Use the tracker and ledger above to select bounded follow-up,
+reconciling partial units before unchecked ones.
 
 ## Agent audit relay: Startup UI manager and shader pool reset
 

@@ -152,6 +152,26 @@ not live-provider verification. The target was not executed or modified.
   import/table guards inspect the separate `FirefallClient.exe.original`,
   not the pinned active executable.
 
+Round 22 Ghidra evidence: builder VA `0x16E4D00` / raw `0x12E4100`
+(`ev_9c0e9cab8fa02018bc337df06097ae7e6117ea460a87914cc9869f056099840a`)
+and builder pseudocode
+(`ev_24b2e241c44ed080889d8cfb540d403f9e3ef173ffad58761f542e932bb856e7`).
+Helper mappings: VA `0x16EF6D0` / raw `0x12EEAD0`
+(`ev_87bf026e43868381530d09562854dc83f52204b5171e45f95b8e9edb21c2d0a6`),
+VA `0x16EF8F0` / raw `0x12EECF0`
+(`ev_c42ff01a46bd54eb0de9f82b46f739e6145d80ca65fbebc38bee6c252727ef9b`),
+VA `0x16EF970` / raw `0x12EED70`
+(`ev_753f3aaceb25455eb6a51e75ba5701ebb7bf7ec8568ebbed56e329b0da315449`),
+and VA `0x16EF400` / raw `0x12EE800`
+(`ev_b689500f0d9b300bb72621f478c0bbb3301ec7583bdb1fdb901fd7389cf88269`).
+Active-file import Evidence
+`ev_1f7b34da09dc9c75fc4db724dfad1842e2be8b52ef85512a67e28a98213b8e09`
+identifies ADVAPI32 imports at VAs `0x1AC4038`, `0x1AC402C`, `0x1AC4010`,
+and `0x1AC4030`; table mapping Evidence
+`ev_819cfd05cf3e3f9ccababf10a43e7298883a80fef0a3dc252ba8265c990ac003`
+maps VA `0x1C58590` to raw `0x1857190`. These records support static
+construction and coordinate claims, not runtime key values or outcomes.
+
 ## Unresolved
 - Runtime sources and semantics of both signing keys, whether the `+0x3C`
   empty/short-key path is reached, whether its diagnostic returns, and the
