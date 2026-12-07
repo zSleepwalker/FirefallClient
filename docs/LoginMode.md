@@ -445,13 +445,14 @@ record decoder `0x635BE0`. Correctly translated literals establish:
 | `+0x10` | `matrix_url` | Shared text |
 | `+0x14` | `players` | Low 16 bits of `strtoull` conversion |
 
-The numeric decoder passes base zero and maps tokens starting with `-` to
-zero. This records native behavior, not a recommended JSON validation policy;
+The numeric decoder passes base zero and maps tokens whose first byte is `-`
+to zero; leading whitespace instead enters `strtoull`. This records native
+behavior, not a recommended JSON validation policy;
 the C# selector accepts already-decoded values and does not reproduce parsing.
 
 Only records with `protocol_version == 0x4C5F` and `players != 0` survive.
-Rejected records are replaced by the last record before shrinking the vector,
-so surviving order is **not** a stable filter. This order matters because
+Rejected records are replaced by the last record, the tail is cleaned, and a
+local end pointer is lowered; surviving order is **not** a stable filter. This order matters because
 selection uses `rand() % candidateCount`. The count's JSON name is proven,
 but the filter does not establish whether it counts current players, capacity,
 or something else.
@@ -460,9 +461,10 @@ Login text member `+0xA20` serves as the selection filter before the handler
 and is overwritten with the selected record's **matrix_url** (`+0x10`),
 not the zone name or zone ID. If `_stricmp(filter, "random") == 0`, selection
 uses all surviving records; otherwise it randomly selects among records
-whose zone ID passes `0x63D160`. That helper performs a zone-ID lookup,
-checks a table-derived name, a localized lookup, then a category-derived
-text fallback. Exact table types and category meanings remain unresolved.
+whose zone ID passes `0x63D160`. That helper performs a zone-ID lookup;
+a missing lookup returns false before the text checks. Otherwise it checks
+table-derived text, localized text, then a category-derived fallback. Exact
+table types and category meanings remain unresolved.
 
 The string matcher searches case-insensitively through native helper
 `0x12B9D60`, using CRT `tolower`, then requires the **first** occurrence to
