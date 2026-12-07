@@ -65,11 +65,14 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   false. Conditional cleanup targets and runtime success remain unresolved.
 
 ### Coordinator Ghidra stream-layout trace (static)
-- After `LMTD`, the loader reads two positive 32-bit sizes: the first sizes the
+- After `LMTD`, the loader reads two 32-bit sizes: the first sizes the
   decompressed output buffer; the second sizes and reads the compressed input
-  buffer. The decompressor wrapper at VA `0x12B4440` (raw `0xEB3840`) requires
-  at least six input bytes, then passes the input after its first five bytes
-  and length minus five to an internal decoder. The internal path is strongly
+  buffer. It diagnoses either value being nonpositive under signed comparison
+  at raw `0xEB3ADC`, but continues buffer setup if the diagnostic returns.
+  The decompressor wrapper at VA `0x12B4440` (raw `0xEB3840`) similarly
+  diagnoses an input length of at most five under signed comparison, but
+  continues if that call returns. It then passes the input after its first five
+  bytes and length minus five to an internal decoder. The internal path is strongly
   LZMA1-compatible: VA `0x16AC690` computes a probability-model size of
   `0x736 + (0x300 << (a+b))`, and VA `0x16ABF50` initializes a range decoder
   from five bytes, requiring the first to be zero, setting range to
@@ -82,6 +85,10 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   `ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`,
   `ev_db2188e563c8f64bc86cca42a9750b999c266aabaa17af0b1a9dbf19ac783596`,
   and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
+- If the wrapper returns false, raw `0xEB3B61` branches to diagnostics,
+  conditional cleanup of the output and input buffers, and stream cleanup.
+  It then reaches the common lock-release call and returns false. The cleanup
+  callbacks' effects, diagnostic behavior, and runtime outcomes are unknown.
 - The decompressed stream begins with a 32-bit entry count. Each entry starts
   with a NUL-terminated byte string read into the row's leading string member;
   the helper consumes it in chunks of up to 256 bytes until the terminator.

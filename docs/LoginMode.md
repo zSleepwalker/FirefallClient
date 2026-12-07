@@ -109,6 +109,12 @@ offsets `+0x50/+0x54` of a newly allocated `0x78`-byte request object, sets
 that object's type field at `+8` to 2, and submits it through the global
 request manager. The Login object uses `+0x9E0` as an in-flight guard and
 records the caller's option byte at `+0x9E2` after successful submission.
+The builder returns false if the guard is nonzero, the `clientapi_host`
+lookup is null or empty, or submission is rejected. Pending and missing-host
+diagnostics are conditional; rejected submission calls the request's first
+virtual slot before logging. The guard is an ordinary byte check, not by
+itself evidence of a concurrency-safe single-flight guarantee. The
+allocation-failure contract is unresolved.
 Thus the login request carries the Login-response callback. The static
 handler-dispatch path is traced through the shared request worker below.
 The other two wrappers' request attachment sites are also identified.
