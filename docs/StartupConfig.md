@@ -66,16 +66,20 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   through IAT VA `0x1AC49A8` on stream `+0x10`, which the loader populated
   with the `_wfopen` wrapper's return. It also conditionally releases an
   object pointed to by stream `+0x1C`, with indirect virtual calls whose
-  targets are unresolved. Actual callback execution and runtime outcomes
-  remain unknown.
+  targets depend on the block's vtable. Actual callback execution and
+  runtime outcomes remain unknown.
 - The initialized stream vtable at PE VA `0x1C8111C` has slot `+8` pointing
   to raw `0x12EE360`. If that vtable and the initialized embedded-object
   vtable remain installed, the read helper's slot `+8` dispatch can resize
   the embedded object;
   raw `0x12CBE07` can replace stream `+0x1C`. Thus the pointer's initial
   zero does not establish that the cleanup branch stays unreachable.
-  Virtual release targets, intervening writes and runtime paths remain
-  unresolved.
+  On successful construction through this resize path, control-block vtable
+  PE VA `0x1C80C8C` maps cleanup slots `+0/+4` to raw
+  `0x12CC930/0x12CC940`; the alternative vtable `0x1C80CB0` maps them to
+  `0x12CC980/0x12CC9A0`. These targets apply only if the corresponding block
+  and vtable remain installed when cleanup dispatches. Other producers,
+  allocation failures, intervening writes and runtime paths remain unresolved.
 
 ### Coordinator Ghidra stream-layout trace (static)
 - After `LMTD`, the loader reads two 32-bit sizes: the first sizes the

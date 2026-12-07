@@ -115,6 +115,10 @@ diagnostics are conditional; rejected submission calls the request's first
 virtual slot before logging. The guard is an ordinary byte check, not by
 itself evidence of a concurrency-safe single-flight guarantee. The
 allocation-failure contract is unresolved.
+The response handler clears `+0x9E0` at raw `0x63C20D`, after its event
+dispatch. A bounded static control-flow traversal, including its jump-table
+targets, found that ordinary paths reaching the normal return pass through
+that clear; exceptions and reentrant behavior are not established.
 Thus the login request carries the Login-response callback. The static
 handler-dispatch path is traced through the shared request worker below.
 The other two wrappers' request attachment sites are also identified.
