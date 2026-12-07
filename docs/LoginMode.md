@@ -165,8 +165,9 @@ stored response-handler address. The response pointer already on the stack
 is preserved across the tail call.
 
 The login-response handler has a bounded retry branch: after clearing the
-response-in-progress byte at `+0x9E1`, it retries only when the request's
-option byte at `+0x9E2` is nonzero and the response contains nonempty text.
+response-in-progress byte at `+0x9E1`, it retries only when the Login
+member `+0x9E2`, which records the submission option, is nonzero and the
+response contains nonempty text.
 It decrements the counter at `+0x9E4`, initialized to 3 by the constructor.
 If the decremented value remains positive, it waits 500 ms and calls
 `Login_StartAutoLogin` again; otherwise it routes the response text through
@@ -304,7 +305,7 @@ The bounded completion path is directly visible in instructions:
    response handling; this path can also precede retry handling.
 2. Completion `+0x18` holds a `0x20`-byte response object; response `+4`
    holds the associated request. The response reset at `0xBC11D0` clears
-   `+4`, initializes result kind `+8` to 1 and status word `+0x0C` to zero,
+   `+4`, initializes result kind `+8` to 1 and status DWORD `+0x0C` to zero,
    clears its metadata tree at `+0x10/+0x14`, and resets text fields
    `+0x18/+0x1C`. Their complete semantic meanings remain unresolved.
 3. After status handling, raw `0xBC37DF` adds `0x50` to the request pointer.
@@ -325,13 +326,14 @@ The bounded completion path is directly visible in instructions:
 
 This establishes manager-to-wrapper-to-handler delivery for the attached
 callbacks, with a live-owner gate. Completion signaling is now established
-below; all retry/error branches, thread affinity, and full wire representations
+below; remaining untraced retry/error branches, thread affinity, and full wire representations
 remain incomplete.
 
 ### WinHTTP completion signaling
 
 The completion record is `0x1C` bytes. Its `+0` is a **live WinHTTP request
-handle**, not a boolean state; `+0x14` is an internal status-dispatch result,
+handle**, not a boolean state; `+0x14` is an internal result/error field
+written by callback dispatch and worker-side error handling,
 and `+0x18` is the response pointer. The worker allocates it at `0xBC2D10`,
 associates the response at `0xBC2D47`, stores the `WinHttpOpenRequest`
 handle at `0xBC2DEC`, and stores the completion in worker `+0x1C` at
@@ -344,6 +346,9 @@ Raw `0xBC31E9` calls imported `WinHttpSetStatusCallback` (IAT VA
 is its internal status dispatcher, **not** the registered callback.
 The completion pointer itself is pushed at `0xBC31F8` as the final
 `dwContext` argument to `WinHttpSendRequest` (`0xBC3213`).
+The worker stores the pointer in `+0x1C` afterward at `0xBC3280`, without
+a visible check of the send call's return on that path. Callback timing and
+the outcome of a synchronous send failure remain unobserved.
 
 The callback loads that context and compares context `+0` to the incoming
 handle. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets
@@ -360,10 +365,12 @@ A nonzero return is retained at `+0x14`, assigns result kind 4 only if no
 result was already assigned, and calls `WinHttpCloseHandle` at `0xBC2785`.
 For `READ_COMPLETE` (`0x80000`) with zero data length, the dispatcher
 assigns result kind 1 if still zero and returns 1. A `REQUEST_ERROR`
-(`0x200000`) validates an eight-byte status-info record and passes its
-second DWORD through the error formatter returning a negative HRESULT.
-Both terminal paths therefore reach handle close, then HANDLE_CLOSING,
-then worker delivery. The numeric result kinds are not labeled as a full
+(`0x200000`) checks the status-info length against eight bytes and passes its
+second DWORD through the error formatter returning a negative HRESULT. A
+mismatched length invokes a diagnostic but continues reading that DWORD if
+the diagnostic returns normally. Both terminal paths reach a handle-close
+call; subsequent HANDLE_CLOSING and worker delivery depend on runtime
+notifications and ownership. The numeric result kinds are not labeled as a full
 success/error enum without tracing every producer.
 
 A separate synchronous failure path closes an existing request handle and
@@ -619,7 +626,7 @@ send login requests or parse network responses.
 ## Unknowns
 
 - The behavior of the other 16 `tfLogin` vtable slots.
-- All worker retry/error branches, thread affinity, guarantees that detached
+- Remaining untraced worker retry/error branches, thread affinity, guarantees that detached
   request handles close on teardown, and the ticket protocols.
 - The background-zone table layout and the `Development/InstallDir` key
   semantics.
