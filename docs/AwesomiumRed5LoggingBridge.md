@@ -176,8 +176,11 @@ The binding at raw `0xCCB060` implements `CallWebFunc`, with usage string at
 VA `0x1BC761C`. It requires a method name in addition to the frame argument,
 and accepts a string or numeric name. It dispatches through virtual slot
 `+0x58`; the matching entry at VA `0x1C76654` points to raw `0xD65250`.
-That routine resolves the JavaScript expression
-`typeof Red5Callbacks == "undefined" ? null : Red5Callbacks`, checks the
+That routine tests the object at `this+0x34`; only when that test is zero
+does it resolve the JavaScript expression
+`typeof Red5Callbacks == "undefined" ? null : Red5Callbacks` through raw
+`0xD63E20` (call at `0xD652F1`). A nonzero test skips resolution and uses the
+existing object. It checks the
 requested name with `JSObject::HasMethod` (IAT VA `0x1AC4EF4`), and stops
 without invocation if the callbacks object or function is unavailable. For a
 found function, it marshals Lua stack arguments starting at index 3 through
