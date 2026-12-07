@@ -116,27 +116,14 @@ consequences, runtime reachability and outcome remain unresolved. Use the
 tracker and ledger above to select the next bounded unit; reconcile partial
 units before unchecked ones.
 
-## Live continuation: BinaryLayout switch mapping (December 4)
+## Live continuation: BinaryLayout switch mapping
 
-The pinned sample's function at raw `0x1311100` is IDA-named
-`Sdb_ConvertFieldValueByType`; Ghidra analyzed its corresponding VA
-`0x1711D00` under the same SHA-256. The IDA disassembly references a byte
-table at VA-like operand `0x17124C4`. Ghidra mapped that VA to file offset
-`19,994,820` (`0x13118C4`), where direct IDA bytes contain the ordered type
-indices; bytes at flat raw address `0x17124C4` are unrelated `.rdata` data.
-Similarly, VA `0x1C5A3B8` maps to raw `0x1858FB8`, not flat raw address
-`0x1C5A3B8`. The Ghidra pseudocode shows the conversion's nested type
-dispatches, corroborating the correct PE-backed mapping context. Evidence:
-Ghidra function `ev_95874da7b5ba6325247611794b49dad23258ccf651799b9ac84247a258ed5f66`;
-mapping VA `0x17124C4` `ev_5f7521f8cf030c8da6a30f82c1888b07b64ab05be3d79006b1a3b1c2d014a0d7`;
-mapping VA `0x1C5A3B8`
-`ev_70ea0cd6836925ccb9650f3f478e9d46fbef9dc23f0f998aabc5c8b40b0c8810`.
-The nested type dispatches are visible in pseudocode view
-`ev_a094180f76985e1e2179c065b19615ef8d2c29bb0f20ff18b03511ab8d6e7ae5`.
-IDA's decompiler query for raw `0x1311100` failed, so the exact historical
-decompilation failure was not independently reproduced. PE header and section
-values plus the three published mapping examples were also re-read; the target
-was neither executed nor modified.
+The SDB type-switch mappings and conversion details, including all four Ghidra
+Evidence IDs and PE/raw-address cautions, are in `BinaryLayout.md` and
+`..\src\Serialization\README.md`. The exact historical IDA decompiler
+failure mode remains unreproduced; if this unit is revisited, capture a focused
+read-only failure check. Otherwise use the tracker and ledger above to select
+work, reconciling partial units before unchecked ones.
 
 ## Live continuation: ClientApi round 20
 
