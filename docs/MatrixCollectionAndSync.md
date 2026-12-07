@@ -729,7 +729,8 @@ candidates remain the existing BL immediate/CL forms.
 An independent gate/emitter pass confirms the BL and RBX scratch-unary
 candidates for this explicitly supplied mode1 path.
 Another pass confirms the BL immediate and CL-count rotation candidates
-for this path, without establishing arbitrary caller count ranges.
+for this path. Its modeled dispatcher supplies a zero-extended byte count;
+arbitrary direct caller count ranges are not established.
 
 Explicit mode1 body decisions and ADD/SUB/XOR candidates are also saved.
 Parity chooses BL/RBX and CL/RCX or DL/RDX; the wide preparatory immediate

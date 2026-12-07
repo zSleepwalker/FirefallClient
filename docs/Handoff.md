@@ -1615,8 +1615,8 @@ the CL imm8 compact-then-ModRM alternatives and the singleton RCX imm32
 preparation. Actual mode selection and candidate selection remain unknown.
 
 For explicitly supplied mode one, BL immediate and CL-count rotation
-gates and bytes also match the managed forms. The count range for other
-possible callers remains unestablished.
+gates and bytes also match the managed forms. The modeled dispatcher
+zero-extends the count byte; arbitrary direct callers are not bounded.
 
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
