@@ -93,10 +93,19 @@
   `0x38D2ED` with its argument and manager VA `0x1DFFF5C`; a direct `E8`
   scan found no caller of the wrapper, but indirect invocation is unresolved.
   Ordinary-list remover `0x1317F80` is also called at `0xE52497` in
-  `0xE52370`, on a branch requiring a nonempty `localassets` value. The
-  transformation applied to that value and runtime list contents remain unknown.
+  `0xE52370`, after a nonempty result from a `localassets` list query.
 - `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the parsed `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
+- A pinned-image follow-up distinguishes the query result from the add input:
+  `0xE52370` queries the ordinary list for literal `localassets` via
+  `0xE56C00`/`0x1317DC0`. If its argument is nonnull and the byte at its
+  nested `+0x5C` object's `+0x40` is nonzero, a nonempty query result skips
+  addition; an empty result calls `0xE56BD0` with the literal `localassets`,
+  not the query result. The alternate gate removes that literal only after a
+  nonempty query result. The writer normalizes the literal, including a
+  trailing backslash, then inserts only a nonempty result into the `+8` list.
+  Further path composition, indirect effects, the gate's meaning and runtime
+  list contents remain unknown.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
