@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,278 bounded units: 994 unchecked, 284
+currently covers 61 files and 1,279 bounded units: 993 unchecked, 286
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,278 bounded units (994 unchecked, 284 partial,
+tracker covers 61 files and 1,279 bounded units (993 unchecked, 286 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1353,3 +1353,22 @@ than emulating the native fault. The model and focused checks were inspected;
 the checks were not run during this pass. Runtime exception/fault handling and
 the MT generator itself are outside this bounded audit. The agent did not
 have IDA or REA access and used local bytes instead.
+
+## Latest MT19937 seed/twist and byte-comparator checks
+
+Two delegated read-only Capstone audits checked the pinned sample's SHA-256
+before and after. Scalar seeding at raw `0x127FFD0` and twisting at
+`0x127FF20` match the saved MT19937 recurrence and completed state. Native
+seed updates the index during its loop, and native twist resets the index
+before the final state-word write; the C# model updates it after each whole
+operation. The completed single-threaded results match, not necessarily
+intermediate observations under concurrent access. Output tempering, array
+seeding and concurrency remain outside this pass.
+
+The comparator at raw `0x127C8F0` skips equal four-byte groups, orders by the
+first unequal unsigned byte and returns false at equal common-prefix
+exhaustion without a length tiebreak. This matches the bounded managed
+comparator; native pointer validity and an equal-length invariant remain
+unestablished. Adjacent heap algorithms were not audited in this pass.
+The agents inspected existing checks but did not run them. Detailed raw
+instruction evidence and limitations are in the session ledger.
