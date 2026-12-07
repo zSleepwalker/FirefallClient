@@ -159,6 +159,9 @@ or `12C8FFE`, retaining the first write when the second read is missing.
 `CapacityFinalCalleeFieldDescentStepProjection` performs one bounded descent
 step only. The selected pointer is freshly reloaded after its comparison,
 and the loopback to `12C8FC5` is recorded without executing another iteration.
+Those separately supplied comparison and reload values need not agree in the
+projection; without intervening external writes or exceptional effects, the
+native reads of the same address must agree.
 `CapacityFinalCalleeFieldClearTailProjection` retains the original CMP flags
 across the frame store and EDX reload. Both the later frame read and the global
 reload after the zero store are separately supplied captures, even at aliased
