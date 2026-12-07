@@ -127,25 +127,12 @@ work, reconciling partial units before unchecked ones.
 
 ## Live continuation: ClientApi round 20
 
-The pinned sample remains SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
-IDA lookup identifies raw `0xBC1460`; Ghidra maps VA `0xFC2060` to raw
-`0xBC1460` (`ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`).
-The prior MAI report's `0xFC1460` coordinate is low by `0xC00`; Ghidra maps
-that address to raw `0xBC0860` (`ev_a3b924126b652ad72aa391851c56acae5ea83b1d37796c1bc2e3e935ca1fe45a`).
-Ghidra pseudocode for `0xFC2060` shows locking/counter updates, direct key
-lookup, default-port suffix iteration, and adding the selected node's `+0x14`
-value; decompiler-derived control/data flow remains static evidence.
-VA `0x1C73534` maps to raw `0x1872134`
-(`ev_c3fe3743d35b8e9de6b059d76ec5dc799505915531d8fccc327b859e605d4521`),
-where IDA bytes and `get_string` spell `"%s:%d"`; its flat read at
-`0x1C73534` instead returns unrelated text. Function and pseudocode Evidence are
-`ev_e36b497c53759c76d585165d52dcdaeac5f06434ad0b50b668692a34b4f501e7` and
-`ev_78db2b6c1a8fa84c68662281982478bff42d03f7da40bce13f00b740eed6a03c`.
-The separate round-20 agent had no REA/IDA tools; its raw-byte observations
-remain independent support, while its incorrect PE VAs are not carried
-forward. Producer semantics, indirect call outcomes, and runtime policy remain
-unknown.
+The host-suffix lookup, coordinate correction, Ghidra Evidence IDs, and static
+verification limits are in `ClientApiWinHttp.md`. The URL discriminator's
+producer/protocol mapping and the learned clock-correction policy, lifetime,
+and invalidation remain unresolved there; indirect-call/API outcomes are not
+established. Use the tracker and ledger above to select bounded follow-up,
+reconciling partial units before unchecked ones.
 
 ## Live continuation: AssetDB round 9 and ClientApi round 21
 

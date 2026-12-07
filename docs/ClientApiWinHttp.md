@@ -25,9 +25,9 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   and 443 respectively. Those discriminator values and ports are verified;
   this bounded audit did not trace the discriminator's producer, so its
   mapping to HTTP versus HTTPS is not established here. The direct key is
-  lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`. The
-  tree search is ordered; the comparison at `0xBC61C0` is an inline
-  NUL-terminated byte comparison, not a literal `strcmp` call.
+  lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`
+  (raw `0x1872134`). The tree search is ordered; the comparison at `0xBC61C0`
+  is an inline NUL-terminated byte comparison, not a literal `strcmp` call.
 - The host-suffix behavior is modeled by
   `CaptureUrlHostPortLookupKey`, `CaptureDefaultPortHostSuffixLookupKeys`,
   and `CaptureClientApiServerClockOffsetEntries`; CompanionTools model cases
@@ -53,11 +53,27 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   date/clock-offset path are from a different `FirefallClient.exe.original`,
   not the active binary.
 
+Round 20 Ghidra evidence: lookup-function mapping
+`ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
+maps VA `0xFC2060` to raw `0xBC1460`; the earlier report's VA `0xFC1460`
+maps instead to raw `0xBC0860`
+(`ev_a3b924126b652ad72aa391851c56acae5ea83b1d37796c1bc2e3e935ca1fe45a`).
+The string mapping for VA `0x1C73534` to raw `0x1872134` is
+`ev_c3fe3743d35b8e9de6b059d76ec5dc799505915531d8fccc327b859e605d4521`;
+the lookup-function and pseudocode records are
+`ev_e36b497c53759c76d585165d52dcdaeac5f06434ad0b50b668692a34b4f501e7`
+and `ev_78db2b6c1a8fa84c68662281982478bff42d03f7da40bce13f00b740eed6a03c`.
+The separate round-20 report had no REA/IDA access: its raw-byte notes are
+supporting observations, but its incorrect PE coordinate is not used. These
+are static observations, not runtime provider verification or outcomes;
+indirect-call and API return outcomes were not established.
+
 ## Unresolved
 - The application policy for the learned server clock correction, including
-  how long entries persist and when they are invalidated, is unknown. IDA's
-  string read at `0x1C73534` disagreed with the PE-section-mapped sample bytes,
-  so use PE section mapping for data addresses.
+  how long entries persist and when they are invalidated, is unknown. The
+  PE-section-mapped string at VA `0x1C73534` is at raw `0x1872134`; a flat IDA
+  read at raw `0x1C73534` instead returns unrelated text, so continue to use
+  PE section mapping for data addresses.
 
 # Round 21: ClientApi adjusted-time query field
 

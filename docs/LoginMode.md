@@ -195,6 +195,12 @@ constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
 under application-object gates, then tail-call auto-login if the nested
 `+0x34` byte is zero. The application DWORD at `+0xA4C` is a distinct
 field. The bounded writer search does not exclude other or indirect writes.
+On the inspected App constructor path, a WORD zero store clears App `+0xA45`
+and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
+routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
+both fields being zero. No receiver-verified nonzero write to App `+0xA4C`
+was established in that bounded pass; indirect writes and the ordering
+relative to Login initialization remain unknown.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
