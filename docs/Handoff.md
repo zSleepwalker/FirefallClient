@@ -1588,6 +1588,11 @@ A pinned-image scratch-unary pass confirms the mode-zero BL `FE` and
 EBX compact-then-`FF` INC/DEC candidates and ordering. The result is
 conditional on the initialized descriptors, not observed runtime selection.
 
+Independent static passes also checked mode-one scratch unary and RBX
+immediate/register arithmetic candidates, including REX.W and native
+ordering. These apply only when the mode-one builder path is supplied;
+a native constructor selecting that mode is not established.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of

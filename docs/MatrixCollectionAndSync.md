@@ -723,6 +723,8 @@ BL/RBX and its one matching INC/DEC candidate: `FE C3`/`FE CB` or
 the corresponding byte and64-bit register indexes0..7. Compact40..4F
 alternatives are mode0-only, not mode1 REX-prefix substitutes. Byte rotation
 candidates remain the existing BL immediate/CL forms.
+An independent gate/emitter pass confirms the BL and RBX scratch-unary
+candidates for this explicitly supplied mode1 path.
 
 Explicit mode1 body decisions and ADD/SUB/XOR candidates are also saved.
 Parity chooses BL/RBX and CL/RCX or DL/RDX; the wide preparatory immediate
@@ -731,6 +733,8 @@ candidate (no83/imm64), register forms retain their two ordered alternatives,
 and table forms use RDI/RSI with one register-first alternative. The264-byte
 table bounds include64-bit reads through offset255. These components feed the
 captured default-header assembler; they do not establish a native mode1 entry.
+An independent pass confirms RBX immediate and RCX/RDX register-source
+candidate order and REX.W encodings for the supplied mode1 path.
 
 `AssembleCapturedBodyForModeOne` saves the enclosing64-bit byte loop: RDX
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original
