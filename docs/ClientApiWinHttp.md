@@ -612,10 +612,14 @@ Runtime API behavior and notification ordering are not observed.
 # Round 47: ClientApi route-worker timeout
 
 - `ClientApi_PumpRouteWorkers` at `0xBC3F80` pumps each worker. A nonzero
-  completion pointer at worker `+0x1C` bypasses timeout evaluation; otherwise
+  callback-context pointer at worker `+0x1C` bypasses timeout evaluation; otherwise
   it computes unsigned 64-bit elapsed microseconds from `timeGetTime()*1000`
   and the worker timestamp at `+0x28/+0x2C`. Elapsed time must be strictly
   greater than `0x07270E00` (120 seconds) to remove the worker.
+- A pinned-image trace ties `+0x1C` to the WinHTTP callback-context pointer;
+  its presence does not by itself prove request completion or success. The
+  route pump calls `0xBC2B30`, whose response-completion path contains a
+  guarded indirect interface call at `0xBC37F8`.
 - Removal logs, swap-removes the array entry, calls
   `ClientApi_WorkerDetachCompletionOnTeardown` (`0xBC2890`), then destroys
   the worker. That helper marks callback-context byte `+0x11` if present,
@@ -631,7 +635,7 @@ Runtime API behavior and notification ordering are not observed.
 
 - After pumping workers, `ClientApi_PumpRouteWorkers` considers appending one
   when tracker field `+0x20` is nonzero, the count of workers with nonzero
-  completion field `+0x1C` is at least the worker-array length, and that length
+  callback-context pointer `+0x1C` is at least the worker-array length, and that length
   is below `*(DWORD *)(*(DWORD *)(tracker + 0x28) + 0x24)`.
 - It allocates a `0x30`-byte worker, initializes it through `0xBC27A0`,
   appends it with dynamic-array helper `0xBC55C0`, and pumps it once through
