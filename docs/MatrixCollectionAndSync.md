@@ -494,6 +494,11 @@ With nonempty candidate sets and the fresh nonzero `+0x18` flag, each
 wrapper makes 24 selector draws, including single-candidate steps; body
 generation consumes additional draws.
 OR has09D2/0BD2 alternatives; INC EAX has40/FFC0; DEC EDX has4A/FFCA.
+For the documented default mode-zero descriptors, a review of
+coordinator-supplied IDA disassembly confirms those unary candidate orders:
+the compact gate accepts kind4 codes37/39 and width32, the second gate
+rejects them, and the wide gate accepts them. This assumes initialized
+absent operands and registration order; runtime selection is unobserved.
 Backward offset is minus(body length+store/INC/DEC length), with the JNZ
 encoder subtracting its own6 bytes. Skip offset includes body and full tail.
 Both output bodies are built before either wrapper; inverse records are

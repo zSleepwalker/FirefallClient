@@ -1543,6 +1543,13 @@ collector entries: only gate `0x1290CF0` passes and its emitter produces
 `88 18`, matching the managed singleton. This depends on the specified
 header and initialized registrations; runtime behavior remains unobserved.
 
+For the default mode-zero loop descriptors, a review of coordinator-supplied
+IDA disassembly found INC EAX candidates `40`, `FF C0`, and DEC EDX
+candidates `4A`, `FF CA`, each in that order. This depends on the
+documented header, initialized absent-operand fields and registration
+order; the agent did not independently read the executable and no runtime
+selection was observed.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
