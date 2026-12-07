@@ -289,8 +289,9 @@ as `WINHTTP.dll!WinHttpOpenRequest`, called at raw `0xBC2DB7`, and
 
 At `0xBC2C81`, the worker reads request `+8`, subtracts 2, and uses an
 unsigned bound check against 3. Its four-case table VA `0xFC44C0`
-(raw `.text` `0xBC38C0`) selects UTF-16 verb literals POST, PUT, DELETE,
-HEAD for types 2, 3, 4, 5. All other values take GET, including type 1.
+(raw `.text` `0xBC38C0`) contains absolute VAs of code blocks, which load
+UTF-16 verb literals POST, PUT, DELETE, HEAD for types 2, 3, 4, 5.
+All other values take GET, including type 1.
 The chosen literal is pushed as `WinHttpOpenRequest`'s verb argument.
 `ClientApiRequestNativeLayout.ResolveHttpMethod` reconstructs this mapping,
 including the native default, without sending any request.
