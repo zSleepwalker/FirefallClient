@@ -61,12 +61,17 @@ deletion.
 
 The login zone object is loaded from `this+0x10`; inability to load the login
 screen zone logs `Unable to load Login screen Zone` but is not fatal. A later
-scene-picker call at raw `0x639840` is fatal if it cannot choose a background.
+scene-picker call at raw `0x639840` returning false takes the initializer's
+failure path.
 The picker gathers candidates using `Development/InstallDir` plus fallbacks,
 seeds `rand()` once, selects a background entry from a 0x68-stride table at
 VA `0x1DFAEF0`, and references
 `gui/components/LoginUI/LoginBackground/title%02i.dds` and `fade`. The table
 entry semantics and exact candidate-key behavior remain unresolved.
+If the candidate count is zero, the picker calls a diagnostic and then, if it
+returns normally, reaches `div esi` with a zero divisor at raw `0x63996B`;
+it does not explicitly return false for that condition. Whether the diagnostic
+returns and how an exception is handled remain unknown.
 
 If a global flag is set, initialization assigns 30 to a global `+0x168` value;
 shutdown clears it. The initializer also ensures a cvar at VA `0x1E742C0` is

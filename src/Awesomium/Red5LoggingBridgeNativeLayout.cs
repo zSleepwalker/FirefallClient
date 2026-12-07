@@ -201,11 +201,13 @@ public static class ClientApiRetryPolicyLayout
 
 public static class ClientApiRouteWorkerTimeoutLayout
 {
-    public const uint CompletionOffset = 0x1C;
+    public const uint CallbackContextOffset = 0x1C;
+    public const uint CompletionOffset = CallbackContextOffset;
     public const uint TimestampOffset = 0x28;
     public const uint TimestampSize = 8;
     public const ulong TimeoutMicroseconds = 120_000_000;
 
+    // The legacy parameter name denotes context presence, not successful completion.
     public static bool ShouldExpire(bool hasCompletion, ulong nowMicroseconds, ulong startMicroseconds) =>
         !hasCompletion && unchecked(nowMicroseconds - startMicroseconds) > TimeoutMicroseconds;
 }
@@ -218,6 +220,7 @@ public static class ClientApiRouteWorkerPoolLayout
     public const uint WorkerLimitOffsetFromOwner = 0x24;
     public const uint WorkerSize = 0x30;
 
+    // The legacy count parameter denotes workers with a non-null callback context.
     public static bool ShouldAppendWorker(uint pumpCountBase, uint workersWithCompletion,
         uint workerCount, uint workerLimit) =>
         pumpCountBase != 0 && workersWithCompletion >= workerCount && workerCount < workerLimit;

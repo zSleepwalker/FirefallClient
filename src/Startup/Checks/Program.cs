@@ -1,6 +1,12 @@
 using Firefall.Reconstruction.Startup;
 
 int failures = 0;
+if (args.Length == 1 && args[0] == "--worker-context")
+{
+    CheckWorkerContextGate();
+    return failures == 0 ? 0 : 1;
+}
+
 if (args.Length == 1 && args[0] == "--startup-window-procedure")
 {
     StartupWindowProcedureChecks.Run(Check);
@@ -450,6 +456,14 @@ void Check(string name, bool condition)
     Console.WriteLine($"{(condition ? "PASS" : "FAIL")}  {name}");
     if (!condition)
         failures++;
+}
+
+void CheckWorkerContextGate()
+{
+    Check("Response handling requires a callback context with a zero request handle",
+        !ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(false, 0)
+        && !ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(true, 1)
+        && ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling(true, 0));
 }
 
 UiNestedChildCleanupChecks.Run(Check);
@@ -960,14 +974,20 @@ Check("Shared request worker selects the verified WinHTTP verbs and default",
     && ClientApiRequestNativeLayout.MethodJumpTableVirtualAddress == 0xFC44C0
     && ClientApiRequestNativeLayout.MethodJumpTableFileOffset == 0xBC38C0
     && ClientApiRequestNativeLayout.WinHttpOpenRequestCallFileOffset == 0xBC2DB7);
-Check("Request completion delivers the response through an acquired weak callback",
+Check("Worker context gates response handling before acquired weak-callback delivery",
     ClientApiRequestNativeLayout.ManagerPumpMethodFileOffset == 0xBC4550
     && ClientApiRequestNativeLayout.RoutePumpMethodFileOffset == 0xBC3F80
     && ClientApiRequestNativeLayout.WorkerPumpMethodFileOffset == 0xBC2B30
-    && ClientApiCallbackDeliveryNativeLayout.WorkerActiveCompletionPointerOffset == 0x1C
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextPointerOffset == 0x1C
+    && ClientApiCallbackDeliveryNativeLayout.WorkerActiveCompletionPointerOffset
+        == ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextPointerOffset
     && ClientApiCallbackDeliveryNativeLayout.CompletionRequestHandleOffset == 0
     && ClientApiCallbackDeliveryNativeLayout.RequiredCompletionRequestHandleValue == 0
     && ClientApiCallbackDeliveryNativeLayout.CompletionResponsePointerOffset == 0x18
+    && ClientApiCallbackDeliveryNativeLayout.CompletionGateFileOffset == 0xBC32B5
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextClearFileOffset == 0xBC32BE
+    && ClientApiCallbackDeliveryNativeLayout.WorkerCallbackContextClearFileOffset
+        > ClientApiCallbackDeliveryNativeLayout.CompletionGateFileOffset
     && ClientApiCallbackDeliveryNativeLayout.AcquireCallbackCallFileOffset == 0xBC37E2
     && ClientApiCallbackDeliveryNativeLayout.AcquireCallbackMethodFileOffset == 0xBC4A80
     && ClientApiCallbackDeliveryNativeLayout.TryAcquireStrongReferenceMethodFileOffset == 0x327730
@@ -985,6 +1005,7 @@ Check("Request completion delivers the response through an acquired weak callbac
     && ClientApiResponseNativeLayout.MetadataTreeCountOffset == 0x14
     && ClientApiResponseNativeLayout.FirstTextOffset == 0x18
     && ClientApiResponseNativeLayout.SecondTextOffset == 0x1C);
+CheckWorkerContextGate();
 Check("WinHTTP registered callback and handle-closing signaling are recorded",
     ClientApiWinHttpCompletionNativeLayout.CompletionAllocationSize == 0x1C
     && ClientApiWinHttpCompletionNativeLayout.CompletionRequestHandleOffset == 0

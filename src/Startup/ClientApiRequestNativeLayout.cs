@@ -52,17 +52,20 @@ public static class ClientApiResponseNativeLayout
 }
 
 /// <summary>
-/// Bounded completion delivery: the completion request handle must be zero and the weak
-/// callback must acquire a live strong reference before virtual dispatch.
+/// Bounded completion delivery: a callback context must be present, its request
+/// handle must be zero, and the weak callback must acquire a live strong reference
+/// before virtual dispatch. Passing the handle gate does not establish request success.
 /// These constants do not simulate concurrency or completion scheduling.
 /// </summary>
 public static class ClientApiCallbackDeliveryNativeLayout
 {
-    public const int WorkerActiveCompletionPointerOffset = 0x1C;
+    public const int WorkerCallbackContextPointerOffset = 0x1C;
+    public const int WorkerActiveCompletionPointerOffset = WorkerCallbackContextPointerOffset;
     public const int CompletionRequestHandleOffset = 0x00;
     public const int RequiredCompletionRequestHandleValue = 0;
     public const int CompletionResponsePointerOffset = 0x18;
     public const uint CompletionGateFileOffset = 0xBC32B5;
+    public const uint WorkerCallbackContextClearFileOffset = 0xBC32BE;
     public const uint AcquireCallbackCallFileOffset = 0xBC37E2;
     public const uint AcquireCallbackMethodFileOffset = 0xBC4A80;
     public const uint TryAcquireStrongReferenceMethodFileOffset = 0x327730;
@@ -70,6 +73,9 @@ public static class ClientApiCallbackDeliveryNativeLayout
     public const int ControlBlockWeakCountOffset = 0x08;
     public const uint CallbackVirtualCallFileOffset = 0xBC37FC;
     public const int CallbackVirtualMethodOffset = 0x04;
+
+    public static bool CanEnterResponseHandling(bool hasCallbackContext, uint contextRequestHandle) =>
+        hasCallbackContext && contextRequestHandle == RequiredCompletionRequestHandleValue;
 }
 
 /// <summary>

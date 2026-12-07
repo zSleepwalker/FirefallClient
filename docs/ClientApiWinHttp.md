@@ -619,7 +619,10 @@ Runtime API behavior and notification ordering are not observed.
 - A pinned-image trace ties `+0x1C` to the WinHTTP callback-context pointer;
   its presence does not by itself prove request completion or success. The
   route pump calls `0xBC2B30`, whose response-completion path contains a
-  guarded indirect interface call at `0xBC37F8`.
+  guarded indirect interface call at `0xBC37FC`.
+- `ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling` projects
+  the presence and zero-handle gate only; it does not infer a successful
+  request or callback delivery.
 - Removal logs, swap-removes the array entry, calls
   `ClientApi_WorkerDetachCompletionOnTeardown` (`0xBC2890`), then destroys
   the worker. That helper marks callback-context byte `+0x11` if present,
