@@ -108,6 +108,18 @@ indirect-call and API return outcomes were not established.
   and separate binary guards based on a different `FirefallClient.exe.original`
   sample, not the active sample.
 
+Round 21 Ghidra evidence: builder VA `0x16E4D00` to raw `0x12E4100`
+(`ev_16c1f9699cc3ad54735a692b25f01839956435e85df9ad16e17e3ff59ea5913b`);
+format-string mappings to raw `0x1856168` and `0x18562D0`
+(`ev_4c2c8afd0a0cdf7914d95d0b17248ca937c4d96e646129b4f4302471f3d9eab0`,
+`ev_946440188300e270d0064c8ba755227d49ee090f0d8b50141f221746f32e4982`);
+and formatter-callsite VA `0x16E4F99` to raw `0x12E4399`
+(`ev_c772ac69df708c62f92be36f26af6fee1477dacf0393bf912abaa7b5677c0b57`).
+The raw string reads confirm the query and wrapper formats; the flat IDB does
+not resolve those PE VAs as string addresses, so use the mapped file offsets.
+The agents' reports lacked REA/IDA access and are supporting static observations,
+not live-provider verification. The target was not executed or modified.
+
 ## Unresolved
 - The native text encoding and semantic roles of several string/ID fields
   beyond their literal query keys remain unknown.

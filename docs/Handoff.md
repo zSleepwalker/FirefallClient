@@ -136,37 +136,13 @@ reconciling partial units before unchecked ones.
 
 ## Live continuation: AssetDB round 9 and ClientApi round 21
 
-For AssetDB round 9, coordinator IDA confirms parser entry raw `0x12DD300`;
-Ghidra maps VA `0x16DE900` there (`ev_6d5506f127bd5d796035435eaae523814ab6a6227ee97f58f5843e7a21bcfcc2`).
-The agent's alternative coordinate `0x16DD300` maps to raw `0x12DC700`
-(`ev_6c857d7f4dab5ad42a273675eb9c804d17a7cea71a47b8c7c30f55c046e43a95`),
-where IDA reads only the preceding short epilogue. The directive strings are
-absolute PE VAs: `0x1C80D04/0x1C80D10/0x1C80D20` map to raw
-`0x187F904/0x187F910/0x187F920` (Evidence `ev_5ba1ecb16b1ae4455fb76c2401e248e544184792eae7e8559406fc7ac33b4ec6`,
-`ev_d043adfed322fcd41ba2bae6d7f0f91c4571cff57d98eecdfc0c522d2a58d188`,
-`ev_2e44b719f3fb0a3551d69713f0d8785ce5d07621a1acaa17a90775418c59121e`);
-IDA reads `include `, `include-all `, and `include? ` at those raw offsets.
-The round-9 report's raw hotfix-gate bytes at `0x38673D` match IDA, including
-the `[cvar+0x40]` test and zero-branch; semantics beyond zero/nonzero remain
-unresolved.
-
-For ClientApi round 21, coordinator IDA pseudocode/assembly for raw
-`0xBC1990` confirms the call to `0xBC1460` at `0xBC1A18`, preserving its
-result at `0xBC1A3F` across the indirect call at `0xBC1A5A`, then pushing that
-call's separate return at `0xBC1A61` before the builder call at `0xBC1A6D`.
-The builder at raw `0x12E4100` is mapped from VA `0x16E4D00`
-(`ev_16c1f9699cc3ad54735a692b25f01839956435e85df9ad16e17e3ff59ea5913b`).
-Its format-string VAs map to raw `0x1856168` and `0x18562D0`
-(`ev_4c2c8afd0a0cdf7914d95d0b17248ca937c4d96e646129b4f4302471f3d9eab0`,
-`ev_946440188300e270d0064c8ba755227d49ee090f0d8b50141f221746f32e4982`);
-IDA's raw string reads match the documented `tc` query and `"Red5 %s %s %s"`
-wrapper. Formatter callsite VA `0x16E4F99` maps to raw `0x12E4399`
-(`ev_c772ac69df708c62f92be36f26af6fee1477dacf0393bf912abaa7b5677c0b57`);
-IDA bytes there push version `2` and PE VA `0x1C57568` before the formatter
-call. The same flat-IDB caveat applies: querying those PE VAs as IDA string
-addresses returns no string, so use the mapped file offsets. The agents had no
-REA/IDA tools; their reports are supporting static observations, not live
-provider verification. No target execution or modification occurred.
+AssetDB round-9 coordinates, directive strings, Evidence IDs, and hotfix-gate
+limits are recorded in `AssetDB.md`; the cvar's meaning beyond its observed
+zero/nonzero branch and the `0x413960` record source remain unknown. ClientApi
+round-21 call flow, mapped format strings, Evidence IDs, and agent-evidence
+limits are in `ClientApiWinHttp.md`; native field encoding and semantic roles
+remain unresolved. Use the tracker and ledger above to select bounded work,
+reconciling partial units before unchecked ones.
 
 ## Live continuation: ClientApi round 22
 
