@@ -99,6 +99,15 @@ routine's runtime receiver and vtable remain unknown. At one static callsite,
 raw `0xE54C45–0xE54C67` passes global VA `0x1E69348` as receiver and calls
 its current slot `+0`; if the candidate vtable remains installed, this
 dispatch reaches the setup routine. Other callsites are not excluded.
+On the successful fresh-CRT path, `_initterm` at raw `0x136AE63` covers the
+initializer entry at VA `0x1AC7880`, which points to wrapper raw `0x2D2140`
+and calls the global constructor raw `0xE58770`; application wrapper raw
+`0x2E9630` is called later at `0x136AEDA`. This static ordering does not
+establish a call to engine-system candidate slot-zero routine raw `0xE54BF0`.
+The traced factory walker dispatches slot `+4`, and the inspected application
+initialization dispatches slots `+0x64` and `+0x54` instead. A bounded
+`.text` scan found no direct relative call or jump to `0xE54BF0`; indirect
+calls, runtime vtables, and later execution remain unresolved.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
