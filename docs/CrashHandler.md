@@ -120,10 +120,16 @@ vtable.
 The same candidate table's slot `+8` points to raw `0xE5EF20`, which uses
 its receiver's `+0x18` to form a `"*"`-prefixed wildcard and searches under
 receiver `+8`. On a later gated path it joins a returned filename to that
-base and calls `_wunlink` at raw `0xE5F4EE`. The inspected branch checks
-filename length and time-related values, but exact retention semantics and
-filesystem outcomes remain unproven. Setup and this candidate method are
-not proven to operate on the same runtime receiver.
+base and calls `_wunlink` at raw `0xE5F4EE`. Its length/prefix gate accepts
+12 characters from `0–9`, `e`, `E`, `+`, `-` and `.`; six pairs are
+converted with `atoi` and passed to `_mktime64` without checking the result.
+For ordinary non-overflowing values, the signed 64-bit comparison at raw
+`0xE5F47C–0xE5F49A` attempts unlink if parsed time is later than receiver
+`+0x20` or more than 172,800 seconds earlier; equality is retained.
+The global candidate object's constructor initializes that reference via
+`_time64`. Invalid dates, later writes, runtime receiver/vtable identity and
+filesystem outcomes remain unknown; setup and this method are not proven to
+operate on the same runtime receiver.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
