@@ -98,54 +98,14 @@ consult that topic document if a tracker-selected unit requires follow-up. For
 current work, use the tracker and ledger above, reconciling partial units before
 unchecked ones. Do not treat this selector cross-check as corpus completion.
 
-## Live continuation: selector 0x75 (December 4)
+## Live continuation: selector 0x75
 
-The pinned sample remains SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
-IDA read the `+0x158` vtable pointer at flat file offset `0x1870C18` as bytes
-`E0 E9 EC 00`, selecting receiver VA `0xECE9E0`. Its `.text` mapping gives raw
-offset `0xACDDE0`; Ghidra independently mapped the VA to decimal offset
-`11328992` (`0xACDDE0`).
-
-IDA and Ghidra receiver evidence shows accessor `0x49DCC0`, owner field
-`+0x43C8`, diagnostic code `0x673`, and a call to `0x909C60` with addresses
-of message fields `+0x28` and `+0x30`. No null-return branch follows the
-diagnostic in the receiver pseudocode. Helper `0x909C60` resets owner-state
-tree header `+0x4C` and count `+0x50`, then copies the range referenced by
-message `+0x28` through `0x90C580`. Separately, it traverses a tree header
-read from message `+0x30`; keys at source-node `+0x10` are looked up or
-inserted into a distinct owner-state tree at `+0x2C`, and source-node `+0x14`
-is copied to the selected record at `+0x10`.
-
-The parser constructor at raw `0x5264C0` initializes message `+0x30` as an
-embedded 16-byte `slBlob` state, beginning with vtable value `0x1C80CC4`.
-Reader `0x5EF090` invokes virtual slot `+0x10` on that state with remaining
-input. The shared reader resizes the blob and copies bytes only when its
-storage pointer at `+4` is non-null. No conversion connecting this producer
-layout to the receiver's tree-header interpretation was found in the reviewed
-paths. This supports a static layout discrepancy only; runtime reachability
-and outcome, field meanings, and alternate producers remain unknown. No direct
-`uiManager` dispatch call appears in `0x909C60`'s body.
-
-Ghidra Evidence IDs: mapping
-`ev_45111e0a73497cdd9c933bcd8738b22cf232c12530bb5d656d0acff73fc38bdf`;
-receiver parent
-`ev_28ac30b521860a1f76328979c99fbf6afd58cf848445055da6ee1c04dae93df1`
-and inspected pages `ev_642ed595e5eca71c193888495d470604d838c8f3c68c55f6117c5ddb6e97c519`,
-`ev_15f6c65c7c50d06a00f72329da970525b4a35e8e2fe3499b5c9481b0e771414b`;
-parser reader parent
-`ev_010066eea65a383a42a8eb8f276cc67befa27e865a54d7f45a848e87ec920a55`
-and view
-`ev_7df5edb85c9f01dd71eb4d429f0c78e879f63db08041df2e5d2550729bd0a63d`;
-helper parent
-`ev_6d982f7036ff30e3a0e41309b1655922d216149af1add672371334697ac58b18`
-and inspected pages
-`ev_cd5a748f09ab780a94dfaa0a203671abdae16a19905042ca0ffe23504de97544`,
-`ev_a9561903e9c3d658830a888f18ce80c250a0322bcf7af38b710b5d1a199b809b`,
-`ev_3370c3cbacd2cc2466248d2fdf3123432225e67c4363416ac64ebe3ffd2c61a6`.
-The identical-evidence review pair is concurrence, not independent binary
-verification. Documentation updated; no tests run (documentation-only).
-Neither binary nor IDB was modified, and the executable was not run.
+The `AbilityFailed` receiver and parser/consumer layout discrepancy, source
+Evidence IDs, and verification limits are recorded in
+`MatrixSecondaryGameProtocol.md`. Runtime reachability and outcome, field
+meanings, alternate producers, and callback-route pointer preservation remain
+unestablished. Use the tracker and ledger above to select the next bounded
+unit; reconcile partial units before unchecked ones.
 
 ## Live continuation: Character selector 0x76 (December 4)
 

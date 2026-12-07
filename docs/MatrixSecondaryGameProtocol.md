@@ -152,6 +152,26 @@ effects remain unknown.
   established. This is a static producer/consumer layout discrepancy, not a
   runtime outcome. Source/destination field meanings remain unknown. No direct
   `uiManager` dispatch call is visible in this helper body.
+
+Focused December 4 cross-check evidence: Ghidra address mapping
+`ev_45111e0a73497cdd9c933bcd8738b22cf232c12530bb5d656d0acff73fc38bdf`;
+receiver dossier `ev_28ac30b521860a1f76328979c99fbf6afd58cf848445055da6ee1c04dae93df1`
+and inspected pages
+`ev_642ed595e5eca71c193888495d470604d838c8f3c68c55f6117c5ddb6e97c519`,
+`ev_15f6c65c7c50d06a00f72329da970525b4a35e8e2fe3499b5c9481b0e771414b`;
+parser-reader dossier `ev_010066eea65a383a42a8eb8f276cc67befa27e865a54d7f45a848e87ec920a55`
+and view `ev_7df5edb85c9f01dd71eb4d429f0c78e879f63db08041df2e5d2550729bd0a63d`;
+helper dossier `ev_6d982f7036ff30e3a0e41309b1655922d216149af1add672371334697ac58b18`
+and inspected pages
+`ev_cd5a748f09ab780a94dfaa0a203671abdae16a19905042ca0ffe23504de97544`,
+`ev_a9561903e9c3d658830a888f18ce80c250a0322bcf7af38b710b5d1a199b809b`,
+`ev_3370c3cbacd2cc2466248d2fdf3123432225e67c4363416ac64ebe3ffd2c61a6`.
+The Ghidra constructor-function boundary did not match the direct IDA entry,
+so its record supports address mapping only, not constructor pseudocode. The
+callback-route pointer-preservation assertion is not established by this
+audit. The identical-evidence review pair is concurrence, not independent
+binary verification.
+
 * **`0x76 AbilityCooldowns` → `0xACE210`.** The receiver treats state
   `+0x28/+0x2C` as range endpoints, computes `(end-begin)/0x40`, and walks
   `0x40`-byte records. It forwards each record's QWORD `+0`, nullable strings
