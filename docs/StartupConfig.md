@@ -304,14 +304,22 @@ downloader `0x386D90` to `0x3865C0`.
   exception-registration prologue; an exception leaving before an epilogue may
   therefore leave the count incremented, subject to unexamined exception
   handling and side effects. No such exception outcome is observed.
-- When the `${...}` callback returns null, expansion helper `0x12DDEE0`
-  selects the extracted name as the replacement, or an empty string if its
+- When either the `@(...)` or `${...}` callback returns null, their shared
+  expansion helper `0x12DDEE0` selects the extracted body as the replacement,
+  or an empty string if its
   pointer is null, before replacing the formatted token at `0x12DE0B8`.
   After replacement it searches again from the saved match offset plus two
   (`0x12DE0DD–0x12DE0FF`), so later markers in returned text can be
   processed in the same invocation; markers before that scan position are
   not revisited by this search. These are conditional static paths, not
   observed environment values or expansion outcomes.
+- The `@(...)` callback tokenizes the extracted body using delimiter bytes
+  `(|)` at VA `0x1C56DBC`; `0x12B8580` skips delimiter runs and empty spans,
+  while spaces are not delimiters. If one- or two-token lookup returns null,
+  the shared fallback uses the original extracted body rather than a single
+  split field. Other token counts reach a diagnostic and, if it returns
+  normally, the callback returns the original body itself. A nonnull empty
+  lookup value is distinct from null and does not select that fallback.
 - The App constructor initializes the embedded config object at App `+0xA6C` directly; raw `0x3032B9` zeros its parent `+0x10`, and `0x3032C0` zeros its recursion field `+0x14` (App `+0xA80`). A bounded inspection of the startup loader and parser did not find a receiver-proven subsequent parent write; indirect/deeper writes and runtime values remain unknown. Other config objects need not share this initialization.
 - The downloader also constructs a separate stack-local config with raw `0x12DAD70` at call site `0x3873B3`, passing a null parent; the initializer writes that argument to receiver `+0x10` and clears `+0x14`. A bounded direct-call scan found no other direct callers of that initializer. This local object is used on the optional hotfix-INI load path, not proven to alias App `+0xA6C`; indirect callers, later mutation and runtime execution remain unknown.
 - In the inspected include path, raw `0x12DCE00` constructs another stack-local config whose `+0x10` points to that downloader-local object; this is a child-parent link, not a write to the downloader-local object's parent field. Receiver-proven direct parser paths examined did not write the latter's `+0x10`; indirect helper effects remain unexamined.
