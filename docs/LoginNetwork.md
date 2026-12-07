@@ -606,6 +606,15 @@ wait's outcome, and indirect callers remain unresolved.
   deadline is still in the future, `0xBC2BF0` re-enqueues that pointer and
   branches away from this pass's normal request processing. This is not a
   wait or proof of when a subsequent pump executes.
+- The deadline test uses the `_time64` sample taken once at worker entry
+  (`0xBC2B72–0xBC2B7F`), not a fresh clock read for each popped request.
+  An all-zero deadline bypasses the comparison. Otherwise
+  `0xBC2BDB–0xBC2BEB` compares high DWORDs as signed values and, when equal,
+  low DWORDs as unsigned; equality proceeds rather than re-enqueues. At
+  creation, `0xBC35F5–0xBC360C` adds the conversion's low DWORD to the
+  `_time64` low DWORD and propagates carry into its high DWORD. These are
+  instruction-level rules; clock values, error returns and wraparound cases
+  were not observed.
 
 ## Interpreted
 - Request `+0x3D/+0x3E` are the retry limit/count, independent of automatic
