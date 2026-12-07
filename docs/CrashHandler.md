@@ -47,6 +47,13 @@ sets and normalizes base-path cache VA `0x1E66C54`, composes it with
 `0x1E66CBC`. A direct caller at raw `0x1317A9A` supplies a path or empty
 fallback. Other writers, call order and effective runtime values remain
 unresolved.
+In one traced caller chain, raw `0x10D8A40` selects a nonempty descriptor
+`+0x18` string or `localassets` and passes it to `0x1317970`. That routine
+returns on empty input; otherwise it stores either the input containing
+`:/` or `:\`, or a composition with its receiver's base string, then
+normalizes slashes and ensures a trailing separator before calling
+`0x12BBC60`. A separate call can populate that base from the current
+directory; ordering, input values and runtime outcomes are unknown.
 A later bounded path in that routine
 checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
 returns true only on successful `_wstat64i32` with the tested `0x4000`
