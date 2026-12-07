@@ -1630,6 +1630,11 @@ A separate mode-one wrapper pass traces OR RDX,RDX through all nine
 collector entries: slots 1 and 3 admit `48 09 D2`, then `48 0B D2`.
 This is conditional on the supplied mode and header, not runtime evidence.
 
+Mode-one wrapper tracing confirms 21 selector samples under nonempty
+candidate sets, with construction and append orders distinguished; body
+generation consumes additional draws. A separate gate pass confirms the
+six mode-one opening PUSH candidates.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
