@@ -102,9 +102,9 @@ public static class CapacityFinalCalleeFrameMaskUpdateProjection
     public const uint FrameMinus14Displacement = 0x14;
     public const uint FrameMinus4Displacement = 4;
     public const uint FrameMinus8Displacement = 8;
-    public const uint GlobalMaskVirtualAddress = 0x01DADAC8;
+    public const uint GlobalMaskVirtualAddress = 0x01EDADC8;
     public const string CapturedWindowBytes =
-        "8B 45 EC 3B 45 FC 75 0F 8B 45 F8 D3 E0 F7 D0 21 05 C8 AD DA 01 EB 23";
+        "8B 45 EC 3B 45 FC 75 0F 8B 45 F8 D3 E0 F7 D0 21 05 C8 AD ED 01 EB 23";
 
     public static ImmutableArray<CapacityFinalCalleeFrameMaskUpdateInstructionEvidence>
         Instructions { get; } =
@@ -123,7 +123,7 @@ public static class CapacityFinalCalleeFrameMaskUpdateProjection
             Instruction("Invert all 32 EAX bits without changing flags",
                 NotRawFileOffset, "F7 D0"),
             Instruction("AND the fresh global DWORD with EAX and write it back",
-                GlobalAndRawFileOffset, "21 05 C8 AD DA 01",
+                GlobalAndRawFileOffset, "21 05 C8 AD ED 01",
                 peVirtualAddressOperand: GlobalMaskVirtualAddress),
             Instruction("Jump unconditionally to the continuation",
                 JumpRawFileOffset, "EB 23",

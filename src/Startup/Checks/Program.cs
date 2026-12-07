@@ -1,6 +1,12 @@
 using Firefall.Reconstruction.Startup;
 
 int failures = 0;
+if (args.Length == 1 && args[0] == "--frame-mask-update")
+{
+    CapacityFinalCalleeFrameMaskUpdateChecks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
 if (args.Length == 1 && args[0] == "--structured-chat-case12")
 {
     StructuredChatCase12Checks.Run(Check);

@@ -30,12 +30,12 @@ internal static class CapacityFinalCalleeFrameMaskUpdateChecks
             && CapacityFinalCalleeFrameMaskUpdateProjection.ContinuationRawFileOffset
                 == 0x012C8EF8
             && CapacityFinalCalleeFrameMaskUpdateProjection.GlobalMaskVirtualAddress
-                == 0x01DADAC8
+                == 0x01EDADC8
             && CapacityFinalCalleeFrameMaskUpdateProjection.RawFileOffsetToVirtualAddress(
                 CapacityFinalCalleeFrameMaskUpdateProjection.EntryRawFileOffset)
                 == CapacityFinalCalleeFrameMaskUpdateProjection.EntryVirtualAddress
             && Normalize(CapacityFinalCalleeFrameMaskUpdateProjection.CapturedWindowBytes)
-                == "8B45EC3B45FC750F8B45F8D3E0F7D02105C8ADDA01EB23"
+                == "8B45EC3B45FC750F8B45F8D3E0F7D02105C8ADED01EB23"
             && InstructionEvidenceMatches());
 
         CapacityFinalCalleeFrameMaskUpdatePlan missingEbp =
@@ -310,7 +310,7 @@ internal static class CapacityFinalCalleeFrameMaskUpdateChecks
             (0x012C8EC6, "8B 45 F8", null, null),
             (0x012C8EC9, "D3 E0", null, null),
             (0x012C8ECB, "F7 D0", null, null),
-            (0x012C8ECD, "21 05 C8 AD DA 01", 0x01DADAC8, null),
+            (0x012C8ECD, "21 05 C8 AD ED 01", 0x01EDADC8, null),
             (0x012C8ED3, "EB 23", null, 0x012C8EF8)
         };
         uint nextRawOffset =

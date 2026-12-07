@@ -112,7 +112,13 @@ is marked unreached, including an otherwise empty capture.
 LEA address and frame write from subsequent independent frame reloads.
 `CapacityFinalCalleeFrameMaskUpdateProjection` captures the variable-count
 shift with the x86 low-five-bit count, 32-bit complement, and fresh global
-AND read/write without reusing earlier frame or register values.
+AND read/write without reusing earlier frame or register values. Its global
+AND is the instruction at raw `0x12C8ECD`, encoded `21 05 C8 AD ED 01`,
+which addresses DWORD VA `0x01EDADC8`; the preceding shift and NOT are at
+raw `0x12C8EC9` (`D3 E0`) and `0x12C8ECB` (`F7 D0`). This is confirmed by
+static PE/Capstone inspection of the 40,197,848-byte sample with SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+the executable was not run.
 `CapacityFinalCalleeFrameSizeLifecycleProjection` carries ESI/ESP only across
 the frame-call bypass and requires independent post-call captures otherwise;
 EAX is always independently captured. A reached but contaminated size
