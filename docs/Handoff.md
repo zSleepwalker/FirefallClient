@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,281 bounded units: 993 unchecked, 288
+currently covers 61 files and 1,282 bounded units: 993 unchecked, 289
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,281 bounded units (993 unchecked, 288 partial,
+tracker covers 61 files and 1,282 bounded units (993 unchecked, 289 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1476,4 +1476,14 @@ match the managed plan; POP/28 labels rely on earlier operation mapping,
 not literal 28 stores at the call sites. Classifier bands, fields and
 diagnostic code match the bounded projection. Diagnostic callee effects,
 native execution and emitted bytes remain unknown; checks were inspected,
+not run.
+
+Constructor write sets were reviewed against coordinator-supplied IDA
+listings. The classifier's invalid path calls a stub statically imported as
+`MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
+post-call writes on normal exception dispatch; runtime binding and catches
+remain unknown. A separate pinned-image pass checked immediate-width
+dispatch `0x1299D00` and its original PE switch table; counts 1/2/4/8 and
+little-endian output match the model. The exact inline capacity also depends
+on separately established initialization. These checks were inspected,
 not run.

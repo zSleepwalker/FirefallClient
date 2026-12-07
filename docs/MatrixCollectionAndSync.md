@@ -417,6 +417,8 @@ Bands69..74,75..82,83..90,91..106,107..122,123..138 produce
 kinds5/6/7/8/9/10 and widths16/64/64/128/32/32 respectively.
 Out-of-range signed codes store the supplied DWORD before diagnostic
 1040197660; no succeeding wrapper writes are modeled on that path.
+The native diagnostic path calls the `_CxxThrowException` import; exception
+handling and runtime binding are not established by this static observation.
 Names of register families are not assumed.
 
 Operation records have three64-byte operand slots at8/72/136.
@@ -429,7 +431,8 @@ Immediate operand factory1284EF0 writes kind2, value DWORDs at40/44,
 width DWORD48 from the input's **low byte**, and byte56=1.
 Its final explicit argument is unused; holes remain captured storage.
 
-`NativeGeneratedImmediateBytes` saves1299D00's immediate-width dispatch:
+`NativeGeneratedImmediateBytes` saves `0x1299D00`'s immediate-width dispatch
+(raw offset):
 it uses `bitWidth >> 3`, accepting byte counts1/2/4/8, not just exact
 bit widths8/16/32/64. Other counts diagnose1040336665.
 Bytes are the corresponding low1/2/4/8 little-endian bytes of the supplied
