@@ -213,6 +213,12 @@ value without incrementing the count. The loop is bounded at 1,000 indices;
 `ERROR_MORE_DATA` skips an index rather than retrying with a larger buffer.
 The configuration predicate, registry contents and actual insertions remain
 unobserved.
+The predicate looks up `[Operator] ReadRegistryCache` through App `+0xA6C`,
+not the map at `+0xA48`. A null lookup takes the caller's default of
+proceeding toward registry enumeration. A nonnull value is converted with
+a false fallback; empty or unrecognized text therefore skips enumeration.
+The lookup can consult a linked configuration object, and its runtime
+contents remain unknown.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
