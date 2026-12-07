@@ -41,7 +41,7 @@ handler obtains the saved `JSObject` remote ID through the imported
 incoming remote ID. A mismatch goes to the unknown-callback log path.
 
 When the remote ID matches, the handler performs an ordered, string-keyed
-lookup rooted at offset `+0x474` of the enclosing object, using the incoming
+lookup rooted at `*([primary this+8])+0x474`, using the incoming
 method name. The lookup helper at raw `0xCCD640` contains an inline
 string-comparison loop; an exact
 match enters the mapped callback path, while a miss (or the helper's
@@ -63,7 +63,10 @@ array. Raw `0xD66B70` appends the record to the handler's collection at
 A bounded pinned-image PE/Capstone audit checked the handler, predicate call
 shape and record construction. The helper accepts only a Boolean true result,
 not arbitrary truthy values; the predicate's `!!` expression yields a Boolean
-on normal evaluation. The full lookup ordering remains outside that audit.
+on normal evaluation. A follow-up trace found that raw `0xCCDC70` traverses an ordered string-keyed tree to a
+lower-bound candidate; callers separately check for an exact match. The
+handler's subobject displacement `+0x18` makes its `[this-0x10]` state
+pointer the same primary-object field used by the consumer.
 
 The queue consumer is raw function `0xD64AE0` (VA `0x11656E0`), virtual
 slot20 of the primary `uiWebFrameInternal_17` vtable at VA `0x1C765FC`.

@@ -57,6 +57,9 @@
   UTF-8 arguments into 1024- and 256-character wide buffers and calls
   `_wfopen`. Evidence: `ev_24ee727dc002e6285c5913c8b9b1f51add4f42c2948eb4e8f2df171511b21d71`
   and `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`.
+  A separate pinned-image PE/Capstone trace found no local checks of either
+  conversion result or the `_wfopen` result; callers' failure handling was
+  not examined in that pass.
 - These are static cross-checks only. They do not identify the AssetDB file
   format, show runtime filesystem results, or establish that a different
   AssetDB open path is absent.
