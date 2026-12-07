@@ -292,7 +292,12 @@ downloader `0x386D90` to `0x3865C0`.
 - The diagnostic text names an INI recursion limit. Normal returns decrement `+0x14`, so it counts active nesting rather than lifetime calls; updates are not atomic. Recognized `@(...)` expansions can call back into lookup on the same receiver; the `${...}` callback uses `getenv` instead. Parent recursion uses the linked receiver, which may be the same only with a self-link or cycle; neither was established. Actual concurrent or recursive calls remain unknown.
 - Callback `0x12DA630` selects `0x12DC080` for one token and re-enters
   `0x12DC190` on the same receiver for exactly two (`0x12DA69E–0x12DA6B0`);
-  other token counts reach a diagnostic. At lookup entry, pre-increment
+  other token counts reach a diagnostic. The one-token path passes the
+  current section and token as key to `0x12DC080`, which constructs lookup
+  arguments and calls `0x12DC190` with the same receiver at `0x12DC0D8`.
+  The two-token path supplies its first token as section and second as key.
+  Either lookup may subsequently follow the parent for a missing section.
+  At lookup entry, pre-increment
   depth 7 becomes 8 and passes the signed guard; 8 becomes 9 and reaches the
   limit diagnostic. Explicit decrements occur on the normal limit, miss,
   expansion and parent-return paths. The bounded lookup body has no local
