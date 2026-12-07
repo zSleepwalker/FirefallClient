@@ -388,12 +388,20 @@ for name-keyed registries (only direct string refs were searched).
   PE/Capstone trace confirmed this bounded flow, not runtime mode selection.
 - **Observed (class).** `0xE54BF0` is vtable slot 0 of `0x1C77C2C`; its COL names
   `.?AVoEngineSystem@@` (bases: `oEngineSystem`, `oEngineInterface`). `0xE53AC0`
-  is a non-virtual helper (sole caller `0xE550D5` in `0xE54BF0`, after
-  `0xE546F0`); neighbouring slots 20/21 are `0xE53A40`/`0xE53FA0`. `0xE54BF0` logs
+  is a non-virtual helper (sole caller `0xE550D5` in `0xE54BF0`, reached
+  directly when `this+0xC0` is zero or after `0xE546F0` succeeds otherwise);
+  neighbouring slots 20/21 are `0xE53A40`/`0xE53FA0`. `0xE54BF0` logs
   "Initializing Main Window", "Operating System", memory and
   "--- Initialization ---"/"--- Finished Initialization (%.2f seconds) ---".
   It has no direct callers (virtual); constructor entry is raw `0xE4DFA0`,
   and its vtable store is at raw `0xE4DFDE`.
+- **Observed (failure boundary).** A pinned-image PE/Capstone trace found
+  that `0xE53AC0` does not test the renderer-initialization call's EAX at
+  `0xE53C72`; the subsequent branch tests the mode predicate. The documented
+  target `0xED1650` tests global byte `0x1E49B7F` and performs rollback and
+  failure logging when it is zero. Its caller `0xE54BF0` does not test
+  `0xE53AC0`'s return and returns success on its normal continuation.
+  Runtime flag values and branch execution remain unknown.
 - **Observed (`0x1DFE9C8`).** Static by-value global whose initial vtable
   `0x1C79E00` has COL -> `.?AVoShaderBuilderSystem@@`; `0xED1650` calls its
   slot 0 with the render API pointer, `0xED1A10` calls slot +4.
