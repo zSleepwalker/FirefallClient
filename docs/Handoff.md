@@ -401,38 +401,10 @@ to a file handle; this remains static evidence. Ghidra Evidence:
 (HTTP handler), and `ev_04c750af8f969630a503af9f50694d3258b53d4d42753d63c4d9486ef3096248`
 (file-stream path).
 
-Startup callback follow-up: the hash-verified PE has no TLS directory
-(`tls: null`, zero callbacks examined). The CRT entry nevertheless compares
-`[0x1F1B478]` with zero, passes that address to a helper, then conditionally
-calls through it at VA `0x176BA9F`. Ghidra lists the location as an
-`undefined4` with no bytes; its exact-reference list contains the guard, the
-address push, and the indirect call, with no direct write reference resolved.
-Fresh Ghidra analysis identifies the guard helper at VA `0x176BFA0` as the
-Visual Studio `__IsNonwritableInCurrentImage` library routine: it locates the
-containing PE section and returns true only when the section's write bit is
-clear. A read-only parse of the pinned sample (size 40,197,848; SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`) places
-VA `0x1F1B478` at RVA `0x1B1B478`, the final four bytes of `.data` virtual
-range `[0x19C5000, 0x1B1B47C)`. It is beyond `.data` raw backing
-(`0x71800` bytes), and `.data` has characteristics `0xC0000040` (write bit
-set). Therefore the helper predicate is false for this address under the
-sample's section map, so the combined indirect-call condition is not
-satisfied in the normal image mapping. No raw file value is present for the
-slot; zero-initialized virtual storage is consistent with the header but does
-not identify a source-level declaration or prove a runtime value. The old
-“dynamic TLS callback” label remains unsupported; the indirect target/source
-and any writer remain unknown. Evidence:
-`ev_b9827d78efd2db7ef934a9e23689c91ffae12a7a7d623fee2b7dada7b86ce3cf`
-(PE TLS/load-config), `ev_b8fedc790077c44314cb6b8fc79ce8d6200d788e7617cfd84b65c3e2d5611dca`
-(guard), `ev_dd1b640e97a788f91e17457ad6b5a88c8a3ad2b0535851fedb5549a160c2ee93`
-(indirect call), `ev_687b69ef34ca7649491924337447dcdda92c767727560edd1bcc5b03a20fdaea`
-(data slot), and `ev_87b8967b5146536d35e7a51be76f6407ce8cd388787144b7477ba862658d5902`
-(resolved references). New Ghidra evidence: entry function/pseudocode dossier
-`ev_dff3aee7e1760515a7753812cb11059e306670dea99c712a016dea19c725435e` /
-page `ev_71ee4d9e2b438c060d41f8a85685c3a629960c071a4f0402d27b754acb88ff98`,
-helper dossier `ev_5b669c3fed16244bed941bc86f9c6a461e5e81bf53da6c90dcf68889d9bc4a4b` /
-page `ev_8556339d1291c79acf4a222936253dd5bc7247bb79d3a775e41829a2114a1aab`.
-This is static analysis; no runtime initialization or call was observed.
+Startup callback follow-up: see the CRT-entry section in `docs\Startup.md`
+for the pinned-sample coordinates, evidence IDs, and static boundary. The
+pointer source/target and any writer remain unknown; do not describe this as
+a loader TLS callback or claim runtime initialization/call behavior.
 
 The two delegated reverse-engineering agents (GPT-6 Luna and MAI Code 2 Flash)
 did not have REA/IDA access despite connection details in their prompts. Their

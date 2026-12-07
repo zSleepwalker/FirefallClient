@@ -291,11 +291,13 @@ found, so a no-slash value such as `http://host?x=1` leaves `?x=1` in the
 parsed host. The first-colon port split is not IPv6-literal aware. This
 confirms the helper's decomposition behavior but does not identify the
 callback's public API contract. The downstream message builder at raw
-`0x12E4100` runs a bytewise component escaper on the parsed host and path and
-on a configured identifier before composing its shared-text result. The
+`0x12E4100` runs a bytewise component escaper on its stack arguments
+`+0x0C` and `+0x10`, and on `this+0x48`, before composing its shared-text
+result. Their identification as parsed host, path and configured identifier
+is an interpretation, not established by this bounded builder trace. The
 escaper at raw `0x12E4810` preserves ASCII letters, digits, and `-._~`;
-other bytes become `%HH` using uppercase hexadecimal digits. A separate
-formatter uses the literal `Red5 %s %s %s` at VA `0x1C576D0`. These call and
+other bytes become `%HH` using uppercase hexadecimal digits. A formatting
+step inside the builder uses the literal `Red5 %s %s %s` at VA `0x1C576D0`. These call and
 format references do not establish that the composed text is transmitted
 over a network. Setup routine raw
 `0xBFB310` calls factory `0xCBB7A0` with values from owner fields `+0x9A4`
