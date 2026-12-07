@@ -152,6 +152,18 @@ universal VA delta. No runtime execution or IDB write was performed.
   pointed-to object's `+0xF8`, not to the global's own address plus `0xF8`.
   A null factory result logs string `Unable to create global scene`
   (VA `0x1B635CC`).
+- A pinned-image factory trace identifies a conditional producer for that
+  pointer. VA `0x1E00060` is the `+0x10` instance cell of the file-backed
+  factory node at VA `0x1E00050`; its image value is zero and its factory
+  vptr is VA `0x1C60964` (raw `0x185F564`). Slot `+4` contains VA
+  `0x712570`, mapping to raw `0x311970`. This routine allocates `0x218`
+  bytes, calls constructor `0x1026F70` if allocation succeeds, and stores
+  the returned pointer at factory `+0x10` (`0x3119D6–0x3119FC`); failure
+  stores null. Raw `0x31C7F0` links the factory node into the list walked by
+  `0x12C3A80`, but its own invocation is not established by this trace.
+  If registered with its recorded vptr and reached by the walker, slot
+  `+4` supplies the cell; actual registration, allocation, and receiver
+  identity remain unobserved.
 - The three scene lookup targets remain indirect through runtime global
   `0x1DFE970`; static bytes do not name their classes.
 
@@ -160,8 +172,8 @@ universal VA delta. No runtime execution or IDB write was performed.
 - Slots 1-8 are likely debug-draw primitives and 13 a model-release
   callback, from float-heavy bodies and the log string; names unverified.
   Root `[0]` (RenderScene result) is plausibly the "global scene"; this
-  interpretation does not establish the active-scene global's producer or
-  its relationship to the observed `+0xF8` store through `0x1E00060`.
+  interpretation does not establish runtime factory registration, the
+  receiver's identity, or the meaning of its `+0xF8` field.
 
 ### Scene factory named lookup: oRenderSystem getter -> oD3DRenderAPI create-scene slot
 
