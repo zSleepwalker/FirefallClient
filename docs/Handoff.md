@@ -1,5 +1,23 @@
 # Reverse-engineering handoff
 
+## Latest continuation: texture and Login
+
+The audit remains incomplete. At `836f802`, the session tracker covers 61
+files and 1,289 bounded units: 987 unchecked, 302 partial, and none complete.
+These are conservative section indicators, not verified claim counts. See the
+session ledger and regenerate the tracker after repository changes; preserve
+retired notes when reattaching reviews to changed units.
+
+The latest passes corrected frame pacing and path resolution, traced shader
+fallback, stream cleanup and control blocks, and qualified Login response
+handling. The low-mip null-open branch returns false through common cleanup
+without stream cleanup; diagnostic forwarding is category-gated. In Login,
+the original response handler clears option byte `+0x9E2` after a retry helper
+returns, even if that helper submitted another request with option 1. Other
+writers, concurrency and runtime behavior remain unresolved. Details, exact
+addresses and limitations are in `StartupConfig.md`, `LoginMode.md`, and the
+session evidence ledger.
+
 ## Evidence audit handoff (December 4)
 
 The audit remains **incomplete**. Continue bounded checks alongside other
