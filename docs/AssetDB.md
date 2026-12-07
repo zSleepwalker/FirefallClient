@@ -143,6 +143,16 @@
   A whole-file scan found 49 relative `E8` byte-pattern candidates for
   `0x310280`, not an instruction or writer inventory; indirect calls and
   other append mechanisms remain outside its coverage.
+- Two further paths load the same global cell VA `0x1DFFFD4` used by the
+  reconfigure call: `0xAB7135` calls `0x38BDB0` and `0xAB79AF` calls
+  `0x38AE40`. This establishes a shared pointer source, not identical live
+  values. In the reviewed bodies, `0x38BDB0` forwards its saved receiver to
+  `0x38BCD0`, whose visible stores use output-argument pointers and whose
+  recursive call returns to `0x38BDB0`; `0x38AE40` forwards its saved
+  receiver on recursion while its other observed callees receive argument
+  or global-derived bases. None of these three bodies has a direct
+  `0x310280` call. Aliasing, indirect effects, other writers and live vector
+  contents remain unresolved.
 - A bounded whole-file scan for the little-endian bytes of global PE VA
   `0x1DFFFD4` found eight occurrences. Decoding the corresponding code sites
   found reconfigure calls at `0x306D77`, `0x386756` and `0x9B301A`, getters
