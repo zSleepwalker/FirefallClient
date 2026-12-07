@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,283 bounded units: 993 unchecked, 290
+currently covers 61 files and 1,284 bounded units: 994 unchecked, 290
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,283 bounded units (993 unchecked, 290 partial,
+tracker covers 61 files and 1,284 bounded units (994 unchecked, 290 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1510,6 +1510,14 @@ require valid nonempty candidates and the fresh nonzero discard flag; body
 generation consumes additional draws. Rotation's preparatory parity choice
 is separate from its header-derived operand. Indirect targets and native
 candidate order remain unresolved; checks were inspected, not run.
+
+A pinned-image pass confirmed the loop append helper copies 12-byte-record
+spans via imported `memcpy`; empty lists are skipped, but zero-length
+individual spans still reach `memcpy`. Arena growth requests executable
+read/write pages, without proving allocation success or runtime page state.
+The earlier contradictory prefix wording is corrected. A scratch-template
+pass verified dispatch and decoded managed bytes, but did not independently
+prove native lowering or candidate order.
 
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
