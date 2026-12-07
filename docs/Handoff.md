@@ -1,67 +1,40 @@
 # Reverse-engineering handoff
 
-## Latest continuation: texture and Login
+## Current audit continuation
 
-The audit remains incomplete. At `836f802`, the session tracker covers 61
-files and 1,289 bounded units: 987 unchecked, 302 partial, and none complete.
-These are conservative section indicators, not verified claim counts. See the
-session ledger and regenerate the tracker after repository changes; preserve
-retired notes when reattaching reviews to changed units.
+The reverse-engineering audit remains incomplete. Use the generated session
+tracker `files\audit-section-coverage.md` and its JSON companion for current
+coverage; regenerate them after documentation changes with
+`files\update-audit-coverage.py`. Do not repeat tracker snapshots here. The
+tracker is a routing inventory, not claim verification, and deliberately marks
+no section complete. Reconcile partial units before unchecked ones; use
+`files\evidence-audit-ledger.md` and `files\audit-corpus-inventory.md` for
+evidence, corrections, limitations, and the worklist. Review retired notes
+before reattaching them to changed sections; if these artifacts are unavailable,
+reconstruct coverage rather than assuming completion.
 
-The latest passes corrected frame pacing and path resolution, traced shader
-fallback, stream cleanup and control blocks, and qualified Login response
-handling. The low-mip null-open branch returns false through common cleanup
-without stream cleanup; diagnostic forwarding is category-gated. In Login,
-the original response handler clears option byte `+0x9E2` after a retry helper
-returns, even if that helper submitted another request with option 1. Other
-writers, concurrency and runtime behavior remain unresolved. Details, exact
-addresses and limitations are in `StartupConfig.md`, `LoginMode.md`, and the
-session evidence ledger.
+Preserve the evidence exports referenced by the ledger, especially
+`files\firefall-evidence-bundle-audit-latest.json` and
+`files\firefall-evidence-bundle.json`; use the ledger for their current scope
+and citation relationships. Neither export nor tracker status establishes
+independent verification of every claim.
 
-## Evidence audit handoff (December 4)
-
-The audit remains **incomplete**. Continue bounded checks alongside other
-unfinished reverse-engineering work. The session artifacts
-`files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
-`files\audit-section-coverage.md` retain the bounded results, source
-comparisons, limitations, and worklist. The current retained REA export is
-`files\firefall-evidence-bundle-audit-latest.json` (384 records, no tracked
-unknowns; four retained-closure links point to missing Evidence
-`ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`).
-The earlier `files\firefall-evidence-bundle.json` has 657 records
-and retains prior app-mode queue Evidence still cited by the ledger; preserve
-both exports. The tracker snapshot at `a9bac64`
-covered 61 files and 1,288 bounded units: 986 unchecked, 302
-partial, and 0 complete. The tracker revision field records repository HEAD
-at generation time. Coverage counts are section-level indicators, not verified
-claim counts; the tracker deliberately does not mark sections complete. If
-these artifacts are unavailable, reconstruct coverage rather than assuming
-the audit is complete.
-
-## Recent callback and Login work
-
-The bounded worker-context model and failure-path documentation were committed
-in `a9bac64`. The focused Startup `--worker-context` check and 2,408
-CompanionTools checks passed; binary-sample checks were not run and the full
-Startup suite remains unverified. The context pointer's presence does not
-establish completion or successful delivery. IDA bytes place the guarded
-indirect response call at raw `0xBC37FC`, not `0xBC37F8` (the preceding
-vtable load). The Login zero-candidate background-picker path reaches a
-divide by zero only if the diagnostic returns normally; runtime behavior is
-unknown. See the session ledger for evidence, retractions, and remaining
-scope. Regenerate the tracker after repository changes; changed section IDs
-retire their old notes, which must be reviewed before reattaching.
+Continue technical review from the topic documents, not this handoff:
+`ClientMainLoop.md` (frame pacing), `StartupConfig.md` (configuration and
+low-mip reader), `LoginMode.md`, `LoginNetwork.md`, and `ClientApiWinHttp.md`
+(Login and callback paths), `AssetDB.md` (search roots and shader-module
+routes), `Startup.md` and `StartupUiManager.md` (startup teardown/callback
+walks), and `MatrixCollectionAndSync.md` (generated-provider paths). Those
+documents retain the technical findings, Evidence IDs, and unresolved
+boundaries.
 
 ## Latest audit passes: scripting-object teardown and fingerprints
 
-Startup unit `b6347e4386556bd2` and both fingerprint units remain **partial**,
-not complete; later cleanup helpers and ownership claims remain unchecked.
-Continue reconciling partial units first, then unchecked units, and regenerate
-the tracker after documentation changes. The broader mode-zero
-descriptor/framing unit also remains partial. See `Startup.md` for teardown
-and fingerprint details, `StartupUiManager.md` for callback traversal, and
-`MatrixCollectionAndSync.md` for mode-zero serialization and generated-provider
-details. Use the active sample SHA-256
+For current unit status and priority, use the generated tracker described
+above; do not rely on old partial/unchecked snapshots here. Technical findings
+and limitations are in `Startup.md` (teardown and fingerprints),
+`StartupUiManager.md` (callback traversal), and `MatrixCollectionAndSync.md`
+(mode-zero serialization and generated providers). Use the active sample SHA-256
 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
 IDA addresses are flat file offsets, while PE VAs require the mapping in
 `BinaryLayout.md`. Do not substitute `.original`, execute the sample, or modify
@@ -76,130 +49,18 @@ are not independent binary verification.
 
 ## Live continuation: AssetDB root and path routes
 
-The pinned `FirefallClient.exe` was inspected with Ghidra 12.1.2. At VA
-`0x78BF10` (raw `0x38B310`), the decompilation clears the ordinary and
-AssetDB path lists, reads `FilePaths.AssetPath` with fallback
-`system/assetdb`, and sends that value through VA `0x78DEB0` to AssetDB add
-VA `0x1718C80`. The add method invokes the shared normalizer at
-`0x17186D0`, then inserts into the manager list at `this+0x10`, count
-`+0x14`. Ordinary add VA `0x1718900` inserts at `this+8`, count `+0xC`,
-through wrapper `0x12577D0`.
+Continue this area from `AssetDB.md`; it retains the AssetPath/base-root route,
+Evidence IDs, and bounded caller inventory. Use `StartupConfig.md` for
+configuration, low-mip stream, and decoder details, and
+`StartupCapacityFinalCallee.md` for the capacity projection cross-check. The
+topic documents retain the static evidence and its limitations.
 
-The base-root path also cross-checks: VA `0x17184B0` calls the base-path
-provider at VA `0x16B7A90`, then passes its result or a static fallback to
-setter VA `0x1718410`. The setter rejects an empty path, stores and logs the
-root, changes `/` to `\`, and appends `\` when needed. Evidence:
-`ev_d1f350d11639ee871571aa4d9322ed19dd2461917ee8c248c5d7fd7156ad919b`
-and `ev_148d6b28f618ecd8f4b7433368e93352e6a5ad9e3fa1ae8dce2b06a8885b8d99`.
-
-Evidence: loader pseudocode `ev_30125cf0ce9a76f42195c66ffab181ede4433d1418587f473bfe2f6a03fa0c02`,
-helper pseudocode `ev_32c89bd8c0f70deaa46e3b7fd2126177464848cdbe98c5db0c38680dbd86d535`,
-list writer decompilations `ev_6c80380a8a43895ce0a87b4681aba2ccfd16ee8d38c70423203b347b100085cd`,
-and caller queries `ev_9df0da164f1852e5ae566f00f53bb60c7542c0a5ffe4c95516b79416ee4e4b46`,
-`ev_3fc26a3c2e3a8d2964d71dd7e53a29848707f6f2794cc90d00b4632f94e60081`,
-`ev_4dd685f743fcc5778de925e1b8298b282a5b16e634f4b6dabfc28e0825150b62`.
-Ghidra recovered caller lists do not establish exhaustive discovery; the
-ordinary-list mapping from `FilePaths`, runtime list contents, and AssetDB
-on-disk format remain unresolved. No runtime behavior was observed.
-
-The same Ghidra pass cross-checked the root logger at VA `0x1719000`, the
-directory resolver at VA `0x171A120`, and raw `0x12BA030` (VA `0x16BAC30`),
-which converts UTF-8 path/mode arguments and calls `_wfopen`. Evidence:
-`ev_24ee727dc002e6285c5913c8b9b1f51add4f42c2948eb4e8f2df171511b21d71`
-and `ev_1c26d65a8799ed75bf42d3b1c4bc56903a801504873a9a6f8f01356da23d5981`.
-The ordinary-list directory filtering is supported statically; no filesystem
-results or runtime path values were observed.
-
-The low-mip `LMTD` reader is a separate texture-pack path, not evidence for the
-generic AssetDB format. Ghidra confirms raw `0xEB38B0` / VA `0x12B44B0`
-checks the four-byte `LMTD` header at raw `0x17E73D8`, then calls the
-decompressor at raw `0xEB3840` / VA `0x12B4440` and writes entries to
-in-memory rows with a `0x90` stride. This stride does not establish an
-on-disk record layout. Evidence: `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`,
-`ev_eb83dbb013740970ee366c0ffea4dc50d8a54d986d8711df0d4d28a5f6db4430`,
-and `ev_9d9c5dac283dcd6539b14d842cbabca7407198869f16452f344e22e032dcaec0`.
-
-The loader's bounded decompressed-stream layout is now traced in
-`docs/StartupConfig.md` under “Coordinator Ghidra stream-layout trace
-(static).” After the magic, the first positive 32-bit size is the output
-buffer size and the second is the compressed input size. The decompressor
-wrapper skips five leading compressed bytes before its internal decoder. Its
-internal model-sizing formula and range-decoder initialization are strongly
-LZMA1-compatible, but the exact codec profile and skipped-prefix meaning remain
-unknown. The decompressed stream starts with a 32-bit entry count; each entry
-has a NUL-terminated byte string followed by 88 fixed bytes copied into the
-0x90-byte destination row. The final row dword at offset 0x8C is summed to size
-a trailing payload buffer. Other field semantics and any post-payload bytes
-remain unresolved. Evidence for the stream layout:
-`ev_6439003593d2d12ccd5bf24439e2e7f24bc4fda7939790eafc20a42ca523889c`,
-`ev_a65edc80c6f9574aceafcf0098c4c987e2224be606229746b58dba11c31e4bb7`,
-`ev_98b4161fd1d3e8f9e178d18b45f303e4a474f77fe03bf02a982ed7239c53b877`,
-and `ev_f2e940f8fc524ed78543d414fcf5f6ca86279726424cfadc14b50af2f88cb3e3`.
-The LZMA1-compatible decoder identification is supported by
-`ev_db2188e563c8f64bc86cca42a9750b999c266aabaa17af0b1a9dbf19ac783596`,
-`ev_fd9c9894f98c3b5bfe9f2be6842af9411a7f4d6014093455d26132344262cc0b`,
-and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
-This remains a separate texture-pack reader and does not resolve generic
-AssetDB file semantics.
-
-A stale early Round 5 Hotfix summary in `docs/StartupConfig.md` was corrected
-against its later Round 7/12 evidence: HTTP and local-copy routes are
-identified, while destination/retry selection, complete failure behavior, and
-downloader-to-apply sequencing remain unresolved. This was documentation
-reconciliation, not a fresh binary analysis.
-
-Round 11 records a Ghidra cross-check of the `*.cfg` expander at raw
-`0x1361890`: it tokenizes comma/space/tab-delimited text and processes up to
-six tokens to update matching 36-byte entries. A further caller-side trace
-shows a selected entry's `+0x18` value rescaling caller fields `+0x4930` and
-`+0x492C` under a gate; semantic field names and runtime execution remain
-unknown. Evidence and limits are in `docs/StartupConfig.md` Round 11 and the
-session evidence ledger.
-
-A separate Ghidra cross-check of `0x304170` confirms the conditional
-`localassets/firefall.ini` path through the existing merge helper; this remains
-static evidence and does not establish runtime file contents or branch outcome.
-Another bounded trace shows raw `0xEE5030` (`FUN_012E5C30`) uses the ordinary
-search-root resolver with `engine/shadermodules`, builds `.shdmod` candidates,
-and checks them with `_wstat64i32`, then passes the selected path to a
-shader-module loader. The loader uses the generic `_wfopen` wrapper in `"rb"`
-mode, reads the reported size into a blob, and then parses it; this is not an
-AssetDB database-file read or generic `.pak` reader. See Round 12 in
-`docs/AssetDB.md`. A second resolver caller, raw `0xEE5790`, also passes
-`engine/shadermodules` and emits a shader-module-directory warning when no
-roots are returned. The third reported caller, raw `0xF04400`, passes
-`engine/autodetect` and continues into data processing; its caller discovery
-remains non-exhaustive and it is not evidence of an AssetDB file-open route.
-
-The RTTI follow-up (Round 13 in `docs/AssetDB.md`) identifies candidate
-`tsAssetDB` and `fsAssetDB` hierarchy records and adjacent vftables at VAs
-`0x1C7C298` and `0x1C7C2A0`; their first slots point to `0x14B3AD0` and
-`0x14C00B0`. A mapped IDA byte read matched the Ghidra bytes. Ghidra pseudocode
-labels a conditional cleanup-path vptr transition from `tsAssetDB` to
-`fsAssetDB`, consistent with inheritance, but the RTTI layout remains an
-inference and the broader virtual-method roles are unknown. `tfAssetDB` and
-the generic AssetDB file format/reader remain unresolved. A separate adjacent
-candidate table at `0x1C7C284` is linked to a descriptor named
-`.?AV?$_Ref_count@VComponentDef@vcs@@@std@@` and is not attributed to either
-AssetDB class. Constructor-like pseudocode at `0x14B3990` stores the
-`fsAssetDB` vptr, assigns `DAT_01E4B190`, then stores the `tsAssetDB` vptr;
-`0x1721A70` initializes an `fsAssetDB`-labeled object and the same global.
-These bodies show initialization, not the generic file reader or runtime
-reachability. Evidence IDs and limitations are recorded in the document and
-audit ledger.
-
-The audit also checked the capacity projection's shared raw target
-`0x12C8E76`: Ghidra maps it to VA `0x16C9A76` and decodes an indirect `CALL`
-through `0x01AC4A24`, which the complete PE import scan resolves to `abort`
-from `MSVCR120.dll`. The same import slot is used by a second call at
-`0x16C9A81`, guarded by a fresh ESI/stack comparison if the first call returns.
-Both guards reach their calls on equality; the static evidence does not establish
-runtime execution or returns. The preceding 49-byte window exactly matches the
-projection's captured bytes, but that does not verify its full semantic model.
-See the ledger and `StartupCapacityFinalCallee.md`.
-
-Continue the incomplete coverage tracker from the session files; this
-cross-check does not complete the AssetDB section or the wider audit.
+The generic AssetDB file format/open route, `FilePaths`-to-ordinary-list
+mapping, exhaustive caller discovery, runtime list contents, and filesystem
+outcomes remain unresolved. The low-mip texture-pack and shader-module paths
+are separate routes and do not establish generic AssetDB behavior. Use the
+generated tracker above to select current work; do not infer runtime behavior
+or audit completion from these static cross-checks.
 
 ## Evidence audit handoff (November 21)
 

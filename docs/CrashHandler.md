@@ -26,7 +26,8 @@ Addresses: file offsets (IDB addresses) unless marked VA. .text VA=raw+0x400C00,
 Raw `0xE5D04E` pushes VA `0x1BE04A8`, which maps to `.rdata` raw
 `0x17DF0A8` and contains `last_crash.log`; `0xE5D04F` is an operand byte,
 not the instruction start. The value passes through raw `0x2ED250` and
-`0x12BBEC0`; a non-sentinel result can replace a field at `this+0x1C`.
+the shared-text path composer `0x12BBEC0` with `this+8` as its other
+input; the composed value can replace the field at `this+0x1C`.
 A later bounded path in that routine
 checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
 returns true only on successful `_wstat64i32` with the tested `0x4000`
