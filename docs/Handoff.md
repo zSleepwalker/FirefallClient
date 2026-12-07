@@ -2,8 +2,8 @@
 
 ## Evidence audit handoff (December 4)
 
-The audit remains **incomplete**. Finish the evidence audit before resuming
-the earlier reverse-engineering tasks. The session artifacts
+The audit remains **incomplete**. Continue bounded checks alongside other
+unfinished reverse-engineering work. The session artifacts
 `files\evidence-audit-ledger.md`, `files\audit-corpus-inventory.md`, and
 `files\audit-section-coverage.md` retain the bounded results, source
 comparisons, limitations, and worklist. The current retained REA export is
@@ -13,12 +13,26 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,284 bounded units: 994 unchecked, 290
+currently covers 61 files and 1,288 bounded units: 986 unchecked, 302
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
 these artifacts are unavailable, reconstruct coverage rather than assuming
 the audit is complete.
+
+## Recent callback and Login work
+
+The bounded worker-context model and failure-path documentation were committed
+in `a9bac64`. The focused Startup `--worker-context` check and 2,408
+CompanionTools checks passed; binary-sample checks were not run and the full
+Startup suite remains unverified. The context pointer's presence does not
+establish completion or successful delivery. IDA bytes place the guarded
+indirect response call at raw `0xBC37FC`, not `0xBC37F8` (the preceding
+vtable load). The Login zero-candidate background-picker path reaches a
+divide by zero only if the diagnostic returns normally; runtime behavior is
+unknown. See the session ledger for evidence, retractions, and remaining
+scope. Regenerate the tracker after repository changes; changed section IDs
+retire their old notes, which must be reviewed before reattaching.
 
 ## Latest audit passes: scripting-object teardown and fingerprints
 
