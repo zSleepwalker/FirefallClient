@@ -1,6 +1,12 @@
 using Firefall.Reconstruction.Startup;
 
 int failures = 0;
+if (args.Length == 1 && args[0] == "--startup-window-procedure")
+{
+    StartupWindowProcedureChecks.Run(Check);
+    return failures == 0 ? 0 : 1;
+}
+
 if (args.Length == 1 && args[0] == "--frame-mask-update")
 {
     CapacityFinalCalleeFrameMaskUpdateChecks.Run(Check);
@@ -499,6 +505,7 @@ OwnerCallbackQueueDeliveryChecks.Run(Check);
 SocketSmallStatusChecks.Run(Check);
 SocketLargeQueueGateChecks.Run(Check);
 DeferredControlCallbackChecks.Run(Check);
+StartupWindowProcedureChecks.Run(Check);
 SocketPayloadHeaderDispatchChecks.Run(Check);
 SocketStatePredicateChecks.Run(Check);
 SocketStateEntryChecks.Run(Check);
