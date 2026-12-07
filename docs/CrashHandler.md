@@ -124,6 +124,14 @@ instance cell contains an object with candidate vtable VA `0x1C77C2C`, this
 call reaches raw `0xE54BF0`. Factory-list registration, actual cell contents,
 vptr identity and execution remain unproven; this is a candidate chain, not
 an observed dispatch.
+The helper's immediate gate at `0x10D8C56` tests its first stack argument;
+the inspected caller passes a stack-local address. It tests the dispatched
+method's `AL` at `0x10D8C81`, and the application caller tests the helper
+result at `0x30705F`. Candidate target `0xE54BF0` has a normal boolean-style
+`AL` return: among other paths, a nonzero global byte VA `0x1E81D00` returns
+false, while its window setup checks callback fields and can return false or
+continue to success. These conditions describe the candidate body, not proof
+that it is the runtime dispatch target.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path

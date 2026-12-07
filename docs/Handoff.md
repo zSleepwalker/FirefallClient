@@ -484,12 +484,10 @@ load-config directory is present. This supports only the absent
 `IMAGE_DIRECTORY_ENTRY_TLS`; it does not rule out callbacks implemented by
 other mechanisms. Evidence is recorded in the ledger.
 
-A PE32 header cross-check also verified `AddressOfEntryPoint=0x136B9B0` at raw
-`0x198`, `ImageBase=0x00400000` at `0x1A4`, and `SectionAlignment=0x1000` at
-`0x1A8`; Ghidra maps VA `0x176B9B0` to raw `0x136ADB0`. This corrected the
-OptionalHeader offset cited for ImageBase in `docs/StartupCapacityFinalCallee.md`.
-IDA also disassembled the entry thunk as `CALL 0x136B4A4` then `JMP 0x136ADBA`;
-this confirms only the static instruction sequence.
+PE32 header field offsets, the entry RVA-to-VA/raw mapping, and the static
+entry-thunk disassembly are recorded in the PE-entry section of
+`docs\Startup.md`. This is read-only header and instruction evidence, not proof
+of runtime execution.
 
 A bounded repository/check audit of `StartupUiManager.md` and
 `StartupShaderPools.md` found broad projection-level checks for shader reset,
