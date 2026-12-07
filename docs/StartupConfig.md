@@ -68,6 +68,14 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   object pointed to by stream `+0x1C`, with indirect virtual calls whose
   targets are unresolved. Actual callback execution and runtime outcomes
   remain unknown.
+- The initialized stream vtable at PE VA `0x1C8111C` has slot `+8` pointing
+  to raw `0x12EE360`. If that vtable and the initialized embedded-object
+  vtable remain installed, the read helper's slot `+8` dispatch can resize
+  the embedded object;
+  raw `0x12CBE07` can replace stream `+0x1C`. Thus the pointer's initial
+  zero does not establish that the cleanup branch stays unreachable.
+  Virtual release targets, intervening writes and runtime paths remain
+  unresolved.
 
 ### Coordinator Ghidra stream-layout trace (static)
 - After `LMTD`, the loader reads two 32-bit sizes: the first sizes the

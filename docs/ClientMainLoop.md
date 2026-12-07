@@ -68,8 +68,8 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
   not check the API return; failure and re-entrant CRT paths remain unknown.
 - Engine constructor raw `0xE4E061` initializes `+0x164` to 143 and
   `0xE4E06B` initializes `+0x168` to zero. App initialization later stores
-  an option-lookup result at `+0x164`, with default 143. Login initialization
-  writes either 30 or zero to `+0x168` depending on byte
+  the `[Engine]maxFpsLimit` option-lookup result at `+0x164`, with default
+  143. Login initialization writes either 30 or zero to `+0x168` depending on byte
   `[dword_1E73A94+0x40]`, and Login shutdown clears it. These are bounded
   writers, not an exhaustive inventory; the byte's meaning remains unknown.
 - Scope of Sleep search: direct-call BFS from `0xE55990` to depth 3 (21 functions, 73 indirect/virtual calls not followed) found imports `PeekMessageW` (0xE55990), `QueryPerformanceCounter` (0xE55C80, 0xE55750), `Sleep` (0xE55C80), `GetTickCount` (0x12C6B1A at depth 3). No `timeBeginPeriod`/`timeEndPeriod`/`SwitchToThread`/`WaitFor*` hit within that scope (they are imported by the binary, callers elsewhere).
