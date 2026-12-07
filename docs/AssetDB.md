@@ -32,6 +32,14 @@
   collects all accepted directory candidates in that order; it does not open
   a file or stop at the first accepted entry. Newest-first ordering is bounded
   to entries added through that writer, not a complete runtime priority.
+- One shader-module consumer at raw `0xEE5030` combines each returned
+  directory with a module name and `.shdmod`, then calls `_wstat64i32`. It
+  stops on a successful stat only when the tested `0x4000` bit is clear.
+  After the loop it calls the loader once: if the vector was empty it passes
+  an empty path; if all stat checks failed and the last constructed path
+  pointer is nonnull, it passes that last path. A loader failure does not
+  retry another candidate. The flag's meaning and runtime results are unknown;
+  this consumer does not establish a generic AssetDB file lookup.
 - 0x12BA030 `(path, mode)` converts both UTF-8 arguments to wide (code page 65001, 1024 and 256 wide-char buffers) and calls `_wfopen` through IAT `dword_1AC4704`. Callers use modes such as `"wb"`.
 
 ### Interpreted
