@@ -584,6 +584,12 @@ ordering contract remain unresolved.
   clean failure. Runtime allocation and exception outcomes are unknown.
   Ghidra function evidence:
   `ev_1da5cd21ebf72f37da795d39175ddf1e4736e3a7c2cb85c2f7b4aa9e9def341d`.
+- On a later pump, `0xBC2BBC` pops a node via `0x12CE400`; the helper
+  advances the tagged head, reads the request from the old node `+4`, and
+  recycles that node before returning the request pointer. If the stored
+  deadline is still in the future, `0xBC2BF0` re-enqueues that pointer and
+  branches away from this pass's normal request processing. This is not a
+  wait or proof of when a subsequent pump executes.
 
 ## Interpreted
 - Request `+0x3D/+0x3E` are the retry limit/count, independent of automatic
