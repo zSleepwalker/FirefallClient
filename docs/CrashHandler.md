@@ -41,6 +41,12 @@ for `this+0x14` at `0xE5CF49–0xE5CF96`. At `0xE5D041–0xE5D049`,
 it replaces `this+0x18` with `_last_run.log`, the suffix used by the
 timestamp formatter. These are conditional static assignments; the actual
 global value, receiver identity and resulting paths remain unknown.
+Separately, raw `0x12BBC60` returns on null or empty input; otherwise it
+sets and normalizes base-path cache VA `0x1E66C54`, composes it with
+`console.log`, and conditionally replaces the log-path global at
+`0x1E66CBC`. A direct caller at raw `0x1317A9A` supplies a path or empty
+fallback. Other writers, call order and effective runtime values remain
+unresolved.
 A later bounded path in that routine
 checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
 returns true only on successful `_wstat64i32` with the tested `0x4000`
