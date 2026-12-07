@@ -1463,3 +1463,17 @@ precedes 264 low-byte table draws, matching the managed prefix's 265 calls.
 Header and initial field writes agree. Native allocation, null-pointer and
 interrupted-execution behavior are not modeled; later generation was not
 re-audited and prefix checks were inspected, not run.
+
+A pinned-image Capstone pass also checked mode-zero opening builder
+`0x1285290`: numeric selector and descriptor sequence, header-byte-derived
+choices and offsets agree with the managed boundary plan. Closing builder,
+emitted bytes, input runtime values and mode-one behavior were outside this
+pass; focused checks were inspected, not run.
+
+Further pinned-image Capstone passes checked the mode-zero closing builder
+`0x1285970` and numeric classifier `0x128A840`. The closing descriptors
+match the managed plan; POP/28 labels rely on earlier operation mapping,
+not literal 28 stores at the call sites. Classifier bands, fields and
+diagnostic code match the bounded projection. Diagnostic callee effects,
+native execution and emitted bytes remain unknown; checks were inspected,
+not run.
