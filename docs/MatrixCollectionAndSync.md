@@ -513,7 +513,9 @@ Managed array/length overflow is explicit rather than emulated native wrap.
 
 `NativeGeneratedScratchTemplates` lowers initial scratch INC/DEC and
 byte ROL/ROR alternatives. BL unary has one FE candidate; EBX has compact
-43/4B followed by FFC3/FFCB. Immediate byte rotations use C0C3/C0CB
+43/4B followed by FFC3/FFCB; these mode-zero scratch candidates and their
+gate order were independently checked against the pinned image.
+Immediate byte rotations use C0C3/C0CB
 plus the captured count byte. Count1 adds D0C3/D0CB **after** that candidate;
 CL rotations use D2C3/D2CB. Counts are not normalized modulo8 in the
 emitted data. Independent pinned-image gate passes confirm the BL

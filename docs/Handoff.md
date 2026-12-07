@@ -1584,6 +1584,10 @@ candidate only for count one. A follow-up confirms the CL-count path's
 singleton `D2` candidate; preparatory MOV selection and runtime results
 remain unobserved.
 
+A pinned-image scratch-unary pass confirms the mode-zero BL `FE` and
+EBX compact-then-`FF` INC/DEC candidates and ordering. The result is
+conditional on the initialized descriptors, not observed runtime selection.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
