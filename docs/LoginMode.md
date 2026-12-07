@@ -41,7 +41,9 @@ Initialize loads `LoginUI.xml` through raw `0x30AF50`; failure logs
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
 `ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
-registers that context on the global layer stack and shutdown unregisters it.
+registers that context on the global layer stack. Shutdown requests its
+removal; the removal helper checks that the context's index is at most 10
+and that the indexed global entry is the same pointer before removing it.
 
 The initializer reads `Development/ConsoleMacro` and may set it through a
 configuration callback. In the demo path, if both `Demo/DemoMode` and
@@ -485,7 +487,7 @@ Auto-login settings are read from `autologin-*` command-line entries, with
 Steam, Youxi, and 369 ticket branches are present, but their wire formats are
 not reconstructed.
 
-Shutdown unregisters input, releases the owner/reference objects, destroys
+Shutdown requests input removal, releases the owner/reference objects, destroys
 the zone object, restores two cvars through a virtual setter, and performs
 application cleanup calls. The C# snapshot in
 `src\Startup\LoginModeNativeLayout.cs` records addresses, object offsets,
