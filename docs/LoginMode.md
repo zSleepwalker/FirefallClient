@@ -228,6 +228,12 @@ action `"shutdown"`, message from App `+4`, and source `"login"`. It
 attempts to submit the request through raw `0x49AEF0`; a rejected request
 is destroyed on the inspected normal path. This is a conditional submission
 attempt, not proof of network transmission or server receipt.
+An earlier alternate path tests a context's `+0x820` pointer and `+0xC == 7`
+at raw `0x48FB40`. If both pass and its helpers return normally, raw
+`0x498230` returns a nonzero local-buffer length; the caller then skips the
+normal request construction. That return does not test the downstream
+`0xBD3B20` call's result or prove delivery. Assertions and indirect effects
+remain unresolved.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
