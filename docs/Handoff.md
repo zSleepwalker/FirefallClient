@@ -1614,6 +1614,10 @@ For the explicit mode-one rotate-count path, a separate pass confirms
 the CL imm8 compact-then-ModRM alternatives and the singleton RCX imm32
 preparation. Actual mode selection and candidate selection remain unknown.
 
+For explicitly supplied mode one, BL immediate and CL-count rotation
+gates and bytes also match the managed forms. The count range for other
+possible callers remains unestablished.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
