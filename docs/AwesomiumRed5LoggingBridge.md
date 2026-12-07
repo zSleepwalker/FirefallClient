@@ -195,9 +195,9 @@ but their diagnostics are conditional. A null `this+0x20` exits before
 resolution without emitting the unavailable-object diagnostic in this routine.
 
 `LoadUrl` at raw `0xCCABA0` accepts a string directly or converts a numeric
-Lua value to text. After validating the frame, it checks the associated object
-at offset `+0x418`; when present, it calls that object's virtual slot `+0x5C`
-with the URL string and pushes Lua `true`. If the associated object is null,
+Lua value to text. After validating the frame, it checks the pointer at
+offset `+0x418`; when nonnull, it calls virtual slot `+0x5C` on the separate
+pointer at `+0x41C` with the URL string and pushes Lua `true`. If `+0x418` is null,
 the function returns without pushing a value. The invalid-frame branch uses
 `Invalid Element - Element Destroyed?` at VA `0x1BC7484`. In the identified
 WebFrame vtable at VA `0x1C765FC`, slot `+0x5C` points to raw `0xD65690`.
@@ -221,14 +221,17 @@ so equal NaN values still take the update path. `GetNaturalDims` at raw
 `0xCCB710` returns those same two fields as Lua numbers.
 
 The `SetNaturalDims` notification helper, raw `0xCCC5C0`, derives a fit scale
-from viewport dimensions at `+0x420/+0x424` and natural dimensions at
-`+0x45C/+0x460`. For dimensions at least `1`, it uses the smaller applicable
-viewport-to-natural ratio; if neither natural dimension reaches `1`, it
-starts from `1.0`. The ratio is clamped to `[0.2, 5.0]`, multiplied by `100`,
+from fields at `+0x420/+0x424` and natural dimensions at `+0x45C/+0x460`.
+When both natural dimensions are at least `1`, it divides `+0x420` by each
+and selects the smaller result. When only width reaches `1`, it uses
+`+0x420` divided by width; when only height does, it uses `+0x424` divided
+by height. If neither reaches `1`, it starts from `1.0`. For ordinary finite
+inputs the ratio is clamped to `[0.2, 5.0]`, multiplied by `100`,
 rounded by adding `0.5` before integer conversion, and stored at `+0x464`.
-When the associated object at `+0x418` exists, the helper reads its current
-value through slot `+0x38` and writes the new integer through slot `+0x3C`
-only when they differ. The API behind those slots is not named by this sample.
+When the pointer at `+0x418` is nonnull, the helper reads the current value
+through slot `+0x38` on `+0x41C` and writes the new integer through slot
+`+0x3C` only when they differ. The relationship between the pointers and the
+API behind those slots is not established.
 
 `EnableTypeTarget` at raw `0xCCB7C0` converts its extra Lua argument using
 truthiness and calls raw `0xCCD0F0`. That helper does nothing when the stored
@@ -238,8 +241,8 @@ If the pointer at `+0x398` is nonzero and equals the associated object at
 associated object plus `0x730` when enabling, or null when disabling.
 `IsTypeTarget` at raw `0xCCB8C0` returns whether the byte at `+0x459` is
 nonzero. Its referenced usage string at VA `0x1BC7834` says
-`FRAME:IsTypeTarget(boolean)`, although the implementation reads no
-additional Lua argument; this appears to be a misleading usage string.
+`FRAME:IsTypeTarget(boolean)`. The argument-count gate requires an additional
+argument, but the implementation does not read or validate its value.
 
 The `SetUrlFilters` binding at raw `0xCCB1C0` requires the frame and at least
 one filter. It accepts string and numeric values; numbers pass through the

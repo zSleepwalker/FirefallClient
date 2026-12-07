@@ -234,6 +234,17 @@ at raw `0x48FB40`. If both pass and its helpers return normally, raw
 normal request construction. That return does not test the downstream
 `0xBD3B20` call's result or prove delivery. Assertions and indirect effects
 remain unresolved.
+In raw `0x498230`, the serializer's `+0x1C` points to a local wrapper.
+The reserve path at raw `0x12ED9B0` sets the serializer's cursor and base
+to the wrapper's backing data, and the parser writes into that allocation.
+Finalizer raw `0x12ED900` computes cursor minus base and resizes the wrapper.
+On the selector-1 fragment path, raw `0xBD3D7B` calls `0x12CB8C0` to
+assign the backing reference to a fragment wrapper; raw `0x12CC447–0x12CC453`
+increments a nonnull owner's reference count. Fragments are queued through
+raw `0xBE47C0`; this is shared-reference retention, not proof of a payload
+copy or socket send. The indirect switch at `0xBD3C12` uses absolute VA
+entries; selector 1 targets raw `0xBD3C3C`. Later processing and delivery
+remain unknown.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
