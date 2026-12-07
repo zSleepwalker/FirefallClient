@@ -1567,6 +1567,12 @@ earlier prologue check they match the complete catalog opening sequence.
 This covers only the specified initialized descriptors, not general
 addressing or runtime output.
 
+An independent arithmetic pass checked the mode-zero BL/EBX immediate
+and CL/DL or ECX/EDX register forms against the collector. Candidate
+bytes and order match the managed templates. Two initial gate-rejection
+claims were corrected after inspecting alternate kind-4 paths; runtime
+selection and unrelated addressing forms remain unobserved.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
