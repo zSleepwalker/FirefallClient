@@ -111,7 +111,12 @@ calls, runtime vtables, and later execution remain unresolved.
 Candidate factory-list setup raw `0xE4F630` links a node into the head at VA
 `0x1E4B0A4`, but its invocation is unresolved: a bounded scan found no direct
 relative reference, literal VA pointer, or entry in the examined CRT
-initializer ranges. The inspected post-initialization run loop and shutdown
+initializer ranges. A distinct initializer at raw `0x2D2E00`, referenced by
+CRT entry VA `0x1AC78D4`, directly links the same candidate node into that
+list on the successful initializer path. The bootstrap walker can then call
+factory vtable slot `+4`, which points to raw `0xE4E660`; that routine
+constructs the candidate instance and stores it in the node's `+0x10` cell.
+The inspected post-initialization run loop and shutdown
 dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
 do not establish a receiver-verified slot-zero dispatch.
 Another bounded startup trace finds a candidate dispatch: successful CRT
@@ -121,9 +126,9 @@ instance cell VA `0x1E00470`. Application initialization calls raw
 `0x10D8A40` at `0x30705A`. On its gated path, raw `0x10D8C79–0x10D8C7F`
 loads the receiver through that alias and calls its slot zero. If the
 instance cell contains an object with candidate vtable VA `0x1C77C2C`, this
-call reaches raw `0xE54BF0`. Factory-list registration, actual cell contents,
-vptr identity and execution remain unproven; this is a candidate chain, not
-an observed dispatch.
+call reaches raw `0xE54BF0`. Actual list traversal, cell contents, vptr
+identity and execution remain unobserved; this is a candidate chain, not an
+observed dispatch.
 The helper's immediate gate at `0x10D8C56` tests its first stack argument;
 the inspected caller passes a stack-local address. It tests the dispatched
 method's `AL` at `0x10D8C81`, and the application caller tests the helper

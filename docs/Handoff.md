@@ -498,18 +498,10 @@ reported 999 unchecked and 271 partial units. The current counts are at the
 top of this handoff. Continue the evidence audit before resuming the earlier
 reverse-engineering backlog.
 
-A separate static UI-manager anchor was found through Ghidra: the
-`.?AVuiManager@@` TypeDescriptor at VA `0x1E2CC90` has class-hierarchy
-metadata whose two-entry base array names `uiManager` and `uiInterface`, a
-layout consistent with `uiManager` deriving from `uiInterface`. The same
-metadata includes `slSingleton<uiManager>` RTTI. This is a static RTTI
-interpretation only; no constructor, initialization path, vftable behavior,
-or UI append/growth/recursive-range behavior was traced. Details and Evidence
-IDs are in the session ledger. A focused IDA raw-byte cross-check, using
-Ghidra's per-address source mappings, matched the RTTI pointer fields at raw
-offsets `0x18CD31C`/`0x18CD38C` and the singleton RTTI fields at
-`0x189762C`/`0x1897838`; no code-level references were established. The
-UI-manager implementation remains an unresolved audit item.
+The static UI-manager RTTI anchor, raw-byte corroboration, Evidence IDs, and
+limitations are recorded in `docs\StartupUiManager.md`. The RTTI anchor alone
+does not establish the constructor or the UI append/growth/recursive-range
+behavior; continue those as separate audit units.
 
 ## Latest focused metadata-tail cross-check
 

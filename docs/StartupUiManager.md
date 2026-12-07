@@ -4,6 +4,50 @@ Evidence baseline: pinned active `FirefallClient.exe` (40,197,848 bytes,
 SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`);
 these are static observations, not runtime execution.
 
+## Static UI-manager RTTI identity anchor
+
+Ghidra locates the decorated name `.?AVuiManager@@` at VA `0x1E2CC98`; its
+TypeDescriptor begins at `0x1E2CC90`. The class-hierarchy descriptor at
+`0x1CCE75C` has signature and attributes zero, base count two, and base-array
+pointer `0x1CCE700`. That array points to descriptors at `0x1CCE71C`
+(`uiManager`) and `0x1CCE7C0` (`uiInterface`), supporting the static RTTI
+interpretation that `uiManager` directly derives from `uiInterface`. The same
+metadata includes `slSingleton<uiManager>`; its TypeDescriptor begins at
+`0x1E06728`, and the decorated template name is at `0x1E06730`.
+
+The Ghidra search also found the diagnostic string `Trying to get
+tfEncounterUiManager from outside of a game mode?` at VA `0x1B98CE7`.
+Procedure-name search for `UIManager` returned zero matches with unknown
+discovery coverage; the diagnostic string had no actionable Ghidra xrefs.
+Neither negative result proves absence. This is a static RTTI interpretation,
+not evidence of a constructor, initialization path, vftable behavior, or UI
+append/growth/recursive-range behavior.
+
+Standalone IDA's raw-byte checks used Ghidra's per-address source mappings,
+not a global VA delta. They map the `uiManager` TypeDescriptor to raw
+`0x1A2B090`, the singleton TypeDescriptor to `0x1A04B28`, and the
+class-hierarchy/base-array locations to `0x18CD35C`/`0x18CD300`. The
+`uiManager` descriptor pointer fields map to raw `0x18CD31C`/`0x18CD38C`;
+the `uiInterface` base descriptor maps to `0x18CD340`; singleton pointer
+locations map to `0x189762C`/`0x1897838`. `get_bytes` at raw `0x18CD31C`
+confirmed `90 CC E2 01`; hierarchy bytes at `0x18CD35C` encode base count
+two and the array pointer, and bytes at `0x18CD300` point to the two
+descriptors. `find_bytes` found `90 CC E2 01` only at `0x18CD31C` and
+`0x18CD38C`, and `28 67 E0 01` at `0x189762C` and `0x1897838`. These raw
+bytes corroborate RTTI data layout only; no code-level references were
+established, and empty IDA xref results do not prove their absence.
+
+Evidence:
+
+- Ghidra decorated-name/string search: `ev_ef762168e0a20c20b2bc653a46e8de3d20f5e1e0bf15b769a41099699d372df9`.
+- `uiManager` TypeDescriptor pointer-byte search: `ev_e568ee733f2d76deaf063e6fa29d20166dd12cf6d498e9fadae25d8e668e8330`.
+- Singleton TypeDescriptor pointer-byte search: `ev_1392753dae154650645cce563303a4b552debac45293dbc61c1431fd3ad54a26`.
+- Ghidra procedure search and diagnostic-string xrefs: `ev_257025e6851279f90cd7e7f46a9e310ebf1a6621f3fbb78930f1caad35e8e35b`, `ev_ab59db39dc11f210c345b601530fbc7f7834537f578a2c80e3ca3c22816c94e6`.
+- Class-hierarchy descriptor layout and base-name evidence: `ev_5c72745b94ff03205b2834e9529b094f7500090e548727d30be33ebbc1e9a932`, `ev_b97898853dd206d97156e5d0c74c31fdbd9d258ce16103e9b03ece8329d50e37`, `ev_db5646f20489e8e57bc2a6b67ec66af3862ab925131fde2e82f8b390ac22813e`, `ev_91facbbe50f4675414adea3746766dd6b3679b5e495e70b8ff2fc4559d129fa0`.
+- Ghidra-to-raw source mappings for descriptors and hierarchy: `ev_f50dfab1d13f6290f125897ced60ac35a4f22454150e96a5f16982df080fc468`, `ev_361261800336abcefcd8232ddb19d0905b3e1407e9f7003d6aaa381ee15e6406`, `ev_22d22faba370c1ff869f6ba88cf521b6928137590316c7e0fbce1ba3ec8c8c89`, `ev_df3850ca1829981aaadeca3f8a46233ee2b847f5faacb3ad7f45ff5dded78275`.
+- Ghidra-to-raw mappings for descriptor pointer fields: `ev_8e6f3dc4f6226e73f69660f4c8693142ce0fb7750f01faf9ba38fe43adc66d98`, `ev_e0245009786b51a918bd78022e2f057943ffb4f83c5264bc655bc738f6b6903f`, `ev_3cff55b6f854b20b1acb6c7540fc055711824e35d34f18e4a60966b9f4b8706e`.
+- Ghidra-to-raw mappings for singleton pointer fields: `ev_af1d4431b29c245436d3a2a319c523c4caff45cd1a5927ce3ce2abeb38297787`, `ev_786d9bb6bfc330d288b828a04a0cbd3d2ba90ecd48c4fb9c7b7baed53b17e463`.
+
 ## UI manager initialization and payload teardown
 
 The UI manager constructor at raw file offset `0xBF7A80` sets the word at `+0x670` to `1`, with the adjacent initialization bytes at `+0x671` and `+0x672` initially zero. Its initializer at `0xBFB310` first calls vtable slot `+4`, whose target `0xBFA0C0` returns the byte at `+0x671`. A nonzero result rejects the already-initialized object; zero allows initialization to proceed. This is an already-initialized guard, not an initialization failure or parent destruction. The continuing path reaches `0xBFB350`, which sets `+0x671` to `1`; a later failure leaves that partial-initialization byte set. Success reaches `0xBFB8DC` and sets `+0x672` to `1`. The managed snapshot records only the observed post-guard outcomes, not a general initializer simulation.
