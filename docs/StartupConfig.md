@@ -338,7 +338,11 @@ downloader `0x386D90` to `0x3865C0`.
   or immediate closing delimiter searches from the initially saved marker
   offset plus two (`0x12DE0DD–0x12DE0F2`), which is not updated in the
   inspected loop. That latter scan can rediscover a later candidate, so
-  termination is not guaranteed by this bounded trace. After the scan,
+  termination is not guaranteed by this bounded trace. For example, with
+  marker `$`, opener `{`, closer `}`, synthetic input `${a}${}${}` saves
+  the first later marker's offset 4; the rescan starts at 6 and can repeatedly
+  rediscover the empty candidate at offset 7 without invoking a callback.
+  This is a static path, not an observed runtime hang. After the scan,
   `0x12DE105–0x12DE185` separately constructs
   a result beginning after the initial marker and strips matching surrounding
   quotes when present. Therefore a skipped candidate is not proof the entire
