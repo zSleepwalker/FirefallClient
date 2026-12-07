@@ -58,6 +58,14 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   documented sample-mapped bytes/imports and CompanionTools guards for this
   date/clock-offset path are from a different `FirefallClient.exe.original`,
   not the active binary.
+- A later read-only check of the pinned sample confirms the call at
+  `0xBC338D` and the current-time source: `0xBC2B65–0xBC2B6C` saves the
+  IAT VA `0x1AC48D8` function pointer, identified in that PE as
+  `MSVCR120.dll!_time64`. After the parsed 64-bit date passes the `-1`
+  sentinel check, `0xBC3373` calls that pointer with null and passes only
+  its EAX low DWORD to `0xBC1680`; the parsed low DWORD is passed in EDX.
+  At `0xBC16C2` the updater subtracts the former from the latter. The live
+  import binding, actual timestamps, and path execution remain unobserved.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
