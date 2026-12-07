@@ -62,7 +62,12 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - A pinned-image trace follows the mismatch branch at raw `0xEB39D6–0xEB39FC`
   through the "Wrong magic number." and performance-warning diagnostics. It
   calls stream cleanup, then the common lock-release epilogue and returns
-  false. Conditional cleanup targets and runtime success remain unresolved.
+  false. Stream cleanup at raw `0x12EE300` conditionally calls `fclose`
+  through IAT VA `0x1AC49A8` on stream `+0x10`, which the loader populated
+  with the `_wfopen` wrapper's return. It also conditionally releases an
+  object pointed to by stream `+0x1C`, with indirect virtual calls whose
+  targets are unresolved. Actual callback execution and runtime outcomes
+  remain unknown.
 
 ### Coordinator Ghidra stream-layout trace (static)
 - After `LMTD`, the loader reads two 32-bit sizes: the first sizes the
@@ -87,8 +92,8 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   and `ev_74ddedfb9390b23ee2de23b6c1a03029681ade25e64f4c077d9f22d4e2dacf5d`.
 - If the wrapper returns false, raw `0xEB3B61` branches to diagnostics,
   conditional cleanup of the output and input buffers, and stream cleanup.
-  It then reaches the common lock-release call and returns false. The cleanup
-  callbacks' effects, diagnostic behavior, and runtime outcomes are unknown.
+  It then reaches the common lock-release call and returns false. Diagnostic
+  behavior, indirect release targets, and runtime outcomes are unknown.
 - The decompressed stream begins with a 32-bit entry count. Each entry starts
   with a NUL-terminated byte string read into the row's leading string member;
   the helper consumes it in chunks of up to 256 bytes until the terminator.
