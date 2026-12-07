@@ -158,7 +158,12 @@ step only. The selected pointer is freshly reloaded after its comparison,
 and the loopback to `12C8FC5` is recorded without executing another iteration.
 `CapacityFinalCalleeFieldClearTailProjection` retains the original CMP flags
 across the frame store and EDX reload. Both the later frame read and the global
-reload after the zero store remain independent, even at aliased addresses.
+reload after the zero store are separately supplied captures, even at aliased
+addresses. This permits external modifications between accesses; it does not
+assert they occurred. Without such modifications or exceptional execution,
+the later `[EBP-4]` read equals the earlier EDX store, and a global reload
+reflects any intervening aliased write. The projection does not enforce these
+single-threaded consistency constraints.
 `CapacityFinalCalleeDescriptorFallbackMaskLifecycleProjection` models the
 distinct raw `12C8EB8` opaque call before the mask window. It requires captured
 post-call registers, rejects call-only captures on bypasses, and admits only
