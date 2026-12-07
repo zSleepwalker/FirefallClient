@@ -209,6 +209,10 @@ construction and coordinate claims, not runtime key values or outcomes.
   `FirefallClient.exe.original`, not the pinned active sample.
   `CaptureClientApiRequestHeaderLine` models the map-entry format.
 
+The supporting MAI Code 2 Flash report had no REA/Ghidra/IDA access and ran no
+tests, so its byte observations are not provider verification. The coordinator's
+cited Ghidra and PE-import records above are the active-sample cross-checks.
+
 ## Unresolved
 - The worker tree's precise relation to the map object at `request+0x20` is
   inferred from the matching name/value layout and store path; a full request

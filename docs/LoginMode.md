@@ -198,9 +198,13 @@ field. The bounded writer search does not exclude other or indirect writes.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
-both fields being zero. No receiver-verified nonzero write to App `+0xA4C`
-was established in that bounded pass; indirect writes and the ordering
-relative to Login initialization remain unknown.
+both fields being zero. App initialization can pass `App+0xA48` to an
+insertion path at raw `0x307F51`; through `0x310410` and `0x31D720`, the
+empty-container insertion branch reaches `0x31E930`, which increments the
+element's `+4` at `0x31E962–0x31E963`. Thus that conditional path can make
+App DWORD `+0xA4C` nonzero. Its use as a container count is inferred;
+whether insertion occurs before Login initialization, other writers and
+runtime ordering remain unknown.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the

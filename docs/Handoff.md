@@ -163,37 +163,16 @@ Continue coordinator verification of the remaining partial UI payload claims, th
 
 ## ClientApi round 25: signature header key
 
-The MAI Code 2 Flash report checked `docs/ClientApiWinHttp.md:134–147`
-against the pinned 40,197,848-byte sample
-(`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
-The agent had no REA/Ghidra/IDA access and did not run tests, so its local
-byte observations remain supporting evidence. Coordinator Ghidra then
-verified VA `0xFC2590` as the active-sample function corresponding to raw
-`0xBC1990`: pseudocode and assembly show the HMAC builder result, key VA
-`0x1BB5328`, and lookup/insert through the map head at `this+0x20`, followed
-by replacing the returned value slot. Evidence:
-`ev_9209cc2e507772fe2f38e5c16bc209f4b63be89ca8f8178a32f460fb2e1abf2d`
-and `ev_372434fcd356e70b2347ca8acd045ef197b5cf6f3cecb1575d7006ce970c7a8c`.
-Ghidra's source mapping resolves key VA `0x1BB5328` to raw file offset
-`0x017B3F28` (`ev_c7ca3bed052a06c88b23d76d672e9fc0af3acb77afe13d18f6033397ed4315e4`),
-and the decompiled literal is `"X-Red5-Signature"`. Helper pseudocode
-`ev_235273ce9f1ec65afe5632d37560a4859f96ee609440c08be46e15122e506c68`
-supports the tree lookup/insert interpretation.
+Technical findings and provenance are retained in
+`docs/ClientApiWinHttp.md`, under “Round 25: ClientApi signature header key.”
+Keep active-sample Ghidra/import evidence distinct from CompanionTools guards
+that inspect `FirefallClient.exe.original`.
 
-For `ClientApi_PumpRequestWorker`, coordinator Ghidra confirms the two
-indirect calls through slot `0x1AC4CF4` at VA `0xFC3C69` and `0xFC3D7E`
-(`ev_ad69c04b9939bd921e7b35a9a97d30ba707573a0be403fb30bdc8b0404e9bce3`,
-`ev_942fc070a17de6c6dcc80284beeb04a6c547db8ddba294cad9987c9270c0c904`).
-The pinned PE import-table inspection identifies that slot as
-`WINHTTP.dll!WinHttpAddRequestHeaders`
-(`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`),
-and Ghidra's string inventory identifies VA `0x1C736C8` as `"%s: %s\r\n"`
-(`ev_3ed3f8b5d41a5f9356f8c4cd7ed6644831719443b10e96ca3ae8ec2f3cc7dd8d`).
-The agent's bounded local observations and repository guards independently
-describe these callsites and formatting; those guards target
-`FirefallClient.exe.original`, not the pinned active file. Worker-tree
-identity with the `request+0x20` map, complete request-object layout, and
-runtime header/network outcomes remain unresolved.
+Continue investigating the worker tree's relation to the map at
+`request+0x20`, the complete request-object layout, and runtime header
+submission/callback/network outcomes. Use the current coverage tracker and
+evidence ledger to route follow-up; do not infer runtime results from static
+evidence.
 
 ## ClientApi round 28: callback close transitions
 
