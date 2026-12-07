@@ -1192,3 +1192,13 @@ for arbitrary unequal-length prefixes. A concrete caller`0x127D0C0` sorts
 enumerated adapter address buffers before concatenated MD5 hashing; its
 verified import binding, registry filter and offline projection are documented
 in [Startup's adapter-address section](Startup.md#sorted-adapter-address-md5-offline-projection).
+
+### Historical mode-zero collector locator
+
+The prior handoff recorded the mode-zero candidate collector at raw
+`0x128D720`: it indexes an operation table, tests predicates, and appends
+passing emitter outputs; the empty-list path retains diagnostic `0x3E000271`.
+For the default mode-zero BL-to-`[EAX]` store, that note reported only gate
+`0x1290CF0` passing and emitting `88 18`. This is a historical static
+cross-check, not evidence of runtime selection; it has not been independently
+reverified in this pass.

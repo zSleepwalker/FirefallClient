@@ -546,6 +546,22 @@ ordering contract remain unresolved.
 - `ClientApi_PumpRoutes` also has a separately observed global-lock caller at
   `0xE99940`; its call schedule is not determined here.
 
+The separate wrapper `0xE99940` tries the lock at VA `0x1E617BC`, falls back
+to entering it if necessary, increments VA `0x1E617EC`, and calls `0xBC4550`
+with the manager loaded from VA `0x1E49B80`. A null manager reaches a
+diagnostic call and is reloaded; no null-return branch precedes the pump.
+On normal return the counter is decremented, the lock is left, and the pump
+result is returned.
+
+Read-only instruction decoding found calls at raw `0xE9D0AC`, `0xE9D0C4`,
+`0xEA338F`, and `0xEA42F4`. At the first pair, a nonzero pump result leads to
+`Sleep(10)` and another pump, repeated while the result remains nonzero. The
+other two sites convert a zero result to wait timeout `0xFFFFFFFF` and a
+nonzero result to `0x32`, then call through the `WaitForSingleObject` IAT
+slot with the handle at VA `0x1E61854`. These are static call and argument
+facts, not a measured cadence. Invocation of the enclosing routines, the
+wait's outcome, and indirect callers remain unresolved.
+
 # Round 35: ClientApi response retry and backoff
 
 ## Observed
