@@ -160,6 +160,15 @@ raw `0xD651B0`, which marshals the Lua value through `0xCBBDB0` and calls
 available. The property is set asynchronously; this path is distinct from
 custom-method registration.
 
+A pinned-image PE/Capstone trace found that `0xCBBDB0` returns its
+destination pointer, which this caller does not test. In the numeric
+conversion branch, a low-nibble tag of 3 that is not full tag 3 goes through
+`0xCD0550`; if that helper returns zero, the converter constructs a numeric
+value of `0.0` and continues. Full tag `0x13` succeeds in the observed
+helper. Other tags and their runtime occurrence remain unverified. The
+later `0xD668D0` test is a separate Red5/errorlog setup gate, not a check of
+the conversion return.
+
 The binding at raw `0xCCB060` implements `CallWebFunc`, with usage string at
 VA `0x1BC761C`. It requires a method name in addition to the frame argument,
 and accepts a string or numeric name. It dispatches through virtual slot
