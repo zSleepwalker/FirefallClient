@@ -264,7 +264,17 @@ downloader `0x386D90` to `0x3865C0`.
   `SetWindowLongA` return: the subsequent test at `0xE548E9` examines the
   result of the intervening call at `0xE548E3`, not the store. Actual window
   creation, store success and message delivery remain unobserved.
-- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Alias-initialization order and live target selection were not established in this pass.
+- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Live target selection remains unobserved.
+- The pinned-image CRT initializer table places alias-copy routines
+  `0x2D2D60` and `0x2D2D70` before factory registration `0x2D2E00`: the
+  aliases copy the address of instance cell VA `0x1E00470`, not the instance
+  itself. The factory walker at `0x2EAF3B` can populate that cell before the
+  application initialization call at `0x2EB18F`; allocation failure stores
+  null. The later indirect call does not check the cell's object or vptr.
+  The initializer table's raw offsets `0x16C64C4`, `0x16C64C8`, and
+  `0x16C64D4` map through their PE section to VAs `0x1AC78C4`,
+  `0x1AC78C8`, and `0x1AC78D4`, respectively. Runtime execution and
+  intervening changes remain unknown; see `CrashHandler.md`.
 - The candidate callback at raw `0x302EF0` takes no explicit stack arguments. A pinned-image trace found that it calls `0x30BFE0` with `"login"` if `App+0xB80 == 1`, or with `"Forcing Shutdown"` if `App+0x0C` is already nonzero. Otherwise it sets that byte, may call a reporter if `App+0xA28` is null, calls `0x2FD8A0` using that field, stores `EDX:EAX` to `App+0x10/+0x14`, and calls `0x30D790(App, 0, 0)`. Reporter continuation and the latter calls' full semantics remain unresolved. No later explicit descriptor `+0x50` store was found between `0x306EB4` and `0x30705A`, but intervening indirect effects were not excluded.
 - `StartupWindowProcedureProjection` models only the two identified message routes and optional 32-bit callback-slot address equality; it does not call native code or establish user-data provenance. Its close return is supplied only for a selected normal continuation; other messages remain unmodeled.
 
