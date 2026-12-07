@@ -1638,6 +1638,10 @@ six mode-one opening PUSH candidates.
 The mode-one closing pass confirms six singleton POPs followed by the
 no-operand `C3` RET; the immediate-RET gate rejects that record.
 
+Mode-one stack-load and branch passes confirm the two `E4`-SIB opening
+loads and the saved JZ/JNZ displacement rules, including the native
+128/129 exclusions. These remain static, conditional findings.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of

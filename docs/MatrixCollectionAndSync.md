@@ -756,9 +756,10 @@ the constructor is not known to select mode1.
 It consumes21 selector draws per wrapper versus24 in mode0, including draws
 for singleton candidates. An independent static pass checked the 21-call
 mode1 selection and append schedule, excluding prior body generation;
-another confirmed its six opening PUSH, six closing POP and no-operand RET
-candidates. Branch128/129 exclusions and wrapped130..255
-short displacements are retained, not normalized into canonical branches.
+another confirmed its opening PUSH/stack loads, closing POP and no-operand
+RET candidates. A further pass checked mode1 branch-offset construction
+and native gate order. Branch128/129 exclusions and wrapped130..255 short
+displacements are retained, not normalized into canonical branches.
 
 `NativeGeneratedDefaultHeaderImage.GenerateCaptured` now composes complete
 logical forward/inverse images for explicit mode0/1 and captured byte+18.
