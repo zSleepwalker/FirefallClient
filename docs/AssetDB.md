@@ -18,8 +18,8 @@
 ## Unresolved
 - The on-disk AssetDB format and a complete name-to-file open path remain
   unresolved. `AssetPath` population of the `this+16` list is established in
-  Round 8 through raw writer `0x1318080`; the mapping from `FilePaths` to the
-  ordinary `this+8` list remains unresolved.
+  Round 8 through raw writer `0x1318080`; other configuration and indirect
+  paths to the ordinary `this+8` list remain unresolved.
 ## Round 7: search roots and file opening (static)
 
 ### Observed
@@ -94,7 +94,7 @@
   scan found no caller of the wrapper, but indirect invocation is unresolved.
   Ordinary-list remover `0x1317F80` is also called at `0xE52497` in
   `0xE52370`, after a nonempty result from a `localassets` list query.
-- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the parsed `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
+- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `[FilePaths] AssetPath` (default `system/assetdb`), and `InstallDir` / `Development`; the selected `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
 - A pinned-image follow-up distinguishes the query result from the add input:
   `0xE52370` queries the ordinary list for literal `localassets` via
@@ -122,7 +122,13 @@
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
-**Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to the AssetDB-list add route is supported by the observed control flow. Although `0x38B310` also reads `FilePaths`, its direct-call CFG does not establish that `FilePaths` populates the ordinary list; unresolved indirect calls leave that mapping open.
+**Interpreted**: The direct path from `[FilePaths] AssetPath` (default
+`system/assetdb`) to the AssetDB-list add route is supported by the observed
+control flow. `FilePaths` is the section name in that lookup, not a separately
+established path value. On the traced branches, a selected/copied path or a
+helper-derived version reaches calls at `0x38B7A4` and `0x38BA3A`; these call
+the AssetDB add wrapper, not the ordinary-list add wrapper. Other configuration
+or indirect paths to the ordinary list remain unresolved.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
 
@@ -159,8 +165,8 @@
   `+24` lock. This bounded call-site result does not exclude indirect routes
   or additional writers. `0x1DFFF5C` is a PE VA data operand, not an IDA-flat
   code offset; see `BinaryLayout.md` for address mapping.
-- This corroborates the `AssetPath`-to-AssetDB-list route only. It does not
-  show `FilePaths` populating the ordinary list, establish runtime list
+- This corroborates the `[FilePaths] AssetPath`-to-AssetDB-list route only. It
+  does not establish other configuration paths to the ordinary list, runtime list
   contents, or resolve the on-disk format. Ghidra pseudocode and caller
   results are static observations, not runtime behavior.
 
