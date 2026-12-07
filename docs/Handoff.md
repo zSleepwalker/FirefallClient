@@ -1499,6 +1499,11 @@ variant registrations and selection from an already-ordered span; native
 combined short/near order remains unproven. Documentation now distinguishes
 that uncertainty from the managed list order.
 
+An additional direct binary search did not recover the variant enumerator;
+native branch candidate order remains unproven. Table-source arithmetic was
+reviewed against coordinator-supplied IDA: scale/index/window and wrapped
+base addition match the model, while runtime pointer validity remains unknown.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
