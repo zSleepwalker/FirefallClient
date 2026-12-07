@@ -34,6 +34,13 @@ The base comes from `0x12BBD80`, which returns a nonempty cached string at
 VA `0x1E66C54` or, when empty, builds a fallback using the current-directory
 helper and `localassets`. Another setup path can populate that cache; ordering,
 overrides and the effective runtime path remain unknown.
+In the same routine, raw `0xE5CEE5–0xE5CF2D` assigns `this+0x10`
+from the shared text at VA `0x1E66CBC`, first setting that global to
+`console.log` if it is null or empty. It composes that value with `.alive`
+for `this+0x14` at `0xE5CF49–0xE5CF96`. At `0xE5D041–0xE5D049`,
+it replaces `this+0x18` with `_last_run.log`, the suffix used by the
+timestamp formatter. These are conditional static assignments; the actual
+global value, receiver identity and resulting paths remain unknown.
 A later bounded path in that routine
 checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
 returns true only on successful `_wstat64i32` with the tested `0x4000`
