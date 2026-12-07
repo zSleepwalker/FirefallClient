@@ -159,7 +159,9 @@ universal VA delta. No runtime execution or IDB write was performed.
 
 - Slots 1-8 are likely debug-draw primitives and 13 a model-release
   callback, from float-heavy bodies and the log string; names unverified.
-  Root `[0]` (RenderScene result) is plausibly the "global scene".
+  Root `[0]` (RenderScene result) is plausibly the "global scene"; this
+  interpretation does not establish the active-scene global's producer or
+  its relationship to the observed `+0xF8` store through `0x1E00060`.
 
 ### Scene factory named lookup: oRenderSystem getter -> oD3DRenderAPI create-scene slot
 

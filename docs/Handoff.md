@@ -62,56 +62,32 @@ are separate routes and do not establish generic AssetDB behavior. Use the
 generated tracker above to select current work; do not infer runtime behavior
 or audit completion from these static cross-checks.
 
-## Evidence audit handoff (November 21)
+## Evidence audit continuation
 
-The evidence audit is **incomplete**. Continue verifying accumulated claims
-against the pinned sample before treating the historical handoff archives as
-independent evidence or starting new reverse-engineering tasks. The detailed
-batch ledger is in this session's `files\evidence-audit-ledger.md`; it records
-coverage, corrections, unresolved claims and which checks were only inspected.
-If that session artifact is unavailable, reconstruct coverage from the
-committed documentation and binary checks rather than assuming a full audit.
-A delegated reverse-engineering agent could not access REA/Ghidra; its Hotfix
-response summarized existing documentation only and was not treated as fresh
-binary evidence. The coordinator used the connected REA session for this pass.
-At this earlier recorded snapshot, the tracker covered 61 files and 1,266
-units: 1,000 unchecked, 266 partial, and 0 complete. The current snapshot is
-summarized at the top of this handoff.
+The audit remains incomplete. Use the generated tracker and evidence ledger
+referenced above for current status and bounded work; reconcile current partial
+units before unchecked ones. Do not carry historical coverage counts into this
+handoff. Preserve the independent historical archives, but treat them as leads,
+not corroboration: verify unique claims against primary evidence and retain
+their documented retractions and limitations. If the session artifacts are
+unavailable, reconstruct coverage from the committed documents and checks.
 
-The active `FirefallClient.exe` is 40,197,848 bytes, SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
-The separately hashed `.original` is not interchangeable. Code VAs in the
-audited `.text` ranges are computed as `raw file offset + 0x400C00`; use PE
-section mapping for other regions. The current IDA database uses a flat
-file-offset segment at base zero, so IDA EAs in this pass are not those loaded
-PE VAs. Analysis was read-only: do not infer runtime execution, indirect-call
-effects, successful returns or historical IDA provenance from byte matches
-or synthetic projections.
+Keep conclusions within the static evidence boundary described in the topic
+documents. Synthetic fixtures can supply inconsistent values for captures
+that may alias; do not infer native alias consistency, runtime execution,
+indirect-call effects, successful returns, ownership, packet delivery, or I/O
+results unless separately established.
 
-Audited batches include parser and IOCP receive paths; packet admission,
-outgoing fragments and SDB conversions; AssetDB, INI and hotfix paths; and
-selected scene, render and replay lifecycle claims. Corrections and targeted
-anchors are committed on this branch after merged PR #3. Independent QA
-resolved two evidence mistakes: `.include?` skips successfully on a nonzero
-`_wstat64i32` result, and the configuration-expander call target is raw
-`0x12BB660` (VA `0x16BC260`). One initial lifecycle QA used `.original`; its
-findings were discarded and the review repeated on the pinned sample.
-
-The last completed batch audited nine F32/F64/F16 conversions to U32/U64/S64:
-the selected bounds and output widths agree with the managed model, but x87
-exception/control-state effects remain unresolved. The 65,536-entry F16
-expansion table matched the model bit-for-bit. Other SDB conversion cases
-and the wider corpus still need claim-by-claim verification.
-
-Important remaining boundaries: the corpus is not fully verified; synthetic
-capture fixtures can allow inconsistent alias values; Native FP control state
-and actual I/O outcomes are unknown. The parser's pre-constructor size gate
-is not proven equivalent to `PostConstructorValidated`; the `FilePaths`
-mapping and secondary initialization-failure-to-association reachability
-remain unresolved. Engine slot-0 invocation, the active-scene global's
-producer, and indirect replay serializer/recipient identities also remain
-unresolved. Do not claim packet delivery, a completed callback, or ownership
-solely from static call shapes.
+Continue unresolved technical work in its topic files: SDB numeric conversion
+and FP-state limits in `..\src\Serialization\README.md`; the pre-constructor
+parser gate's relationship to the synthetic `PostConstructorValidated` input
+in `StartupCapacityFinalCallee.md`; the `FilePaths` mapping in `AssetDB.md` and
+`StartupConfig.md`; ignored network-initialization failure reachability to
+Matrix socket association in `MatrixConnectionTransport.md`; the active-scene
+global relationship and engine slot-0 caller in `MatrixWorldLifecycle.md`;
+and ReplayReader registration/conditional recipient dispatch in
+`MatrixServerDispatch.md`. Those files retain the technical evidence and
+specific unknowns; use the current tracker to choose the next bounded unit.
 
 ## Live continuation: selector 0x74 (December 4)
 

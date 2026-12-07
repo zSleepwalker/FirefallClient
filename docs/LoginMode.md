@@ -72,6 +72,9 @@ If the candidate count is zero, the picker calls a diagnostic and then, if it
 returns normally, reaches `div esi` with a zero divisor at raw `0x63996B`;
 it does not explicitly return false for that condition. Whether the diagnostic
 returns and how an exception is handled remain unknown.
+The indirect cell at VA `0x1C15EA0` initially points to raw `0x12C2BC0`,
+which forwards to formatted-assert helper `0x12C38E0`; both have normal
+return paths. Runtime replacement and non-normal outcomes remain unknown.
 
 If a global flag is set, initialization assigns 30 to a global `+0x168` value;
 shutdown clears it. The initializer also ensures a cvar at VA `0x1E742C0` is

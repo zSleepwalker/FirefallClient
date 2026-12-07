@@ -344,6 +344,11 @@ PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 `CreateIoCompletionPort`, using **GameSocket* as the completion key**.
 It does not require a socket backpointer in the operation record.
 
+The second inspected caller of network initialization, raw `0xE9BE03`, does
+not test its initializer result immediately. Whether control flow after an
+ignored failure can reach Matrix socket registration and IOCP association
+remains unresolved; the static inspection did not establish that reachability.
+
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
 `0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue
 iterations, not completion callbacks: an empty failure that selects the
