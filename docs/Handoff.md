@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,276 bounded units: 994 unchecked, 282
+currently covers 61 files and 1,278 bounded units: 994 unchecked, 284
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,276 bounded units (994 unchecked, 282 partial,
+tracker covers 61 files and 1,278 bounded units (994 unchecked, 284 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1320,3 +1320,36 @@ relationship, the on-disk format, and the full name-to-file open path remain
 unresolved. A delegated agent lacked IDA/REA access and contributed no new
 binary evidence; the cross-check above was performed in the coordinator's
 active IDA session.
+
+## Latest synchronization registered-key bucket cross-check
+
+The pinned `FirefallClient.exe` SHA-256 remained
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+IDA MCP was attached to its flat-file database. Raw `0x1248050` hashes four
+little-endian DWORD-key bytes using the plain FNV-1a seed and multiplier, then
+selects the bucket from mask `+0x14` and active count `+0x18`, subtracting
+`1 + (mask >> 1)` with wrapping when count is not greater than the masked
+hash. The complete 100-byte body has no engine final-mixing stage.
+Raw `0x124C9B0` performs the bucket/node lookup, and `0x124C010` calls a
+found node's `+0x0C` callback through slot zero and normalizes its byte
+result. The parent copies the low word into the DWORD lookup key. These
+observations match the existing offline hash and bucket projection.
+
+The focused checks were inspected but not run in this pass. Table validity,
+callback ownership and effects, actual delivery and runtime behavior remain
+unknown. See the session evidence ledger for exact instruction offsets and
+limitations.
+
+## Latest inclusive random wrapper cross-check
+
+A delegated read-only Capstone pass verified the pinned file's size and
+SHA-256 before and after decoding raw `0x127FD70..0x127FDED`. The virtual
+slot-zero sample is drawn before the unsigned bounds comparison. Reversed
+bounds build an exception object with code `0x1C271921`; accepted bounds
+compute `lower + sample % uint32(upper - lower + 1)` with no rejection
+sampling. A singleton consumes a sample and the full unsigned range reaches
+division with a zero divisor. The offline model reports that case rather
+than emulating the native fault. The model and focused checks were inspected;
+the checks were not run during this pass. Runtime exception/fault handling and
+the MT generator itself are outside this bounded audit. The agent did not
+have IDA or REA access and used local bytes instead.
