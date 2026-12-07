@@ -411,9 +411,12 @@ These checks target this analyzed build, not arbitrary client versions.
 ## Character refresh and outgoing message boundary
 
 The character-refresh handler at `0x63C5F0` walks the record range described
-by begin/end pointers at `this+0x9F4/+0x9F8`, using `0xD0`-byte records. It
-compares the selected text against record `+8`; on a match it copies the first
-two DWORDs to `this+0xA40/+0xA44`. This is a selected 64-bit pair; calling it
+by begin/end pointers at `this+0x9F4/+0x9F8`, using `0xD0`-byte records.
+On the inspected cleanup path it calls `0x63DC70` per record, then resets
+the end to the begin at `0x63C747–0x63C74F`. A later search selects a
+record when its first two DWORDs match a parsed pair, or otherwise when
+selected text matches record `+8` via `_stricmp`. It copies the selected
+record's first two DWORDs to `this+0xA40/+0xA44`. This is a selected 64-bit pair; calling it
 a character GUID is plausible from context but not proven by the copy alone.
 The handler then makes an indirect call through an object vtable at `+0xAC`,
 passing message ID `0x89` and a local message buffer, before callback cleanup.
@@ -422,8 +425,9 @@ At raw `0x63CEF2`, the receiver is loaded from global VA `0x1E002B8`
 pushes zero, the local buffer address, and `0x89`, then dispatches through
 receiver vtable `+0xAC`. Other callers submit different message IDs through
 the same global/slot. This identifies a shared runtime message endpoint,
-not its concrete class. The call is an asynchronous boundary; it does not
-directly enqueue an app mode in the traced body.
+not its concrete class. This is an indirect dispatch boundary, not proof of
+asynchronous execution; the caller does not directly enqueue an app mode in
+the traced body, but the unknown target's effects remain unresolved.
 
 ## Zone-list decoding and selection
 

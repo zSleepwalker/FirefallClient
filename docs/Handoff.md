@@ -432,17 +432,10 @@ Startup queue insertion follow-up: see the pending-mode queue discussion in
 The `app+0x0C` special-path condition and its startup effect remain unresolved;
 do not claim unconditional entry into Login.
 
-Second mode-request path cross-check: raw `0x30D790` (VA `0x70E390`) first
-calls helper `0x70E2E0` with its two incoming flags, then resolves a selected
-object through `0x8957F0`. It calls `0x890D50` only when that object exists,
-its `+0x820` field is non-null, and its signed `+0x0C` value exceeds 3;
-otherwise it submits `{1,0}` to the same mode-request helper. The selected
-object's identity and the meaning of the helper's two state flags remain
-unresolved. Evidence: `ev_2155993d0130807619cc1f65002243343adeebfeaabd82f52df541d982885f42`
-(request-path pseudocode) and
-`ev_e77126cbc70207b5a79e2c190e7e1e287a13d86ee50b2c7cca5ba660ee4483df`
-(state-update helper pseudocode). This is static control-flow evidence, not
-proof that either branch executes at runtime.
+Second mode-request path cross-check: see the second-request-path discussion
+in `docs\Startup.md` for the coordinates, `{1,0}` branch, Evidence IDs, and
+static boundary. The selected object's identity and the meanings of the two
+state flags remain unresolved; do not infer runtime branch selection.
 
 Next pass: resume the broader coverage tracker from its remaining unchecked
 and partial units. The optional callback payload's meaning and effective
