@@ -599,17 +599,10 @@ offline projection does not establish successful delivery or runtime behavior.
 
 ## Latest inclusive random wrapper cross-check
 
-A delegated read-only Capstone pass verified the pinned file's size and
-SHA-256 before and after decoding raw `0x127FD70..0x127FDED`. The virtual
-slot-zero sample is drawn before the unsigned bounds comparison. Reversed
-bounds build an exception object with code `0x1C271921`; accepted bounds
-compute `lower + sample % uint32(upper - lower + 1)` with no rejection
-sampling. A singleton consumes a sample and the full unsigned range reaches
-division with a zero divisor. The offline model reports that case rather
-than emulating the native fault. The model and focused checks were inspected;
-the checks were not run during this pass. Runtime exception/fault handling and
-the MT generator itself are outside this bounded audit. The agent did not
-have IDA or REA access and used local bytes instead.
+The inclusive-wrapper algorithm, Capstone instruction coordinates, sample
+identity, and check limitations are in `docs/MatrixCollectionAndSync.md`. If
+continuing, trace native exception/fault aftermath separately; this wrapper
+cross-check does not establish runtime handling or MT generator correctness.
 
 ## Latest MT19937 seed/twist and byte-comparator checks
 

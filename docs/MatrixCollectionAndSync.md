@@ -914,6 +914,26 @@ executed. `Draw` accepts an injected raw generator, since the wrapper is
 not specific to MT19937; `ProjectConsumedSample` selects the pure arithmetic
 stage only. Float wrappers remain untraced.
 
+#### Focused Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after decoding:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only pass used Capstone in 32-bit x86 mode on raw
+`0x127FD70..0x127FDED`; that agent had no IDA or REA access. The virtual
+slot-zero call is at `0x127FD87`, before the unsigned bounds comparison and
+invalid-bound branch at `0x127FD8F..0x127FD91`. The invalid path writes
+`0x1C271921` into an exception object at `0x127FDCB` and calls the C++ throw
+thunk at `0x127FDE8`; exception constructor and `_CxxThrowException` imports
+were identified from the PE. No exception was raised.
+
+The valid path computes `upper - lower + 1` in 32 bits, clears EDX, performs
+unsigned `DIV` on the drawn sample, then returns `lower + EDX`. Focused checks
+in `NativeMt19937Checks.cs:70-83` cover draw consumption, reversed bounds,
+full range, singleton and modulo examples; they were inspected but not run in
+this pass. This does not validate MT generator correctness or establish native
+exception/fault handling.
+
 ### Owning byte-buffer comparison and heap algorithms
 
 The routines immediately before the generic random wrapper are **not**
