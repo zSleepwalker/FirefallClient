@@ -1519,6 +1519,12 @@ The earlier contradictory prefix wording is corrected. A scratch-template
 pass verified dispatch and decoded managed bytes, but did not independently
 prove native lowering or candidate order.
 
+An OR lowering pass found native emitters for opcodes `09` and `0B` and
+ModRM arithmetic consistent with `D2`, but the inspected gates did not prove
+acceptance of two EDX descriptors. The managed candidate set and ordering
+remain unconfirmed as a native combined set; other registrations were not
+exhaustively excluded.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
