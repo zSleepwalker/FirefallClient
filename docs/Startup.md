@@ -30,9 +30,11 @@ accepted as validation evidence.
 
 The parser diagnostic cleanup continuation now includes both first-branch
 (`BD34E2..BD34F6`) and second-branch epilogue families. First-branch FS restore,
-register POPs, and frame/RET8 compile, but previously cited focused success
-included stale-runner output and is not claimed as current-source runtime
-acceptance.
+register POPs, and frame/RET8 were rechecked with a freshly rebuilt focused
+runner: `first-branch-offline-check` reported 1,175 passes and zero failures
+across four suites on the pinned sample. The rebuilt runner SHA-256 was
+`7574306A8C7B5D6F681B91ADB91D3E5E65289A5AABDE2CF3D87265FC4433D37F`.
+Earlier stale-runner output is not validation evidence.
 `StartupBinaryEvidence` independently anchors the first-branch FS restore
 (`BD34E2..BD34EC`), POP chain (`BD34ED..BD34F0`), and frame/RET8 suffix
 (`BD34F1..BD34F6`), as well as the contiguous `BD34E2..BD34F6` byte range.
