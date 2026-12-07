@@ -206,6 +206,32 @@ Golden plain hashes: key0→`4B95F515`,1→`FB69B604`,1234hex→`83CE9A1B`,
 FFFFhex→`16C70CDB`. Callback registration, implementations, and external
 transform function selection remain open.
 
+#### Focused raw-code cross-check
+
+The pinned active `FirefallClient.exe` SHA-256 is
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Coordinator IDA inspection used flat-file/raw offsets. The complete 100-byte
+body at `0x1248050` consumes the DWORD key's four bytes least-significant
+first, starting with seed `0x811C9DC5` and applying four multiplications by
+`0x01000193`. It masks the result with container `+0x14` at `0x1248095`,
+then compares active count `+0x18` at `0x1248097` and branches unsigned at
+`0x124809A`. The fallback subtraction occupies `0x124809C..0x12480A5` and
+wraps as a DWORD; the full body has no final-mixing stage.
+
+Lookup `0x124C9B0` uses the selected bucket in an eight-byte-stride table and
+compares each node's `+8` key with the DWORD key. Dispatcher `0x124C010`
+checks the lookup result against the sentinel, then on a hit calls node `+0x0C`
+through slot zero and normalizes its returned byte to bool. Parent
+`0x124B3F0` copies `LOWORD(v28[0])` into the DWORD lookup argument before the
+nonzero-mode lookup.
+
+`MatrixSynchronizationDispatchChecks` includes four plain-hash examples and
+bucket cases with active count greater than and equal to the candidate bucket;
+these focused checks were inspected but not run in this pass. The offline
+projection does not validate sampled container fields or access native memory.
+Table allocation/validity, callback ownership and effects, successful delivery,
+and runtime behavior remain unestablished.
+
 ### Mode-zero operation2 descriptor and compressed framing
 
 `MatrixModeZeroDescriptorCodec` saves the serialized fields passed by

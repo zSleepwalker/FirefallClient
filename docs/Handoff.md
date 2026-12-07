@@ -592,22 +592,10 @@ on-disk format remain unresolved. Use `docs/BinaryLayout.md` for the
 
 ## Latest synchronization registered-key bucket cross-check
 
-The pinned `FirefallClient.exe` SHA-256 remained
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
-IDA MCP was attached to its flat-file database. Raw `0x1248050` hashes four
-little-endian DWORD-key bytes using the plain FNV-1a seed and multiplier, then
-selects the bucket from mask `+0x14` and active count `+0x18`, subtracting
-`1 + (mask >> 1)` with wrapping when count is not greater than the masked
-hash. The complete 100-byte body has no engine final-mixing stage.
-Raw `0x124C9B0` performs the bucket/node lookup, and `0x124C010` calls a
-found node's `+0x0C` callback through slot zero and normalizes its byte
-result. The parent copies the low word into the DWORD lookup key. These
-observations match the existing offline hash and bucket projection.
-
-The focused checks were inspected but not run in this pass. Table validity,
-callback ownership and effects, actual delivery and runtime behavior remain
-unknown. See the session evidence ledger for exact instruction offsets and
-limitations.
+The registered-key algorithm, raw instruction offsets, and focused-check
+limits are in `docs/MatrixCollectionAndSync.md`. If continuing, inspect table
+construction/validity and callback registration, ownership, and effects; the
+offline projection does not establish successful delivery or runtime behavior.
 
 ## Latest inclusive random wrapper cross-check
 
