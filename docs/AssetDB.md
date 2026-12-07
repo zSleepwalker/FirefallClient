@@ -27,14 +27,22 @@
 - 0x1317810 logs `Setting file search root directory to "%s"`, stores the string at this+0, converts `/` to `\`, and appends a trailing `\` if missing. An empty argument logs an error instead.
 - 0x1319520 resolves a relative name to directories. It converts `/` to `\`. If the name starts with `!`, it strips that character and returns a single-entry result without searching. Otherwise it walks the ordinary list (this+8), appends the name to each root, converts the path from UTF-8 to wide, calls GetFileAttributes-like `dword_1AC4318`, and keeps entries whose attributes include the directory bit (0x10). The result is a 3-dword vector, and the list is guarded by a lock at this+24.
 - A pinned-image trace shows the ordinary path skips `INVALID_FILE_ATTRIBUTES` at raw `0x13196FB–0x13196FE` before testing bit `0x10`; the leading-`!` branch bypasses the attribute query, so it does not establish that the stripped path exists.
+- The ordinary-list writer at raw `0x1317D00` inserts a nonempty normalized
+  entry before the current first node. The resolver traverses forward and
+  collects all accepted directory candidates in that order; it does not open
+  a file or stop at the first accepted entry. Newest-first ordering is bounded
+  to entries added through that writer, not a complete runtime priority.
 - 0x12BA030 `(path, mode)` converts both UTF-8 arguments to wide (code page 65001, 1024 and 256 wide-char buffers) and calls `_wfopen` through IAT `dword_1AC4704`. Callers use modes such as `"wb"`.
 
 ### Interpreted
-- Loose files are found by joining a root from the ordinary list with the relative name. `!` marks a name that bypasses the search.
+- The ordinary resolver constructs root/name candidates and filters them as
+  directories. `!` marks a name that bypasses the search and attribute check.
 - 0x12BA030 is a UTF-8 `fopen`, not an archive reader.
 
 ### Unresolved
-- The AssetDB database file format and the "AssetDB" list (this+16) population, since 0x1319520 only reads the ordinary list (this+8). Other readers and writers of the lists were not located.
+- The AssetDB database file format and full lookup path remain unresolved.
+  At this round, other readers and writers had not been located; later
+  rounds trace `AssetPath` to the separate list at `this+16`.
 - Scope: only the functions above were read; a different open path may exist elsewhere.
 
 ### Ghidra cross-check
