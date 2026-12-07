@@ -98,6 +98,11 @@ For `+0x0C`, it attempts `"rt"` first, then `"wt"`; failed read-open still
 reaches the write attempt. Successful writes and closes are unchecked in
 the inspected path. This callback does not access `+0x1C`, and its runtime
 dispatch, file contents and actual filesystem results remain unknown.
+In a bounded scan of the 75 candidate table entries at VA `0x1C77EA8`
+(slots `+0` through `+0x128`), no additional direct receiver-relative
+consumer of `+0x1C` was proven beyond the setup/rotation routine. This
+does not exclude aliases, helper-mediated accesses, or a different runtime
+vtable.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
@@ -168,6 +173,9 @@ The code502 debug-event path enters snapshot state1 when the previous state
 is0 or2 and joins the same metadata handler; the monitored-process
 termination check later requires state3. This is a snapshot-vs-fatal
 distinction, not a blanket promise that the client continues successfully.
+Whether a debugger intercepts and continues the assertion path remains an
+unresolved bounded stop; static evidence does not establish successful
+continuation.
 The originating string buffers remain process-local pointers; the saved
 captures never dereference them or execute RaiseException.
 

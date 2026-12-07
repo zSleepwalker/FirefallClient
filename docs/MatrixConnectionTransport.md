@@ -513,6 +513,13 @@ The fixed record remains opaque. The concrete forwarded slot `+8` target
 `0xBE1600` is diagnostic-only and receives no request arguments/bytes;
 the arming entry is not established as a wire request operation. Owner
 record/ready-byte consumers remain follow-on scope.
+ReplayReader `+4` remains an unresolved publication-owner field. Constructor
+`0xBDFBC0` initializes it to null, stores its second argument at reader `+8`,
+and writes the reader pointer to that argument's `+4`; destructor `0xBDFCB0`
+clears that reciprocal link. Helper `0xBDF9E0` receives reader `+0xC`, so its
+`[this+4]=0` store initializes reader `+0x10`, not reader `+4`. No nonnull
+writer to reader `+4` was established by the bounded search; do not infer its
+owner from offset coincidences or treat broad unrelated matches as evidence.
 Endpoint matching at `0xBE1450` uses common family bits rather than full
 flag equality, preferring IPv4 over IPv6 when both are common; address bytes
 and port are compared directly without swapping there. No common family
@@ -546,6 +553,8 @@ runloop `0x3098C0` -> renderer service vtable index 8 (byte offset
 The callback runs synchronously on that startup thread. Renderer service
 byte `+0x12C` is a distinct shutdown-request latch; app `+0xB78`
 only clears the iteration-local multiplier, not persistent app `+0xB70`.
+The bounded pass did not establish the latch's setter or consumer callers;
+do not infer shutdown-request routing from the separate timing override.
 
 The requested helpers `0xBC3970` and `0xBC3990` have no direct `E8`/`E9`
 caller or `.rdata` VA/vtable pointer in the original-file scans. Their code calls the imported

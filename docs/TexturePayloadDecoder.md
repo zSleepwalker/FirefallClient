@@ -1,0 +1,56 @@
+# Compressed texture payload decoder
+
+The active-sample decoder at raw `0xE984C0` (VA `0x12990C0`) reads the low
+24 bits of the header DWORD at `[ECX+5]` as the declared extent and the high
+byte as its mode. It admits extents `0x7801..0x18000` and modes `0`, `1`,
+`13`, `15`, and `16`; other values take the failure path. For mode 16, the
+three LZMA calls to raw `0x12ABBD0` occur at raw `0xE98AD1`, `0xE98B2F`, and
+`0xE98B8D`, with capacities `0x3000`, `0x4800`, and `0x4800`. A nonzero
+codec result reaches `0xE98881`, which clears all three outputs and returns
+false. Otherwise, the fixed scatter proceeds without comparing produced
+lengths to the expected output extents.
+
+The successful mode-16 path reconstructs 1024 records of 16 bytes each.
+Scratch ranges are inclusive and relative to `S`:
+
+| Output record field | Width / stride | Output 0 | Output 1 | Output 2 |
+|---|---|---|---|---|
+| `+0xC` | 4 / 4 | `0000..0FFF` | `1000..1FFF` | `2000..2FFF` |
+| `+2` | 4+2 / 6 | `3000..47FF` | `4800..5FFF` | `6000..77FF` |
+| `+8` | 4 / 4 | `7800..87FF` | `8800..97FF` | `9800..A7FF` |
+| `+0` | 2 / 2 | `A800..AFFF` | `B000..B7FF` | `B800..BFFF` |
+
+DWORD planes load at raw `0xE98C1B`, `0xE98C26`; the six-byte planes use
+DWORD loads at `0xE98C78`, `0xE98C9E`, `0xE98CBC` and WORD loads at
+`0xE98C85`, `0xE98CAA`, `0xE98CD0`. Two-byte planes use WORD loads at
+`0xE98CE8`, `0xE98CFF`, `0xE98D16`. The loop at `0xE98D24..0xE98D32`
+advances the destination by `0x10` until `0x4000`; the last record begins at
+`0x3FF0`. The combined scratch reads end exclusively at `S+0xC000`.
+Raw `0xE98D39` transfers to successful cleanup at `0xE988BD`; the normal
+owned-scratch release is at `0xE988BD..0xE988CB`, while the reconstructed
+outputs remain attached to the request.
+
+This establishes fixed read extents and normal-path temporary-buffer release,
+not that each LZMA call produced every byte later read. The outer wrapper does
+not initialize scratch before dispatch and has no produced-length equality
+check; bytes beyond a produced prefix, allocation contents, and malformed
+runtime input outcomes are not established.
+
+## Residual writer correspondence remains unproved
+
+The inverse bit writer at raw `0x1308970` (VA `0x1709570`) maps signed word
+`d` to `m = 2*d` when nonnegative or `m = -1-2*d` when negative, then emits
+`U = m+1` as `k` zeroes, one, and `k` most-significant-first suffix bits;
+physical bits advance least-significant-first within each byte. Full signed
+16-bit inputs permit up to 33 bits per symbol, and no destination-capacity
+check was observed. The matching decoder's sign-extend/shift mapping gives
+exact arithmetic round-trip only for `d` in `[-16384,16383]`; local
+exhaustive arithmetic checks found 32,768 mismatches outside that interval.
+This does not prove that texture predictors constrain residuals to that range
+or that this writer produces their residuals.
+
+No direct callers or literal pointers to the writer were found in the bounded
+pass. The known texture call at raw `0xEA05DF` reaches `0xE993B0`, which calls
+indirect thunk `0x15D2614` at `0xE9942E`; resolving that target is the next
+bounded step before asserting an encoder-to-predictor link. The writer's
+destination capacity and broader serialization contract remain unresolved.

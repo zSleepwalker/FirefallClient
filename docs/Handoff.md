@@ -199,90 +199,23 @@ route follow-up.
 
 ## Latest continuation navigation (November 4)
 
-The [verified import and receiver mappings](Handoff-Archive-05.md#november-4-continuation-verified-import-and-receiver-mappings)
-and subsequent sections supersede earlier dynamic-import assumptions,
-PrivateDialog receiver identification, AES "block-size" interpretation,
-and tracker `+0x20` uncertainty. Active-sample identity and raw/VA mapping
-are recorded there; do not merge evidence from `.original` without comparison.
+Use the topic documents for evidence and the current coverage tracker/evidence
+ledger to select the next bounded audit unit. Verify the pinned active sample
+before reusing raw/VA anchors; do not merge `.original` evidence without a
+comparison.
 
-Application shutdown's service-cell dispatch now reaches the concrete console
-file-close path. Current continuation is the UI shader-source `slBlob`
-lifecycle: read gates/tails, capacity reuse, preservation copy, pooled/nonpool
-allocation and release, and wrapper copy/destruction have captured code and
-immutable PE anchors. See the latest appended sections for corrections and
-active assignments. Singleton teardown and source-initialization copy are
-complete; current active scopes are tagged-pool replenishment and adjacent
-drain identity. Callback publication and composite container semantic identity remain
-parked. UI lifecycle, arithmetic/import regressions, and immutable backing-slot
-projection code/checks are committed. Tagged-pool replenishment now also has a composed projection
-through its initial loop gate and at most one entered iteration's repeat
-decision; it reuses the bounded stage projections and does not model a whole
-loop. Its focused checks run with
-`dotnet run --project src\Startup\Checks\Startup.Checks.csproj -- --shader-pool-replenishment`;
-the epilogue bytes at raw `0x12CE1F5` are additionally pinned in
-`StartupBinaryEvidence`. No runtime behavior, allocator/push effects, later
-iterations, or termination are established. The active handoff remains static
-and IDA-backed, not REA Evidence: the REA IDA provider is still
-unavailable/unconfigured, and no configuration was changed.
-On November 14, the reconfigured REA MCP reported Ghidra 12.2 available and
-opened the SHA-matched PE, but its first function query timed out after 330
-seconds. A retry with a 1,200-second runtime startup limit reported Java heap
-space exhaustion. A separate REA CLI attempt with a process-local 6G requested
-heap and 1,200-second startup limit also timed out; its effective heap maximum
-was not reported. Neither attempt produced function Evidence. The CLI did not
-reuse the MCP session; no persistent configuration or binary was changed.
-The separate helper at raw `0x12CC2B0` now has a distinct projection and full
-`0x31`-byte sample anchor; its owner/vtable identity remains unresolved, and
-the prior bounded scans found no direct pointer/caller binding. Do not broaden
-that search without new evidence. A temporary REA 6.9.0 native-provider probe
-reached the active IDA MCP but failed result normalization (`asm.lines` shape
-and missing `ok` field); its partial Evidence is not complete. Direct IDA
-disassembly and byte reads corroborate the helper. The resident REA MCP still
-reports the IDA provider as unconfigured; no persistent REA registration was
-changed.
-The traceback fallback's state-0 unwind map is decoded and has no restore action.
-VM-frame insertion/removal is a bounded unresolved stop, not an ongoing scan.
-Normal native CRT return selects `exit(status)`.
-Exit registration and its logger cleanup predicate are resolved.
-Generic wrapper field `+8` is a duplicated diagnostic label:
-MSVCR120.dll!_strdup/free; the earlier constructor candidate is another destructor.
-Logger unwind binding is now composed
-from the recorded guard initialization and exact EH action. Assertion interception is a bounded
-unresolved stop. Mode-16 fixed scatter and normal
-buffer release are resolved.
-Shutdown-request callers
-and texture writer dispatch/serialization are bounded unresolved stops,
-not ongoing broad scans.
-Descriptor `+0x24/+0x28` are structure pointers, both nonnull on normal
-startup, not boolean configuration fields.
-Replay timing callback `0x65C1F0` is bound through the object's vtable `+8`.
-App `+0xB78` is a one-iteration timing override, not a stop flag.
-The worker's queue-work guard and normal null write-prefix override are resolved.
-The normal application startup descriptor explicitly enables shutdown autosave;
-constructor allocation/readiness and conditional shutdown-export trigger are resolved.
-Local bind port and remote-peer
-endpoint are distinguished; SavedLanguage qualifies for settings.con export,
-but automatic persistence remains conditional on the documented shutdown path.
-Endpoint matching and language selector default/setter/availability are resolved. Reader nonnull `+4`
-attachment and localization row ordering are unresolved bounded stops,
-not ongoing broad scans. Reset sample
-identity is confirmed and the exact triples clear before holder destruction.
-Publication owner identity/consumers remain unresolved; the constructor's reciprocal link
-is distinct. Arming
-`0xBDFD80` forwards no request bytes to its concrete diagnostic-only target;
-the loader's success/reset callback order is resolved.
-Case-0 destination replacement, borrowed metadata ownership,
-outer discriminator framing, type-1 byte copying, metadata-binding hashes,
-and localization missing-ID/language fallback are resolved. ManagedUDP packet byte snapshots and provider identity
-`tfGlobalizationManager` are resolved. Inspected closing-state maintenance
-has no independent timeout; sentinel producers, localization accessor,
-field assignment, and service allocation are resolved in bounded scope.
-IOCP stop observation,
-keyed-close ownership, and extension format-operand mapping are now
-resolved in the later sections. Completed traces distinguish GUI logout event 83
-from application HTTP drain, readiness from manager admission, and returned
-VM-stack cleanup from the earlier partial-parse callable-selection effect.
-All remain static evidence, not observed runtime behavior.
+The only next shader-pool check retained here is adjacent drain identity in
+`docs/StartupShaderPools.md`; callback publication ownership and
+composite-container semantic identity remain parked. Its replenishment
+projection and focused check are documented there; a passing static
+projection does not establish allocator/push effects, ownership, termination,
+or later iterations. Keep assertion interception and VM-frame insertion/removal
+in `docs/CrashHandler.md`, shutdown-request callers and ReplayReader `+4`
+publication ownership in `docs/MatrixConnectionTransport.md`, texture-writer
+linkage in `docs/TexturePayloadDecoder.md`, and localization row ordering in
+`docs/LoginNetwork.md` as bounded unresolved stops. Do not resume broad scans
+without new evidence. All findings remain static, not observed runtime
+behavior.
 
 ## ClientApi timer active-target cross-check
 

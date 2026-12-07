@@ -195,6 +195,15 @@ constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
 under application-object gates, then tail-call auto-login if the nested
 `+0x34` byte is zero. The application DWORD at `+0xA4C` is a distinct
 field. The bounded writer search does not exclude other or indirect writes.
+At raw `0x63DE10`, the gate returns unless Login byte `+0xA4C` is zero,
+App byte `+0xA45` is nonzero and App DWORD `+0xA4C` is nonzero. After
+setting the Login byte, it reads the `+0x34` byte of the object at Login
+`+0x24` under its critical section; a nonzero byte returns, while zero
+tail-jumps to raw `0x63DE80`. Neither local exit clears the Login byte.
+The object pointer has no local null check. The constructor calls this
+gate at raw `0x636AB0`; raw `0x63B537` is another direct tail jump, after
+logging branches which all continue to the gate. Indirect callers and
+runtime ordering remain unknown.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by

@@ -51,7 +51,41 @@ The PE entry RVA `0x136B9B0` translates to **raw file offset `0x136ADB0`** using
 
 The entry thunk at `0x136ADB0` calls `0x136B4A4` to initialize the MSVC security cookie (with a corresponding inverted cookie), then jumps to `0x136ADBA`. The latter acquires the CRT startup lock via thread identity and interlocked compare/exchange, runs initializer ranges, then conditionally makes an indirect call through the pointer at VA `0x1F1B478`. Its identity and source remain unverified; the PE TLS callback directory is absent, so this is not established as a loader TLS callback. A hash-verified read-only PE-header parse places the pointer in the final four bytes of the writable `.data` virtual range, beyond its raw-backed bytes. The CRT's `__IsNonwritableInCurrentImage` helper returns true only for a section without the write characteristic; for this address the guard is false under the image's section map, so the indirect call condition is not satisfied in the normal mapping. The slot's lack of raw backing is consistent with zero-filled virtual data, not evidence of a runtime value or initializer. Ghidra pseudocode and helper evidence are recorded in `docs/Handoff.md` and the session evidence ledger. The thunk then skips the executable name and whitespace in the command line (respecting quotes), calls the application's entry through `0x2E9630`, and follows the CRT exit/cleanup path. The raw-image decompilation misleadingly labels the passed `0x400000` **image base** as a function; it is not a call into the `MZ` header.
 
+For the standalone native path, the zero-valued CRT exit-mode word at VA
+`0x1E36618` (raw `0x1A34A18`) selects `exit(EAX)` at raw `0x136AEE4`.
+The bounded reference pass found no in-image writer, so this is not an
+unconditional claim against external modification. Exit registration decodes
+the first global with `KERNEL32!DecodePointer` at raw `0x136B595` and compares
+it with `-1`; that sentinel forwards `[ebp+8]` to `MSVCR120!_onexit` at raw
+`0x136B5A8` / IAT VA `0x1AC479C`. The non-sentinel path calls
+`MSVCR120!__dllonexit` via IAT VA `0x1AC47A0` with the encoded callback and
+addresses of the decoded globals, then re-encodes and stores the updated pair.
+This identifies the client-side forwarding path, not CRT internals or callback
+execution order. The logger cleanup at raw `0x16C17D0` calls the assertion
+reporter only when logger depth VA `0x1F11444` is nonzero, then passes critical
+section VA `0x1F11414` to `KERNEL32!DeleteCriticalSection` (IAT VA
+`0x1AC4274`). An assertion that does not continue can still prevent that
+straight-line cleanup.
+
 The CRT adapter's `0x2E9630` thunk calls application bootstrap `0x2EAE70`. The latter sets up module/base paths (nearby literal strings include `bin`, `system`, `../..`), logging and platform hooks; it initializes the application object via `0x3063D0`, logs `tfApplication::Initialize() failed` on a false return, calls the main run loop at `0x3098C0` on success, and performs application shutdown at `0x3095D0`. The run loop repeatedly updates services and computes a frame/timing value until its quit flag is set.
+
+Application shutdown raw `0x309804` calls service-cell dispatch `0x10D8E30`.
+The service's virtual `+4` reaches raw `0xE553F0`; its normal path calls
+console slot `+8` at `0xE55541`, which reaches console deinit `0xE5EF20`.
+That routine calls console slot `+0xD0` at `0xE5EF68`, reaching raw
+`0xE5EEE0`; it conditionally closes FILE globals at VAs `0x1E49A18` and
+`0x1E49A14` through `fclose` (IAT VA `0x1AC49A8`) and clears each global.
+This synchronous close precedes the later application container drain at raw
+`0x309883`. It establishes the inspected call order, not whether the handles
+remain null after subsequent work or whether every shutdown reaches the path.
+
+The diagnostic thread wrapper initializer at raw `0x12BFE00` duplicates
+argument `a2` into `this+8` through `MSVCR120!_strdup` (IAT VA `0x1AC493C`);
+join helper `0x12BFF70` uses it for timeout/error logging. Destructor
+`0x1309900` conditionally waits 10,000 ms and frees the duplicate through
+`MSVCR120!free` (IAT VA `0x1AC4940`). The field is a diagnostic label, not a
+thread handle or worker data. A previously considered constructor candidate
+was independently identified as another destructor and is not this initializer.
 
 The per-frame call at `0x30D850` (`Client_ApplyPendingAppModes`) drains a pending app-mode queue, shuts down the previous mode, constructs and initializes the next, then records the active mode and transition timestamp. Its dispatch maps three observed values: mode `1` allocates `0xA58` bytes and calls `AppMode_Login_Ctor` (`0x6365B0`); mode `2` allocates `0x2904` bytes and calls `AppMode_World_Ctor` (`0x64AE40`); mode `3` allocates `0x1368` bytes and calls `AppMode_LookingGlass_Ctor` (`0x65A190`). Mode 1's identity is independently supported by the failure text at raw `0x173FF34`, `Failed to initialize AppMode_Login`.
 

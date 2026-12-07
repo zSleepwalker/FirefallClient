@@ -32,9 +32,51 @@ on the already-prefixed path bypasses root-list searching, not prefixing.
 `Development.InstallDir` instead expands `%INSTALLDIR%` in virtual-texture
 locations; their index files use `_idx` and data files decimal level suffixes.
 No actual file writes were performed during this investigation.
-Provider lookup, six language-field offsets, English fallback, table reset,
-and unresolved row-order origin are recorded with exact addresses in the
-handoff rather than inferred from configuration names.
+
+The provider global at VA `0x1E00100` is wrapper VA `0x1E000F0 + 0x10`;
+assignment raw `0x312799` / VA `0x713399` stores the `0x24`-byte
+`tfGlobalizationManager` there. Constructor raw `0x38FC50` (VA `0x790850`)
+installs its RTTI-identified vtable. Slot zero targets raw `0x3906F0` and
+leads through `0x3909C0` to lookup `0x6A8AB0`.
+Primary localization lookup `0x6A6B00` searches records at VA `0x1E55E48`,
+count VA `0x1E55E4C`, stride `0x1C`, using the unsigned key at record `+0x18`.
+Optional remapping uses pointer/count VAs `0x1E55DD8/0x1E55DDC` only when the
+flag low byte is zero; each 8-byte record contains the original ID at `+4`
+and replacement ID at `+0`. No match preserves the original ID.
+
+Manager `+4` supplies the selector at raw `0x3909D9`. The table at VA
+`0x1DE0868` maps selectors `0..5` to `en/ko/de/fr/zh/ru`, respectively, and
+text-pointer offsets `+0x10/+0xC/+0/+4/+0x14/+8`. Null or empty selected text
+falls back to English at raw `0x6A8C6F..0x6A8C84`; out-of-range selectors also
+select English. A missing ID sets `*out=0` and returns false; a found record
+returns true even when its English fallback is null/empty. The numeric setter
+accepts only values `<=5` that pass availability checks (English, German,
+French, Chinese; Korean is unavailable, Russian requires
+`Globalization.RussianEnabled`, default false). The case-sensitive string
+mapper at `0x10DB480` maps unknown strings to English before validation, while
+invalid numeric selectors leave state unchanged. `Config.ForceLanguage` is
+read at raw `0x307153`; its presence selects the string setter, otherwise the
+numeric config value is used only when `<=5`.
+
+The active sample identity was rechecked after a prior hash transcription
+error; its SHA-256 is
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+Reset routine raw `0x330300` directly zeros
+both localization/remap pointer-context-count triples before holder
+destruction on inspected normal paths:
+
+| Triple (context/rows/count VAs) | Rows clear | Context clear | Count clear |
+|---|---:|---:|---:|
+| Remap, VAs `0x1E55DD4/0x1E55DD8/0x1E55DDC` | `0x330346` | `0x330350` | `0x33035A` |
+| Primary, VAs `0x1E55E44/0x1E55E48/0x1E55E4C` | `0x330495` | `0x33049F` | `0x3304A9` |
+
+The reset is reached indirectly through table raw `0x186097C`, slot `+8`
+(bytes `00 0F 73 00`), which resolves to VA `0x730F00` / raw `0x330300`;
+raw `0x1312065` calls that slot. Success callback `0x32C070` later rebinds the
+triples. Exception and concurrent-reader behavior remain unestablished.
+Helper `0x6AA040` assumes primary rows sorted by unsigned key `+0x18` with
+stride `0x1C`; it neither sorts nor validates them. Row construction and the
+ordering contract remain unresolved.
 
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
