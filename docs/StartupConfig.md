@@ -384,7 +384,9 @@ downloader `0x386D90` to `0x3865C0`.
   length at least 5 for `File-` or 6 for `Asset-`, then calls the statically
   imported `MSVCR120!strncmp` (IAT VA `0x1AC4894`) for that prefix at raw
   `0x4125CA–0x4125F8` and `0x41263C–0x41266E`. The prefix-only keys pass
-  these local gates; this alone does not establish their downstream handling.
+  these local gates; the constructor formats `MD5-File-` and `MD5-Asset-`
+  for their respective lookups. Each branch proceeds to its builder even if
+  the optional digest is absent; the final paths remain unresolved.
 
 ### Interpreted
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.
