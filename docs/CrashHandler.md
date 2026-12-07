@@ -19,7 +19,32 @@ Addresses: file offsets (IDB addresses) unless marked VA. .text VA=raw+0x400C00,
 - Callers/registration of the two dump writers and of hook `dword_1E4B09C`.
 - The in-process stream writer's broader lifecycle remains unresolved; companion-side metadata names are independently traced in [CompanionBinaryConnections](CompanionBinaryConnections.md). Import slot VA `0x1AC41B0` is verified as KERNEL32!RaiseException in the immutable original PE, not an assumed function-pointer type.
 - Why WinMain installs with filter NULL remains unresolved. Calls through computed pointers or runtime changes to the filter are not ruled out by the static import-reference inventory below.
-- Which condition adds each RedHanded argument; `last_crash.log` consumer (0xE5D04F) not analyzed.
+- Which condition adds each RedHanded argument; downstream ownership and actual use of the `last_crash.log` path remain unresolved.
+
+## Crash-log path setup (static)
+
+Raw `0xE5D04E` pushes VA `0x1BE04A8`, which maps to `.rdata` raw
+`0x17DF0A8` and contains `last_crash.log`; `0xE5D04F` is an operand byte,
+not the instruction start. The value passes through raw `0x2ED250` and
+`0x12BBEC0`; a non-sentinel result can replace a field at `this+0x1C`.
+A later bounded path in that routine
+checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
+returns true only on successful `_wstat64i32` with the tested `0x4000`
+mode bit clear. If the first check is false, this rotation path skips to
+cleanup. If both are true, it calls the `_wunlink` wrapper on the `+0x1C`
+and `+0x14` paths, then the `_wrename` wrapper from `+0x10` to `+0x1C`.
+If the second check is false, it obtains metadata for `+0x10`, constructs
+a timestamped name, and calls the rename wrapper. The caller does not test
+the unlink or rename results. These are conditional static operations, not
+proof that files are rotated successfully.
+
+A separate routine at raw `0xE5EA00` opens object fields `+0x14` and
+`+0x10` for writing and `+0x0C` for reading and later writing. The read path
+uses `fgets` with a `0x400`-byte buffer; its null result is not distinguished
+as EOF versus error in the examined path. The file wrapper converts UTF-8
+and invokes `_wfopen`, without checking conversion results. An association
+between this routine's object and the `last_crash.log` setup has not been
+established; static adjacency and similar fields do not prove one.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
