@@ -387,6 +387,21 @@ downloader `0x386D90` to `0x3865C0`.
   these local gates; the constructor formats `MD5-File-` and `MD5-Asset-`
   for their respective lookups. Each branch proceeds to its builder even if
   the optional digest is absent; the final paths remain unresolved.
+- A pinned-image instruction trace supersedes the earlier uncertainty about
+  child `+0x3C` provenance. In `0x410F60`, the receiver is the parent record
+  and the explicit argument is the builder's temporary. It normalizes the
+  temporary text, formats its byte `+8` with `%u`, and calls `0x12BBEC0`
+  with parent `+0x0C` and that formatted text; the result goes to temporary
+  `+0x28`. A second call composes that result with the temporary text and
+  stores the output at temporary `+0x2C` (`0x410F92–0x4110D2`).
+  `0x411150` inserts or updates a child before temporary cleanup. Both the
+  new-node copy and existing-node assignment preserve temporary `+0x2C` at
+  node `+0x3C`, where `0x4116E6` reads it for the stat check. The File
+  builder copies the configured value into the temporary text; the Asset
+  builder formats text from its arguments. The join helper has conditional
+  absolute/colon and separator handling, so the exact effective path depends
+  on the values and helper branches. Runtime configuration and stat results
+  remain unknown.
 
 ### Interpreted
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.
