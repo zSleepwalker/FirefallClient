@@ -121,6 +121,11 @@ null, links the node on the active list, and sets its `+4` flag. Its slot
 `+8` can later clear the instance cell without clearing that flag. Thus the
 factory walk does not guarantee a nonnull receiver at a later dispatch;
 exceptions and runtime ordering remain unknown.
+If that cell remains null on the later startup helper path, raw `0x10D8C79`
+loads it into `ECX` and `0x10D8C7B` dereferences it without a null check.
+The preceding `0x10D8C56` check concerns a separate stack-local argument,
+not the receiver. Intervening helper effects and runtime exception handling
+remain unobserved, so this is a conditional null-dereference path.
 The inspected post-initialization run loop and shutdown
 dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
 do not establish a receiver-verified slot-zero dispatch.

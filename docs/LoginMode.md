@@ -551,7 +551,8 @@ Lua argument to empty shared text through `0x2FCC90`, then passes it to
 prefers a nonempty Login `+0xA20` URL over `Development/MatrixOverride`; either
 nonempty value replaces the Lua argument. `LoginMatrixDestinationSelection.cs`
 models that source precedence. If all three are empty, the validator allows
-the empty-destination branch when the connection state is below 2 and calls
+the empty-destination branch when the connection object exists and its state
+is below 2, and calls
 `MatrixConnection_BeginConnection` (`0x494CA0`) on the Login-owned object at
 `Login+0x1C`, without host/port validation for an absent URL. This reaches the
 state-2 oracle-ticket path described in

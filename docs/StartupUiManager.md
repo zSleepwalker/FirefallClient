@@ -213,3 +213,11 @@ absent. The historical tracker snapshot reported 999 unchecked and 271
 partial units; those counts are not current. Use the current tracker in
 `docs\Handoff.md` for present coverage. The offline projections documented
 here still do not establish native runtime effects.
+
+## Remaining UI payload audit follow-up
+
+Coordinator verification of the remaining partial UI payload claims is still
+needed. Callback mutation, lifetime, runtime effects, and field/dynamic-type
+ownership remain unresolved; the static traversal and projection evidence
+above does not settle them. Use the current tracker and evidence ledger to
+choose the next audit unit.

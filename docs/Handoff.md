@@ -155,11 +155,12 @@ reconciling partial units before unchecked ones.
 
 ## Agent audit relay: Startup UI manager and shader pool reset
 
-Source-level findings and evidence are retained in:
-- `docs/StartupUiManager.md` — initializer, pointer adjustment, old-pair nested traversal, payload gates, append/growth chain, and unresolved field/dynamic-type ownership.
-- `docs/StartupShaderPools.md` — destructor/helper evidence, conflicting static return indicators, and allocator/callback/ownership caveats.
-
-Continue coordinator verification of the remaining partial UI payload claims, then use the current coverage tracker and evidence ledger to select the next incomplete audit unit. Keep callback mutation/lifetime/runtime behavior and shader allocator/reporter behavior, callback effects, memory validity, ownership, thread safety, and loop termination unresolved unless further evidence settles them. The coordinator owns tracker regeneration; do not infer runtime outcomes from static evidence.
+UI lifecycle, payload claims, and the coordinator-verification follow-up are in
+`docs\StartupUiManager.md`; shader destructor/helper evidence and allocator,
+callback, and ownership limits are in `docs\StartupShaderPools.md`. Use the
+current tracker and evidence ledger to select the next incomplete audit unit.
+The coordinator owns tracker regeneration; do not infer runtime outcomes from
+static evidence.
 
 ## ClientApi round 25: signature header key
 
