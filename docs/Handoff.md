@@ -1575,8 +1575,9 @@ selection and unrelated addressing forms remain unobserved.
 
 For mode-zero BL rotations with a direct immediate count, a separate
 pinned-image gate pass confirms the `C0` candidate and the trailing `D0`
-candidate only for count one. The CL path and runtime selection are outside
-that pass.
+candidate only for count one. A follow-up confirms the CL-count path's
+singleton `D2` candidate; preparatory MOV selection and runtime results
+remain unobserved.
 
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
