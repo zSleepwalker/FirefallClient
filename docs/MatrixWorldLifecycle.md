@@ -340,8 +340,9 @@ for name-keyed registries (only direct string refs were searched).
   `ecx` set to, that global finds exactly one real init call: raw `0xE53C72`
   (`mov eax,[0x1DFE970]; mov ecx,0x1DFE970; ... call [eax+0x34]` with six pushes;
   `0xED1650` ends `retn 0x18`). It is inside `0xE53AC0`, whose only direct
-  caller is `0xE550D5` (in `0xE54BF0`, after `0xE546F0` returns true). Its next
-  step calls getter `+0x3C` and slot `+0x13C` on the result. Other `+0x34/+0x38`
+  caller is `0xE550D5` (in `0xE54BF0`, directly when `this+0xC0` is zero or
+  after `0xE546F0` returns true otherwise). Its next step conditionally calls
+  getter `+0x3C` and slot `+0x13C` on the result. Other `+0x34/+0x38`
   hits are on objects returned by getter `+0x48`/`+0x3C`/`+0x44` or on
   unrelated objects, not on oRenderSystem.
 - **Observed.** No direct `call [reg+0x38]` on oRenderSystem exists in any
