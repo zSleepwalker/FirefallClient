@@ -1573,6 +1573,11 @@ bytes and order match the managed templates. Two initial gate-rejection
 claims were corrected after inspecting alternate kind-4 paths; runtime
 selection and unrelated addressing forms remain unobserved.
 
+For mode-zero BL rotations with a direct immediate count, a separate
+pinned-image gate pass confirms the `C0` candidate and the trailing `D0`
+candidate only for count one. The CL path and runtime selection are outside
+that pass.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of

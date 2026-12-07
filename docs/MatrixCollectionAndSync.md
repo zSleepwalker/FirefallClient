@@ -516,7 +516,9 @@ byte ROL/ROR alternatives. BL unary has one FE candidate; EBX has compact
 43/4B followed by FFC3/FFCB. Immediate byte rotations use C0C3/C0CB
 plus the captured count byte. Count1 adds D0C3/D0CB **after** that candidate;
 CL rotations use D2C3/D2CB. Counts are not normalized modulo8 in the
-emitted data. `NativeGeneratedImmediateMoveTemplates` saves ordinary
+emitted data. An independent pinned-image gate pass confirms the BL
+immediate candidate order for initialized mode0; it did not audit the CL
+path. `NativeGeneratedImmediateMoveTemplates` saves ordinary
 mode0 register MOV preparation: B0+index/imm8 then C6/ModRM/imm8;
 B8+index/imm32 then C7/ModRM/imm32, preserving native table order.
 The captured table pointer is encoded as a DWORD, never obtained from the
