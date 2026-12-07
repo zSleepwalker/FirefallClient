@@ -66,6 +66,23 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   its EAX low DWORD to `0xBC1680`; the parsed low DWORD is passed in EDX.
   At `0xBC16C2` the updater subtracts the former from the latter. The live
   import binding, actual timestamps, and path execution remain unobserved.
+- The pinned parser returns `EDX:EAX = -1` for null/empty input, fewer or
+  more than eight scanned conversions, or a final token whose first byte is
+  not `G` or third byte is not `T` (`0xBCB5B0–0xBCB634`). The middle byte
+  is not a rejection test: `0xBCB638–0xBCB648` writes 1 to the `tm` flag at
+  `+0x20` if it is `D`, otherwise 0. `GMT` therefore passes this local gate;
+  other middle bytes can also pass. The parsed weekday is not subsequently
+  checked, and an unrecognized month reaches `_mkgmtime64` with the
+  zero-initialized month field still zero. The bounded body contains no
+  explicit numeric range check before that call and returns its result
+  directly. CRT validation, normalization, live imports, and observed server
+  inputs remain unknown.
+- At `0xBC3307–0xBC3345`, the pinned worker initializes and searches for
+  literal `date` in the response tree. The search helpers `0x3104D0` and
+  `0x316840` use case-sensitive bytewise comparisons. A sentinel result,
+  null value, or empty value skips the parser at `0xBC3350–0xBC335F`.
+  This lookup alone does not establish whether differently cased header
+  names are normalized before insertion.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
