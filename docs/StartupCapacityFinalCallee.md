@@ -109,7 +109,10 @@ from the clean capacity branch at `12C9441`, retaining independent exit reads
 and opaque-call outputs. Any supplied optional exit capture on another route
 is marked unreached, including an otherwise empty capture.
 `CapacityFinalCalleeDescriptorReloadProjection` distinguishes the scaled
-LEA address and frame write from subsequent independent frame reloads.
+LEA address and frame write from separately captured frame reloads. The
+projection does not enforce that a later `[EBP-0x10]` read equals the
+preceding write; without intervening external writes or exceptional effects,
+the native instructions require that equality.
 `CapacityFinalCalleeFrameMaskUpdateProjection` captures the variable-count
 shift with the x86 low-five-bit count, 32-bit complement, and fresh global
 AND read/write without reusing earlier frame or register values. Its global
