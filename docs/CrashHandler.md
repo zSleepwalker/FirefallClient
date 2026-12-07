@@ -117,6 +117,13 @@ In a bounded scan of the 75 candidate table entries at VA `0x1C77EA8`
 consumer of `+0x1C` was proven beyond the setup/rotation routine. This
 does not exclude aliases, helper-mediated accesses, or a different runtime
 vtable.
+The same candidate table's slot `+8` points to raw `0xE5EF20`, which uses
+its receiver's `+0x18` to form a `"*"`-prefixed wildcard and searches under
+receiver `+8`. On a later gated path it joins a returned filename to that
+base and calls `_wunlink` at raw `0xE5F4EE`. The inspected branch checks
+filename length and time-related values, but exact retention semantics and
+filesystem outcomes remain unproven. Setup and this candidate method are
+not proven to operate on the same runtime receiver.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
