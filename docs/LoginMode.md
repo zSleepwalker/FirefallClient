@@ -213,6 +213,14 @@ returns true without testing that builder's result. The return therefore
 does not prove request acceptance or successful login; the response-retry
 caller ignores it. Provider and request-manager side effects and runtime
 selection remain unknown.
+Provider errors can reach raw `0x63E1E0`, which may select replacement text
+and calls App raw `0x30BEF0` with a nonnull selected-or-empty pointer and
+zero as its second argument. On normal return, that path forwards the text
+to the conditional logger and App `+4` string helper, skips the `App+8`
+store, then invokes raw `0x30BFE0` with `"login"`. When the global guard is
+clear, the latter calls raw `0x48E8B0` with `"shutdown"`, `"login"`, and
+App `+4` text, then sets global byte VA `0x1E4B0B0`. Indirect calls,
+non-returning assertions, runtime values and external effects are unknown.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by

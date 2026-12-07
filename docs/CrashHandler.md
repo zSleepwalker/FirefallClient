@@ -87,7 +87,9 @@ The fallback formats `%02d%02d%02d%02d%02d%s` using the local-time year
 remainder modulo 100, month plus one, day, hour, minute and second, followed
 by receiver `+0x18` or empty text. It joins that leaf with receiver `+8`
 before the rename. `_vsnprintf`'s return is unchecked; the stat result's
-exact member identity and runtime values remain unproven.
+qword comes from buffer `+0x28`. Mapping that qword to `st_mtime` is an
+ABI inference, not verified against an MSVCR120 header; runtime values
+remain unknown.
 
 The setup routine calls virtual slot `+0xCC` on the same object at raw
 `0xE5D2CB`. If its vtable is VA `0x1C77EA8` (raw `0x1876AA8`), that slot
