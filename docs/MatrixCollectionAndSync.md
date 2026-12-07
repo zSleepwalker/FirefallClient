@@ -403,7 +403,9 @@ closing bytes are `5F 5E 5B 5A 59 58 C9 C2 08 00`.
 The two MOV EBP,ESP alternatives retain static table order (variants1/3
 of operation26); other initial boundary steps each match one template.
 An independent static gate pass confirms the first PUSH and MOV candidates
-and their order for initialized mode0; other steps are outside that pass.
+and their order for initialized mode0; other opening steps are outside that
+pass. A further pass confirms all closing POP, LEAVE and RET gates and
+bytes for that initialized path; no runtime output was observed.
 This preserves registers, loads EAX/EDX from stack offsets8/12, and returns
 while removing8 argument bytes. Argument semantic types remain unproven.
 Candidate construction precedes the selector's single UInt32 draw, even

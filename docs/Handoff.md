@@ -1556,6 +1556,11 @@ The agent corrected its initial gate-rejection claim after rechecking the
 alternate kind-4 code range; the result assumes the initialized mode-zero
 provider and registry, not observed runtime selection.
 
+The same pinned-image pass traced all mode-zero closing operations: six
+explicit POP records each admit one candidate, followed by singleton LEAVE
+and immediate RET candidates, yielding `5F 5E 5B 5A 59 58 C9 C2 08 00`.
+The alternate mode and runtime state remain unobserved.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
