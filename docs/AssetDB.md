@@ -120,6 +120,16 @@
   `ev_9df0da164f1852e5ae566f00f53bb60c7542c0a5ffe4c95516b79416ee4e4b46`,
   `ev_3fc26a3c2e3a8d2964d71dd7e53a29848707f6f2794cc90d00b4632f94e60081`,
   `ev_4dd685f743fcc5778de925e1b8298b282a5b16e634f4b6dabfc28e0825150b62`.
+- An independent IDA decompilation of the pinned active sample
+  (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+  confirms raw `0x1318080` calls normalizer `0x1317AD0`, inserts through
+  manager `this[4]` (`+16`), and increments `this[5]` (`+20`). Wrapper
+  `0x38D2B0` passes global `0x1DFFF5C` as the manager. Loader `0x38B310`
+  calls the wrapper directly at `0x38B4DD`, `0x38B7A4`, `0x38B9C0`, and
+  `0x38BA3A`; it clears the ordinary `+8` and AssetDB `+16` lists under the
+  `+24` lock. This bounded call-site result does not exclude indirect routes
+  or additional writers. `0x1DFFF5C` is a PE VA data operand, not an IDA-flat
+  code offset; see `BinaryLayout.md` for address mapping.
 - This corroborates the `AssetPath`-to-AssetDB-list route only. It does not
   show `FilePaths` populating the ordinary list, establish runtime list
   contents, or resolve the on-disk format. Ghidra pseudocode and caller
