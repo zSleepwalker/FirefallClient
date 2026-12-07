@@ -184,6 +184,9 @@ selects `JSObject::InvokeAsync` (IAT VA `0x1AC4EEC`) when nonzero and
 value is used for the `Javascript function returned: %s` diagnostic; the
 successful Lua binding returns zero values. Diagnostics include the missing-function and unavailable-
 object formats at VAs `0x1BD49A8` and `0x1BD4A10`.
+The missing-object and missing-method branches skip both invocation calls,
+but their diagnostics are conditional. A null `this+0x20` exits before
+resolution without emitting the unavailable-object diagnostic in this routine.
 
 `LoadUrl` at raw `0xCCABA0` accepts a string directly or converts a numeric
 Lua value to text. After validating the frame, it checks the associated object
