@@ -106,13 +106,16 @@ previously identified `uiWebFrameInternal_17` vtable and contains raw
 `JSObject::SetCustomMethod` (IAT VA `0x1AC4EE0`) with the supplied name and
 trailing argument `0`, gated by successful bridge setup. This agrees with the
 registration path; the dynamic vptr assignment for the particular
-`this+0x41C` field was not independently located.
+`this+0x41C` field was not independently located. The Lua map entry is stored
+before the virtual call, so that store alone does not establish successful
+JavaScript custom-method registration.
 
 On queue consumption, the selected map entry supplies the registered Lua
 state and callback reference. The consumer converts each JavaScript argument
 to the Lua-side value representation through raw `0xCBBE00`, then dispatches
-the registered Lua callback through adapter `0x1029540` inside wrapper
-`0xCD6C10`. The `JSValue` retained at record offset `+4` is instead the
+the registered Lua callback through a target at PE VA `0x1029540` (raw
+`0xC25940`) inside wrapper `0xCD6C10`. Its adapter role is inferred and its
+independent semantics remain unresolved. The `JSValue` retained at record offset `+4` is instead the
 optional trailing JavaScript continuation separated by the method handler.
 If it is undefined, tested through imported `JSValue::IsUndefined` (IAT VA
 `0x1AC4EE8`), only that continuation is skipped; the mapped Lua callback
