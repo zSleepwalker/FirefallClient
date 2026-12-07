@@ -1601,6 +1601,11 @@ For mode-zero rotate-count preparation, a pinned-image pass confirms
 the two ordered immediate MOV candidates for CL and ECX. It does not
 establish which candidate is selected at runtime.
 
+A second MOV pass confirms mode-zero table-preparation candidates for
+ESI and EDI, with ESI prepared only for scaled addressing. The EDI
+descriptor's high DWORD is sign-extended but its width-32 emission uses
+only the low DWORD.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
