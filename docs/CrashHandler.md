@@ -47,6 +47,11 @@ sets and normalizes base-path cache VA `0x1E66C54`, composes it with
 `0x1E66CBC`. A direct caller at raw `0x1317A9A` supplies a path or empty
 fallback. Other writers, call order and effective runtime values remain
 unresolved.
+Before composing `console.log`, normalizer `0x12BBBF0` replaces `/` with
+`\`, appends a trailing `\` if absent, and forwards the result to
+`0x12BA130`; the caller does not test its result. An empty input to
+`0x12BBC60` returns before modifying the cache or calling this normalizer.
+Allocation, directory-creation results and actual paths remain unknown.
 In one traced caller chain, raw `0x10D8A40` selects a nonempty descriptor
 `+0x18` string or `localassets` and passes it to `0x1317970`. That routine
 returns on empty input; otherwise it stores either the input containing
