@@ -135,6 +135,13 @@
   concrete contents remain unestablished; the append at `0x38B4E9` instead
   follows an AssetDB add and targets the second vector. Runtime results remain
   unknown.
+- A bounded whole-file scan for the little-endian bytes of global PE VA
+  `0x1DFFFD4` found eight occurrences. Decoding the corresponding code sites
+  found reconfigure calls at `0x306D77`, `0x386756` and `0x9B301A`, getters
+  at `0x2FD930` and `0x310D60`, other method calls at `0xAB7135` and
+  `0xAB79AF`, and a zero store to the global pointer at `0x31C654`.
+  This scan does not identify the object's constructor or first-vector writer:
+  addresses may be obtained indirectly or through a base-plus-offset access.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
