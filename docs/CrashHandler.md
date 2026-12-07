@@ -69,6 +69,13 @@ If the second check is false, it obtains metadata for `+0x10`, constructs
 a timestamped name, and calls the rename wrapper. The caller does not test
 the unlink or rename results. These are conditional static operations, not
 proof that files are rotated successfully.
+On the two-checks-true branch, null fields are substituted with empty text.
+The unlink wrapper raw `0x12B76A0` reports success when `_wunlink` returns
+zero and calls an assertion helper for nonzero results other than `-1`.
+On normal return, the setup caller does not test its result. The rename
+wrapper raw `0x12B7610` passes converted `+0x10` and `+0x1C` as source and
+destination to `_wrename`, respectively; conversion and caller-side result
+checks were not observed.
 
 On the fallback branch, raw `0x12B7730` returns zero if `_wstat64` fails;
 the caller passes the resulting 64-bit value to `_localtime64` and dereferences
