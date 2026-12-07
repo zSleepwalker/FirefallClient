@@ -572,6 +572,18 @@ ordering contract remain unresolved.
   not establish when handed-off work executes relative to the reset.
   CompanionTools checks the retry branches, helper, flag and counter stores,
   default, power function/constants, deadline stores, and final reset path.
+- At `0xBC3612`, the handoff receiver is the queue pointer loaded from worker
+  `+0`; the request is its argument. Ghidra 12.2 and independent instruction
+  decoding show `0x12CE310` increments queue `+0x10`, allocates a new node,
+  and updates the tail/tag at `+8/+0x0C` with `LOCK CMPXCHG8B` at
+  `0x12CE3A5`. On normal continuation it stores the request at the old tail
+  `+4`, then links the new node at old tail `+0`. These stores are separate
+  from the tail CAS; this does not establish consumer scheduling or progress.
+  If allocation returns null, the common path attempts stores through
+  addresses 0 and 4 at `0x12CE353` and `0x12CE359`, rather than returning a
+  clean failure. Runtime allocation and exception outcomes are unknown.
+  Ghidra function evidence:
+  `ev_1da5cd21ebf72f37da795d39175ddf1e4736e3a7c2cb85c2f7b4aa9e9def341d`.
 
 ## Interpreted
 - Request `+0x3D/+0x3E` are the retry limit/count, independent of automatic
@@ -581,5 +593,5 @@ ordering contract remain unresolved.
   established.
 
 ## Unresolved
-- The semantic names of response kinds 2 and 4 and the full behavior of the
-  `0x12CE310` handoff are not established.
+- The semantic names of response kinds 2 and 4, queue instance identity,
+  complete consumer behavior, and runtime scheduling are not established.
