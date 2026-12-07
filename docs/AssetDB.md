@@ -126,7 +126,15 @@
   matching node, if any; the loop advances without checking the return.
   The next vector at `this+0xC` is handled separately through `0x1318300`.
   Neither loop establishes that every manager-list entry was removed.
-  Concrete vector contents, their ownership and runtime results remain unknown.
+  After the ordinary removals, `0x2F89A0` decrements each nonnull tracked
+  string's reference count and clears its slot. Node construction
+  `0x7048C0` increments the inserted normalized string's reference count;
+  vector append `0x310280` likewise increments the appended string's count.
+  A vector entry that owns a reference to the same buffer therefore keeps it
+  alive through the node's unlink. The first vector's population and its
+  concrete contents remain unestablished; the append at `0x38B4E9` instead
+  follows an AssetDB add and targets the second vector. Runtime results remain
+  unknown.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
