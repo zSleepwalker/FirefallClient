@@ -23,15 +23,19 @@ Current source-level bounded branch coverage includes:
 - Zero-path post-call continuation `BBDE8C..BBDE96`, stop before `BBDE97` JZ.
 - Zero-path `BBDE97` split and fallthrough window through `BBDEA2`.
 The focused dispatcher run now rebuilds and executes from the matching focused
-output path and reports `Failures: 0`, including the nonzero/JB and zero
-fallthrough continuations. Earlier stale-focused-binary reports remain
-historical and are not accepted as validation evidence.
+output path and reports `Failures: 0` for the call-target prefix, nonzero
+branch (including JB), zero branch/fallthrough, and dispatcher binary
+anchors. Earlier stale-focused-binary reports remain historical and are not
+accepted as validation evidence.
 
 The parser diagnostic cleanup continuation now includes both first-branch
 (`BD34E2..BD34F6`) and second-branch epilogue families. First-branch FS restore,
 register POPs, and frame/RET8 compile, but previously cited focused success
 included stale-runner output and is not claimed as current-source runtime
 acceptance.
+`StartupBinaryEvidence` independently anchors the first-branch FS restore
+(`BD34E2..BD34EC`), POP chain (`BD34ED..BD34F0`), and frame/RET8 suffix
+(`BD34F1..BD34F6`), as well as the contiguous `BD34E2..BD34F6` byte range.
 Second-branch FS restore/register POPs/frame-return now complete conclusive
 fresh focused runs with `Failures: 0`. All of these remain offline value-only
 projections: missing captures stop at precise boundaries, no native target is

@@ -188,62 +188,14 @@ the current coverage tracker and evidence ledger to route follow-up.
 
 ## Current dispatcher/parser suffix review
 
-New reviewed coverage now includes:
+Current dispatcher branch coverage, parser suffixes, binary anchors, and
+focused-validation caveats are documented in `docs/Startup.md`.
 
-- **Dispatcher**: fallback diagnostic preparation (`BBDE1A..BBDE2A`), direct-call
-  return bound at `BBDE2B`, and call-target arithmetic prefix
-  (`BBDE2B..BBDE3D`, stop before `BBDE3E` JZ), plus both immediate
-  branch projections:
-  - nonzero path `BBDE40..BBDE49` (stop before `BBDE4B` JNZ),
-  - zero path `BBDE3E` taken to `BBDE83` (stop before `BBDE86` indirect CALL),
-  - nonzero-path opaque call boundaries at `BBDE5D` and `BBDE6C` with explicit
-    normal-return stops at `BBDE63` / `BBDE6F`,
-  - zero-path post-call window `BBDE8C..BBDE96` (stop before `BBDE97` JZ).
-- **Parser first-branch**: FS restore (`BD34E2..BD34EC`), register POP chain
-  (`BD34ED..BD34F0`), and frame/RET8 suffix (`BD34F1..BD34F6`).
-- **Binary anchors**: independent first-branch chain anchors added to
-  `StartupBinaryEvidence` for the three windows above plus one contiguous
-  `BD34E2..BD34F6` assertion.
-
-The latest full checks-project build (run 4748) succeeded with zero errors and
-nine nullable warnings. This is compile evidence only, not focused runtime
-acceptance.
-
-The current focused dispatcher run now rebuilds and executes from the matching
-focused output path and reports `Failures: 0` for the call-target prefix,
-nonzero branch (including JB), zero branch, and dispatcher binary anchors.
-Earlier stale-binary reports remain historical only and should not be used as
-evidence for newer source revisions.
-
-The current dispatcher source extends through the nonzero JB at `BBDE81` and
-the zero-path `BBDE97` fallthrough window, with focused runtime acceptance now
-recorded by the fresh focused run above.
-
-The normal second-call parser suffix checks are registered in the main
-`Program.cs` suite list:
-
-- `SecondVirtualCallReturn`
-- `SecondCallFsRestore`
-- `SecondCallRegisterPops`
-- `SecondCallFrameReset`
-- `SecondCallReturn`
-- `SecondVirtualCallPreparation`
-
-An earlier note that these checks were awaiting acceptance/staging is stale;
-that registration status does not add runtime evidence beyond the focused
-results described above.
-
-Second-branch focused runtime now completes conclusive fresh focused runs with
-`Failures: 0` for FS restore, register pops, and frame return. Second-call
-focused runtime also now completes conclusive fresh runs with `Failures: 0`
-across virtual-call return, FS restore, register pops, frame reset, and return.
-
-Previously assigned GPT-6 Luna work covered the `BBDE3E` branch boundary:
-
-- **nonzero JZ-not-taken path** from `BBDE40` (agent `93b4088b`);
-- **zero JZ-taken path** from `BBDE83` (agent `26355611`).
-
-ClientApi/WinHTTP details are in [ClientApiWinHttp.md](ClientApiWinHttp.md).
+Fresh focused acceptance remains open for the first-branch parser FS restore,
+register POPs, and frame/RET8 suffix: earlier reported success came from a
+stale runner. Rerun those checks against matching source and output before
+claiming acceptance. Use the current coverage tracker and evidence ledger to
+route follow-up.
 
 ## Latest continuation navigation (November 4)
 

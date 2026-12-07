@@ -205,6 +205,14 @@ element's `+4` at `0x31E962–0x31E963`. Thus that conditional path can make
 App DWORD `+0xA4C` nonzero. Its use as a container count is inferred;
 whether insertion occurs before Login initialization, other writers and
 runtime ordering remain unknown.
+In the traced initialization path, conditional registry enumeration opens
+the `Operator` subkey under a parent selected from App `+0xC54`, then queries
+enumerated values. Successful type-1 (`REG_SZ`) results feed the map insertion
+path. An exact key match reuses the existing payload and assigns the new
+value without incrementing the count. The loop is bounded at 1,000 indices;
+`ERROR_MORE_DATA` skips an index rather than retrying with a larger buffer.
+The configuration predicate, registry contents and actual insertions remain
+unobserved.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
