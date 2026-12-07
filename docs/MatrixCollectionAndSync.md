@@ -735,8 +735,8 @@ candidate (no83/imm64), register forms retain their two ordered alternatives,
 and table forms use RDI/RSI with one register-first alternative. The264-byte
 table bounds include64-bit reads through offset255. These components feed the
 captured default-header assembler; they do not establish a native mode1 entry.
-An independent pass confirms RBX immediate and RCX/RDX register-source
-candidate order and REX.W encodings for the supplied mode1 path.
+Independent passes confirm RBX immediate, RCX/RDX register-source and
+RDI/RSI table-source candidate encodings for the supplied mode1 path.
 
 `AssembleCapturedBodyForModeOne` saves the enclosing64-bit byte loop: RDX
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original

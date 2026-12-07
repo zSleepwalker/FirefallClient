@@ -1593,6 +1593,10 @@ immediate/register arithmetic candidates, including REX.W and native
 ordering. These apply only when the mode-one builder path is supplied;
 a native constructor selecting that mode is not established.
 
+The explicit mode-one arithmetic table path was also traced for RDI and
+RSI scales 1, 2, 4 and 8. Its candidate bytes match the managed forms for
+the specified initialized descriptors; runtime selection remains unknown.
+
 For mode-zero rotate-count preparation, a pinned-image pass confirms
 the two ordered immediate MOV candidates for CL and ECX. It does not
 establish which candidate is selected at runtime.
