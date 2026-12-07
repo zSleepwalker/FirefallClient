@@ -38,13 +38,20 @@ a timestamped name, and calls the rename wrapper. The caller does not test
 the unlink or rename results. These are conditional static operations, not
 proof that files are rotated successfully.
 
-A separate routine at raw `0xE5EA00` opens object fields `+0x14` and
+The setup routine calls virtual slot `+0xCC` on the same object at raw
+`0xE5D2CB`. If its vtable is VA `0x1C77EA8` (raw `0x1876AA8`), that slot
+points to raw `0xE5EA00`; the table's slot 0 points to the setup routine.
+Raw `0xE587A3` installs this vtable in a global object, but the setup
+routine's receiver was not proven to be that global or to retain that vtable.
+
+The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
 uses `fgets` with a `0x400`-byte buffer; its null result is not distinguished
 as EOF versus error in the examined path. The file wrapper converts UTF-8
 and invokes `_wfopen`, without checking conversion results. An association
-between this routine's object and the `last_crash.log` setup has not been
-established; static adjacency and similar fields do not prove one.
+through the conditional virtual dispatch is established, but the actual
+strings in those fields and the runtime vtable are unknown; this does not
+establish which file is read or written.
 
 ## `SetUnhandledExceptionFilter` import references (static cross-check)
 
