@@ -558,10 +558,9 @@ The seed/twist and comparator cross-checks, exact coordinates, sample identity,
 and validation limits are in `docs/MatrixCollectionAndSync.md`. If pursuing
 these paths, keep intermediate MT state/races separate from single-threaded
 results and establish comparator buffer validity/equal-length preconditions
-before generalizing. The fresh REA 7.0.0 session had no retained evidence;
-its installed Ghidra was unsupported (12.2+ required), and `REA_IDA_MCP_CONFIG` was
-absent. Standalone IDA remained available. Do not confuse that empty ledger
-with prior REA evidence; preserve the saved bundles.
+before generalizing. If reopening REA, consult the topic's tool/provider
+availability note; preserve the saved evidence bundles and do not treat a
+fresh session's empty ledger as negating prior REA evidence.
 
 ## Latest MT19937 output and byte-heap checks
 

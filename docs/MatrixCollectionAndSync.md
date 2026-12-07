@@ -898,6 +898,16 @@ agree; intermediate observations and races are not modeled or established.
 Canonical/split-loop checks and seed anchors were inspected but not run in
 this focused pass; output tempering and array seeding were outside its scope.
 
+#### REA/Ghidra availability caveat
+
+The fresh REA session/tool version was 7.0.0; this is distinct from the
+Ghidra provider's installed-version check. The provider reported the
+installed Ghidra was unsupported and required 12.2+. `REA_IDA_MCP_CONFIG` was
+absent, while standalone IDA remained available. The fresh session retained
+no evidence; do not treat its empty ledger as negating prior REA evidence.
+Preserve the saved evidence bundles. These are tool-availability and
+retention notes, not new binary evidence or a validation run.
+
 #### Focused output/vtable cross-check
 
 The pinned `FirefallClient.exe` is 40,197,848 bytes, SHA-256

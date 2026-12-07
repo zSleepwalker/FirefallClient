@@ -114,6 +114,16 @@ relative reference, literal VA pointer, or entry in the examined CRT
 initializer ranges. The inspected post-initialization run loop and shutdown
 dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
 do not establish a receiver-verified slot-zero dispatch.
+Another bounded startup trace finds a candidate dispatch: successful CRT
+initializers raw `0x2D2D60` and `0x2D2D70` establish an alias chain from
+VA `0x1DFC82C` through `0x1E60E3C` to `0x1E60EA4`; the first points to
+instance cell VA `0x1E00470`. Application initialization calls raw
+`0x10D8A40` at `0x30705A`. On its gated path, raw `0x10D8C79–0x10D8C7F`
+loads the receiver through that alias and calls its slot zero. If the
+instance cell contains an object with candidate vtable VA `0x1C77C2C`, this
+call reaches raw `0xE54BF0`. Factory-list registration, actual cell contents,
+vptr identity and execution remain unproven; this is a candidate chain, not
+an observed dispatch.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
