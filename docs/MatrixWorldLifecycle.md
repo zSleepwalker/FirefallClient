@@ -382,6 +382,10 @@ for name-keyed registries (only direct string refs were searched).
   descriptor names are `rd.fullscreenWidth`, `rd.fullscreenHeight`,
   `rd.fullscreenRefresh`, `rd.windowWidth`, `rd.windowHeight`, `rd.videoMode`
   (descriptors at `0x1E6A830..0x1E6AA38`, constructed near `0xE53CF3..0xE53DC5`).
+  The +0xA4 call receives pointers only to the three `+0x138/+0x13C/+0x140`
+  fields; the later width/height comparisons use locally selected dimensions
+  and the mode comparison reads `this+0x130`. A separate pinned-image
+  PE/Capstone trace confirmed this bounded flow, not runtime mode selection.
 - **Observed (class).** `0xE54BF0` is vtable slot 0 of `0x1C77C2C`; its COL names
   `.?AVoEngineSystem@@` (bases: `oEngineSystem`, `oEngineInterface`). `0xE53AC0`
   is a non-virtual helper (sole caller `0xE550D5` in `0xE54BF0`, after
