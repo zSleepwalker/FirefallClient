@@ -12,8 +12,8 @@ unknowns; four retained-closure links point to missing Evidence
 `ev_843a6d0d30b596d135e8d25951da30ccca15f6a57ee4c30d29cd08ad4fe1738f`).
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
-both exports. The regenerated tracker
-currently covers 61 files and 1,288 bounded units: 986 unchecked, 302
+both exports. The tracker snapshot at `a9bac64`
+covered 61 files and 1,288 bounded units: 986 unchecked, 302
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
