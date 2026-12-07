@@ -1538,6 +1538,11 @@ confirmed that the default mode-zero EDX/EDX record accepts `09 D2` then
 `0B D2`. This supersedes the earlier uncertainty and erroneous rejection
 claim; actual runtime selection remains unobserved.
 
+The mode-zero EAX/BL store descriptor was traced through all eight MOV
+collector entries: only gate `0x1290CF0` passes and its emitter produces
+`88 18`, matching the managed singleton. This depends on the specified
+header and initialized registrations; runtime behavior remains unobserved.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
