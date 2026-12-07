@@ -204,15 +204,13 @@ ledger to select the next bounded audit unit. Verify the pinned active sample
 before reusing raw/VA anchors; do not merge `.original` evidence without a
 comparison.
 
-The only next shader-pool check retained here is adjacent drain identity in
+The adjacent shader-pool drain-identity follow-up and its limits are in
 `docs/StartupShaderPools.md`; callback publication ownership and
-composite-container semantic identity remain parked. Its replenishment
-projection and focused check are documented there; a passing static
-projection does not establish allocator/push effects, ownership, termination,
-or later iterations. Keep assertion interception and VM-frame insertion/removal
-in `docs/CrashHandler.md`, shutdown-request callers and ReplayReader `+4`
-publication ownership in `docs/MatrixConnectionTransport.md`, texture-writer
-linkage in `docs/TexturePayloadDecoder.md`, and localization row ordering in
+composite-container semantic identity remain parked. Keep assertion
+interception and VM-frame insertion/removal in `docs/CrashHandler.md`,
+shutdown-request callers and ReplayReader `+4` publication ownership in
+`docs/MatrixConnectionTransport.md`, texture-writer linkage in
+`docs/TexturePayloadDecoder.md`, and localization row ordering in
 `docs/LoginNetwork.md` as bounded unresolved stops. Do not resume broad scans
 without new evidence. All findings remain static, not observed runtime
 behavior.

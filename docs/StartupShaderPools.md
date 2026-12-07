@@ -66,6 +66,13 @@ Its separate entry projection reports `0x76` when the captured global readiness 
 
 The earlier agent report lacked REA/IDA access and is supporting only; these coordinator Ghidra/IDA records are the direct cross-check.
 
+#### Adjacent drain-helper follow-up
+
+The adjacent shader-pool drain helper's identity remains unresolved. This is
+a separate bounded follow-up from the replenishment projections; do not infer
+the helper's identity or ownership from address proximity or from the
+destructor's static path.
+
 `UiShaderSourcePoolReplenishmentProjectionRules` stops at the allocator call in raw `0x12CE0F0`. Separate captures at receiver `+0x14`, `+0x1C`, `+0x20`, and `+0x18` produce `((field14 + field1C) * field20) + field18 + 3`, retaining only 32 bits at each arithmetic step. This models neither overflow rejection nor allocation success; post-allocation publication and later alignment remain separate boundaries.
 
 `UiShaderSourcePoolReplenishmentResultProjectionRules` keeps a null allocator result on the diagnostic path. Only captured normal returns from that path allow the first tagged-push call with receiver `pool+8`, preserving the allocator result, including zero, as its argument. Nonnull results bypass those diagnostics; neither case establishes push success.
