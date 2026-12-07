@@ -114,6 +114,22 @@ zero unused compressed input. It does **not** require total output to equal
 the allocation length, so a shorter successful output leaves an FF suffix.
 Only then does `0x11FC1C0` read the **inflated buffer's** first little-endian
 WORD and advance its cursor2.
+
+The read extent is the allocated vector length, not the inflater's produced
+byte count: `0x120CE60` sets its end pointer from the footer length on
+successful allocation, and `0x120C250` returns that vector without shrinking
+it after `0x1256A60`. On the normal allocation/copy path, `0x124AC10` calls
+`0x3C60C0`, which copies the entire vector and sets the copy's end pointer.
+At `0x11FC1E0–0x11FC1F6`, the WORD reader compares cursor plus two with
+that copied end-minus-begin extent, then reads and advances. Thus a successful
+inflate producing zero or one byte into a footer-sized buffer of at least two
+bytes can make the first WORD include prefilled `0xFF` bytes; this conclusion
+is conditional on the digest, allocation, inflate and copy paths succeeding.
+For illustration only, a separate local Python zlib probe accepted streams
+`789c030000000001` and `789c73040000420042` with zero and one output byte,
+respectively, and no unused input. It did not execute the client or establish
+that these envelopes reach this path in practice.
+
 Nonzero sampled mode+1C selects registered-handler lookup at owner+38 through
 `0x124C010`; zero selects direct dispatcher`0x124B7C0`. **This is not proven
 queue insertion**: the lookup finds a hash-map entry and invokes its callback.
