@@ -1504,6 +1504,13 @@ native branch candidate order remains unproven. Table-source arithmetic was
 reviewed against coordinator-supplied IDA: scale/index/window and wrapped
 base addition match the model, while runtime pointer validity remains unknown.
 
+Pinned-image passes checked byte-loop wrapper construction/concatenation and
+the mode-zero rotation decision. The wrapper's 24 selector draws per call
+require valid nonempty candidates and the fresh nonzero discard flag; body
+generation consumes additional draws. Rotation's preparatory parity choice
+is separate from its header-derived operand. Indirect targets and native
+candidate order remain unresolved; checks were inspected, not run.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of

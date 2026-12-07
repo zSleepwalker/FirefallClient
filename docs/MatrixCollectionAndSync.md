@@ -489,7 +489,9 @@ initial mode0 wrapper around externally captured body bytes. It selects
 opening, OR EDX,EDX, store BL->[EAX], INC EAX, DEC EDX, JNZ back,
 JZ skip, closing—in that **construction/RNG order**—then concatenates
 opening, OR/JZ, body, store/INC/DEC/JNZ, closing.
-It consumes exactly24 raw UInt32 draws, including single-candidate steps.
+With nonempty candidate sets and the fresh nonzero `+0x18` flag, each
+wrapper makes 24 selector draws, including single-candidate steps; body
+generation consumes additional draws.
 OR has09D2/0BD2 alternatives; INC EAX has40/FFC0; DEC EDX has4A/FFCA.
 Backward offset is minus(body length+store/INC/DEC length), with the JNZ
 encoder subtracting its own6 bytes. Skip offset includes body and full tail.
