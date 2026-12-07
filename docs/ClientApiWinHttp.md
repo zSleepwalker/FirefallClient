@@ -44,8 +44,10 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   suffix entries. The worker extracts the `"date"` response header and parses
   it at `0xBCB5A0` using the HTTP-date layout
   `"%3s, %d %3s %d %d:%d:%d %3s"`, `_strnicmp` month matching, and
-  `_mkgmtime64`. It stores parsed server time minus current `_time64()` in
-  node field `+0x14`, an offset in seconds. Lookup `0xBC1460` adds the
+  `_mkgmtime64`. The worker passes the low 32 bits of parsed server time
+  and current `_time64()` to the updater; its subtraction at `0xBC16C2`
+  uses 32-bit arithmetic and stores the result in node field `+0x14`.
+  Lookup `0xBC1460` adds the
   matching offset to the input timestamp; no match leaves the timestamp
   unchanged. `0xBC4CB0` returns an existing value slot or inserts a missing
   key, and `0xBC7A10` performs balanced ordered-tree insertion. The previously
