@@ -45,6 +45,13 @@ a timestamped name, and calls the rename wrapper. The caller does not test
 the unlink or rename results. These are conditional static operations, not
 proof that files are rotated successfully.
 
+On the fallback branch, raw `0x12B7730` returns zero if `_wstat64` fails;
+the caller passes the resulting 64-bit value to `_localtime64` and dereferences
+its result without a visible null check at raw `0xE5D252`. The formatted
+suffix is composed with `this+8` before the rename attempt. Conversion,
+formatting and rename results are not checked in the inspected path; actual
+metadata, time conversion and filesystem outcomes remain unknown.
+
 The setup routine calls virtual slot `+0xCC` on the same object at raw
 `0xE5D2CB`. If its vtable is VA `0x1C77EA8` (raw `0x1876AA8`), that slot
 points to raw `0xE5EA00`; the table's slot 0 points to the setup routine.
