@@ -135,6 +135,14 @@
   concrete contents remain unestablished; the append at `0x38B4E9` instead
   follows an AssetDB add and targets the second vector. Runtime results remain
   unknown.
+- A read-only pinned-image follow-up checks all four `0x310280` direct-call
+  byte candidates in `0x38B310`: `0x38B4E9`, `0x38B7B1`, `0x38B9CC`, and
+  `0x38BA47`. At `0x38B3B9` the original `this` in EDI is advanced by
+  `0xC` and saved at `[ebp-0x14]`; the four calls use that second-vector base,
+  including the saved copy loaded into ESI at `0x38B958` for `0x38B9CC`.
+  A whole-file scan found 49 relative `E8` byte-pattern candidates for
+  `0x310280`, not an instruction or writer inventory; indirect calls and
+  other append mechanisms remain outside its coverage.
 - A bounded whole-file scan for the little-endian bytes of global PE VA
   `0x1DFFFD4` found eight occurrences. Decoding the corresponding code sites
   found reconfigure calls at `0x306D77`, `0x386756` and `0x9B301A`, getters
