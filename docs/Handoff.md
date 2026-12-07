@@ -1550,6 +1550,12 @@ documented header, initialized absent-operand fields and registration
 order; the agent did not independently read the executable and no runtime
 selection was observed.
 
+An independent pinned-image check traced the first opening operations:
+PUSH EBP admits `55`, and MOV EBP,ESP admits `89 E5` then `8B EC`.
+The agent corrected its initial gate-rejection claim after rechecking the
+alternate kind-4 code range; the result assumes the initialized mode-zero
+provider and registry, not observed runtime selection.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
