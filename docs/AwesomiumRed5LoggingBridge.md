@@ -63,8 +63,7 @@ array. Raw `0xD66B70` appends the record to the handler's collection at
 A bounded pinned-image PE/Capstone audit checked the handler, predicate call
 shape and record construction. The helper accepts only a Boolean true result,
 not arbitrary truthy values; the predicate's `!!` expression yields a Boolean
-on normal evaluation. The full lookup ordering and queue-consumer claims were
-outside that audit.
+on normal evaluation. The full lookup ordering remains outside that audit.
 
 The queue consumer is raw function `0xD64AE0` (VA `0x11656E0`), virtual
 slot20 of the primary `uiWebFrameInternal_17` vtable at VA `0x1C765FC`.
@@ -72,9 +71,14 @@ Its RTTI complete-object locator at VA `0x1CD0FE0` identifies that class at
 object offset0. The consumer checks the pending count at `this+0x5C`, takes a
 record from the collection at `this+0x4C`, and uses the record's first field
 as the method-name key for a fresh lookup in the ordered tree rooted at
-`this+0x474`. Thus the queued field is the retained method name, not a
+`*([this+8])+0x474`. Thus the queued field is the retained method name, not a
 pre-resolved tree entry. If the mapping is no longer found, that queued
 callback is discarded rather than invoked.
+
+A separate pinned-image PE/Capstone pass checked the slot, pending-count
+test, dequeue and fresh lookup. For the examined missing-map branches, cleanup
+frees the record without reaching the callback-dispatch call. The full
+container layout and dispatch internals remain unresolved.
 
 ## Native Lua callback registration and dispatch
 
