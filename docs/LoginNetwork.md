@@ -551,8 +551,13 @@ ordering contract remain unresolved.
   callback `+0xB0` aliases manager `+0xB4`. The constructor clears that
   manager field at `0xBDCF3C`, and `0xBDE327–0xBDE32C` atomically increments
   it after `0xBC43C0` returns nonzero and any intervening diagnostic returns.
-  Runtime vptr, thread creation and the field's complete writer set remain
-  unverified.
+  The constructor also builds a callback record with the manager pointer,
+  target `0xBDDFB0`, and zero adjustment at `0xBDCF9D–0xBDCFAD`. If that
+  record is dispatched through `0xBDE9E0`, the target receives the manager;
+  after a conditional indirect call on the old `+0xB8` pointer returns,
+  `0xBDE048` atomically subtracts one from manager `+0xB4`. Runtime vptr,
+  thread creation, callback dispatch and the field's complete writer set
+  remain unverified.
 - `ClientApi_PumpRoutes` also has a separately observed global-lock caller at
   `0xE99940`; its call schedule is not determined here.
 
