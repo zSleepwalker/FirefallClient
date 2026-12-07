@@ -41,10 +41,11 @@ Initialize loads `LoginUI.xml` through raw `0x30AF50`; failure logs
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
 `ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
-Shutdown requests removal of that context from the global layer stack; the
-removal helper checks that the context's index is at most 10 and that the
-indexed global entry is the same pointer before removing it. A bounded
-initializer trace did not establish the corresponding insertion.
+At raw `0x6382AA`, Initialize passes that context to the global layer-stack
+add helper; its constructor sets context index 9, which the helper uses to
+select a slot. Shutdown requests removal; the removal helper checks that the
+context's index is at most 10 and that the indexed global entry is the same
+pointer before removing it.
 
 A pinned-image trace also found that a failed background-picker call reaches
 the same `Couldn't load Login GUI` log and false-return path. The initializer
