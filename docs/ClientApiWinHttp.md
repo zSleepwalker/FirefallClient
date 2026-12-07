@@ -372,9 +372,10 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   reserved argument zero. At `0xBC31F8`, the worker pushes this context as
   the final `dwContext` argument to `WinHttpSendRequest` (`0x1AC4D10` resolves
   to `WINHTTP.dll!WinHttpSendRequest`).
-- `ClientApi_WinHttpStatusCallback` checks that the callback's handle equals
-  context `+0`, gates non-closing status dispatch on context `+0x14`, accesses
-  the response through `+0x18`, and tests byte `+0x11` on HANDLE_CLOSING.
+- `ClientApi_WinHttpStatusCallback` compares the callback's handle with
+  context `+0`; a mismatch logs a diagnostic but continues. It gates
+  non-closing status dispatch on context `+0x14`, accesses the response
+  through `+0x18`, and tests byte `+0x11` on HANDLE_CLOSING.
 - No nonzero write to byte `+0x11` was found in `ClientApi_PumpRequestWorker`;
   whether another path sets it and what ownership behavior it enables remain
   unresolved. Other context fields at `+4`, `+8`, `+0xC`, and `+0x10` are kept

@@ -606,13 +606,23 @@ control-flow path at `0x638BCD`/`0x638C12`, not an outcome of the guard-set
 default branch. The guard's writer and the producer of selector values greater
 than 4 remain unresolved.
 
-The mode-3 helper itself has six static callers, including replay-reader
+The mode-3 helper itself has seven observed direct caller functions, including
+the Login state routine at `0x63E390` (call at `0x63E853`), replay-reader
 request paths at `0x65D400`, `0x6AE3E0`, and `0x6AF120`, plus the text-and-pair
-request utility at `0x306050`. Some callers invoke the reader setup directly
-when LookingGlass is already active and queue mode 3 otherwise. This confirms
+request utility at `0x306050`. The helper attempts to queue only when App
+`+0xB80` is not 3; its return does not prove queue acceptance. Some callers
+invoke the reader setup directly when LookingGlass is already active and
+request mode 3 otherwise. This confirms
 that the disabled `GoLookingGlass` UI binding is not the only native route
 that can request LookingGlass; it does not identify all external entry
 conditions or establish a Login-response-to-queue transition.
+
+The `0x63E853` call is in auto-login state 2. It requires `Login+0xA1C`
+empty, byte `+0xA38` nonzero, a nonempty local value, and App mode
+`+0xB80` different from 3. It passes the App pointer and an initialized
+local context; the caller does not test the helper's return. The meanings of
+the byte and local value, runtime reachability, and queue acceptance remain
+unresolved.
 
 Neither `Login_HandleLoginResponse` nor `Login_HandleCharacterRefreshResponse`
 has a direct call edge to this queue path. The default-update mode-2 request is

@@ -45,6 +45,9 @@ internal static class StartupBinaryEvidence
                 && offset + 5 + BinaryPrimitives.ReadInt32LittleEndian(instruction.AsSpan(1)) == target;
         }
 
+        check("Login auto-login state calls the LookingGlass queue helper",
+            RelativeBranchTargets(0x63E853, 0xE8, AppModeCatalog.QueueLookingGlassRequestMethodFileOffset));
+
         bool RelativeConditionalBranchTargets(long offset, byte opcode1, byte opcode2, uint target)
         {
             byte[] instruction = ReadAt(offset, 6);

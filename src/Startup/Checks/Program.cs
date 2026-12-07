@@ -765,9 +765,9 @@ Check("Pending-mode queue records the verified mode mapping and queue offsets",
     && AppModeCatalog.PendingModeQueueCountOffset == 0xB94
     && AppModeCatalog.PendingModeRequestModeIdOffset == 0
     && AppModeCatalog.PendingModeRequestPayloadOffset == 4);
-Check("LookingGlass queue helper has six observed call sites",
+Check("LookingGlass queue helper has seven observed callers",
     AppModeCatalog.KnownLookingGlassQueueCallSites.Select(site => site.FileOffset)
-        .SequenceEqual([0x306050u, 0x3D60A0u, 0x6385C0u, 0x65D400u, 0x6AE3E0u, 0x6AF120u])
+        .SequenceEqual([0x306050u, 0x3D60A0u, 0x6385C0u, 0x63E390u, 0x65D400u, 0x6AE3E0u, 0x6AF120u])
     && AppModeCatalog.KnownLookingGlassQueueCallSites.All(site => !string.IsNullOrWhiteSpace(site.ObservedUse)));
 Check("LookingGlass exposes the replay-reader interface",
     AppModeCatalog.KnownInterfaces.SequenceEqual(

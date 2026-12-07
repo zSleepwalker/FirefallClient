@@ -194,6 +194,11 @@ without a signed-overflow check; reachability of extreme values is unproven.
 
 The pinned PE's standard import table includes `KERNEL32.dll!SetUnhandledExceptionFilter` at IAT RVA `0x16C417C`; the complete import parse examined 31 DLL descriptors and 1,024 imports, with no delay imports (`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`). Ghidra reports 14 references to its VA `0x1AC417C` (`ev_9dfe4972ea192ed5a6b1caca93e1f3d19b1cae969a8bda7b9c8db0ab0b918ab9`). IDA MCP `xrefs_to("0x1AC417C")` independently reports the same 14 raw file-offset sites: `0x2EAED7`, `0x2FAA53`, `0xE54953`, `0xE54AC5`, `0xE54AE7`, `0xF05AD0`, `0xF05C83`, `0xF66345`, `0x12BD5C8`, `0x12C2E9B`, `0x12C2FA9`, `0x12C3269`, `0x12C37ED`, and `0x12C385C`. IDA labels these edges `data`; they establish references to the IAT slot, not by themselves executed calls. At raw `0x2FAA53`, Ghidra resolves the instruction as a direct load of that slot (`MOV EDI,[0x1AC417C]`, `ev_527115e0ab5fc3fd670b60966e15153e8d65f770305709c7e0b603744e300571`). The references establish provider-observed static uses, not runtime calls or completeness against computed references.
 
+A separate exact-VA byte scan and instruction decoding found four additional
+direct operands at raw `0x2EAE31`, `0x12C2E11`, `0x12C2E41`, and import
+thunk `0x15A0C76`. The provider-reported 14 are therefore not exhaustive;
+computed references and actual execution remain unknown.
+
 The following Ghidra pseudocode bodies clear the filter, save the returned pointer, restore it, then load a DLL and restore the saved pointer again. Addresses below are raw file offsets derived from the documented `.text` mapping (`VA = raw + 0x400C00`):
 
 - `0x2EAE70` (application bootstrap) loads `user32.dll` before optionally resolving `SetProcessDPIAware` (`ev_8d713491ac39271dc3a762c42f5dd967d2f32851ea0de80553394ed8a4a5e6e6`).

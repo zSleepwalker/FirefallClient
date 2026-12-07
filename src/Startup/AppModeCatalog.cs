@@ -75,6 +75,7 @@ public static class AppModeCatalog
         new(0x306050, "Packages a text request and two DWORD values"),
         new(0x3D60A0, "Builds replay-reader state from decoded text fields"),
         new(0x6385C0, "Conditional application update path"),
+        new(0x63E390, "Conditional auto-login state path"),
         new(0x65D400, "Replay-reader request path"),
         new(0x6AE3E0, "Selects a text value for replay-reader state"),
         new(0x6AF120, "Uses a shared-text value for replay-reader state")
