@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,280 bounded units: 994 unchecked, 286
+currently covers 61 files and 1,281 bounded units: 994 unchecked, 287
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,280 bounded units (994 unchecked, 286 partial,
+tracker covers 61 files and 1,281 bounded units (994 unchecked, 287 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1407,3 +1407,21 @@ count zero still enters the first loop and reads `key[0]`, while the managed
 API explicitly rejects an empty span. Pointer validity and runtime outcome
 are unknown. The agent did not independently access the binary; the focused
 checks were inspected, not run.
+
+## Latest byte-buffer introsort and pivot checks
+
+Two delegated Capstone passes independently checked the pinned image.
+The sorter wrapper at raw `0x127E4F0` derives its initial budget from the
+12-byte-record count. At `0x127E8A0`, the <=32 insertion/no-op branch is
+selected before the budget test; larger ranges use heap fallback for a
+nonpositive budget or partition and budget decay for a positive one. The
+smaller outside range is recursed, with ties recursing right. Heap callee
+internals and the forwarded opaque argument remain outside this check.
+
+Pivot helper `0x127F3D0` uses median-of-three through 41 records and a
+count/8-step ninther starting at 42; order-three `0x127F8F0` follows the
+documented three-comparison/copy pattern. These facts match the managed
+model for valid ordered ranges. The indirect copy slot's identity, full
+partition/insertion behavior, runtime values and invalid pointers remain
+unresolved. Focused checks were inspected, not run. See the session ledger
+for addresses and evidence boundaries.
