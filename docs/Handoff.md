@@ -478,11 +478,10 @@ the VA query for this IDA xref check rather than interpreting that empty result
 as absence. `docs/CrashHandler.md` distinguishes temporary DLL-load guards
 from the two installer paths and retains the runtime-state limitations.
 
-A read-only PE load-config inspection independently confirmed that the pinned
-PE32 has no TLS directory (`tls: null`, zero callbacks examined) while the
-load-config directory is present. This supports only the absent
-`IMAGE_DIRECTORY_ENTRY_TLS`; it does not rule out callbacks implemented by
-other mechanisms. Evidence is recorded in the ledger.
+The independent read-only TLS/load-config check and its evidence boundary are
+documented in the CRT-entry section of `docs\Startup.md`. The absent
+`IMAGE_DIRECTORY_ENTRY_TLS` does not rule out callbacks through other
+mechanisms or establish runtime loading behavior.
 
 PE32 header field offsets, the entry RVA-to-VA/raw mapping, and the static
 entry-thunk disassembly are recorded in the PE-entry section of
