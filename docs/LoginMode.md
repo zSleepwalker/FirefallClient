@@ -36,8 +36,9 @@ were established; this is not a complete native struct definition.
 
 ## Initialization behavior
 
-Initialize loads `LoginUI.xml` through raw `0x30AF50`; failure logs
-`Couldn't load Login GUI` and returns false. It registers 15 named input
+Initialize passes `LoginUI.xml` to UI initialization/loading helper raw
+`0x30AF50`; if the helper returns zero, it logs `Couldn't load Login GUI`
+and returns false. This does not identify a unique failure cause. It registers 15 named input
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
 `ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
