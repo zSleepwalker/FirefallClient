@@ -1573,6 +1573,11 @@ bytes and order match the managed templates. Two initial gate-rejection
 claims were corrected after inspecting alternate kind-4 paths; runtime
 selection and unrelated addressing forms remain unobserved.
 
+The same arithmetic pass traced EDI table operands with scales 1, 2, 4
+and 8. The address and candidate bytes match the managed forms for mode
+zero. An initial missing-index claim was corrected: the scaled path writes
+the ESI descriptor before constructing the memory operand.
+
 For mode-zero BL rotations with a direct immediate count, a separate
 pinned-image gate pass confirms the `C0` candidate and the trailing `D0`
 candidate only for count one. A follow-up confirms the CL-count path's

@@ -525,7 +525,9 @@ The captured table pointer is encoded as a DWORD, never obtained from the
 host. `NativeGeneratedArithmeticTemplates` now lowers the initial BL/EBX
 ADD/SUB/XOR forms. Direct immediates have exactly one80/81 group candidate;
 for initialized mode0, static gate checks confirm those immediate forms and
-the two ordered register-source forms for BL and EBX.
+the two ordered register-source forms for BL and EBX. A separate static
+address trace confirms the EDI and EDI+ESI*scale table candidates for
+scales1/2/4/8 with the initialized mode-zero descriptors.
 there is **no83 sign-shortened candidate** in the eight-entry native tables.
 Register CL/ECX or DL/EDX sources have r/m-first then register-first
 alternatives in table order. Table sources have one register-first candidate:
