@@ -176,46 +176,15 @@ evidence.
 
 ## ClientApi round 28: callback close transitions
 
-Coordinator Ghidra directly analyzed the pinned active sample at SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
-Callback VA `0xFC32E0` corresponds to raw `0xBC26E0` under the repository's
-`.text` mapping. Pseudocode
-`ev_e5db79123e4ad4b8c62482336646f0fec00bfe8a1a3838c8020accfd8526e0c8`
-and assembly
-`ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`
-confirm handle comparison, diagnostic continuation on mismatch, status
-`0x800` response-kind `3` guard/store at VA `0xFC331D`, handle clear at
-`0xFC3328`, optional callback through context `+0x18`, pointer clear, and
-cleanup-helper call at `0xFC3346`. Ghidra marks that helper no-return; this
-is a provider classification, not proof of runtime non-return. For other
-statuses the callback gates on context `+0x14`, calls dispatcher VA
-`0xFC29A0` / raw `0xBC1DA0`, then on nonzero result conditionally stores
-response-kind `4` and calls the close-handle IAT at `0x1AC4CF8`. The pinned
-PE import Evidence
-`ev_5596d63a659db70a807f266771a8e272acc32c7843833646079b75aa9e23abfd`
-identifies it as `WINHTTP.dll!WinHttpCloseHandle`.
+Callback, dispatcher, error-mapping, coordinate, and validation details are
+retained in `docs/ClientApiWinHttp.md` Rounds 28 and 45. Keep its active-sample
+Ghidra/import evidence distinct from CompanionTools checks against
+`FirefallClient.exe.original`.
 
-Dispatcher pseudocode
-`ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`
-and assembly
-`ev_ef7ae58f548660c6a2f4807e359cb3f73313b37102abefcd96229885f69f4aa1`
-now establish the key empty-body distinction: zero-length `READ_COMPLETE`
-(`0x80000`) sets response kind 1 and explicitly returns 1, while zero-count
-`DATA_AVAILABLE` (`0x40000`) still reaches `WinHttpReadData`; a successful
-read path returns zero. The callback assembly
-`ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`
-confirms that the nonzero result is stored in context `+0x14`, response kind 4
-is written only when unset, and the handle is closed. Failure-helper Evidence
-`ev_7e5980dbd29e0c0ef8f43357fbe07df9364062d178e46c8382a2b4b547bde6f0`
-shows positive WinHTTP errors mapped to `0x80070000 | (error & 0xFFFF)`,
-negative inputs preserved, and nonnegative results replaced by
-`0x80004005`. The earlier Round 45 `DATA_AVAILABLE` claim was incorrect and
-has been corrected in `ClientApiWinHttp.md`, `LoginNetwork.md`, and the
-CompanionTools model/test. `CompanionTools.Checks --samples
-D:\SteamLibrary\steamapps\common\Firefall\system\bin` reported 2,780 passed
-and 0 failed; its binary assertions read the distinct `.original` file, not
-the pinned active sample. Runtime notification order and API outcomes remain
-unobserved; prior `.original` checks are supporting only.
+Continue resolving the incomplete status/response-kind map and the meanings
+of response kinds 3 and 4. Keep cleanup-helper runtime behavior, callback
+notification ordering, and API outcomes open until directly evidenced; use
+the current coverage tracker and evidence ledger to route follow-up.
 
 ## Current dispatcher/parser suffix review
 
