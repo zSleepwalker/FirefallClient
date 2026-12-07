@@ -1478,6 +1478,13 @@ diagnostic code match the bounded projection. Diagnostic callee effects,
 native execution and emitted bytes remain unknown; checks were inspected,
 not run.
 
+Pinned-image Capstone passes checked immediate operand factory `0x1284EF0`
+and candidate advance helper `0x1286780`. Their sparse writes and
+modulo-five call count agree with the managed projections on valid inputs.
+The helper's indirect target and runtime flag are not established by this
+pass; invalid storage and candidate pointers remain unknown. Checks were
+inspected, not run.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
