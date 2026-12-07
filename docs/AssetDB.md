@@ -88,6 +88,13 @@
 **Observed**
 - `0x1318080` (add AssetDB path, list head this+16, count this+20) has one caller: wrapper `0x38D2B0`, called 4x from `0x38B310`. `0x1318300` (remove from this+16 list) is called from `0x38B310` (loop at 0x38B3DC). `0x1317F80` (remove from this+8 list) is also called from `0x38B310` (0x38B38C).
 - `0x1317D00` (add ordinary, this+8) has one caller, wrapper `0xE56BD0`, called from `0xE52370` and `0x10D8A40`. Strings there: "localassets", "Engine", "system".
+- The removal calls above are not an exhaustive direct-call inventory.
+  Wrapper `0x38D2E0` unconditionally calls AssetDB remover `0x1318300` at
+  `0x38D2ED` with its argument and manager VA `0x1DFFF5C`; a direct `E8`
+  scan found no caller of the wrapper, but indirect invocation is unresolved.
+  Ordinary-list remover `0x1317F80` is also called at `0xE52497` in
+  `0xE52370`, on a branch requiring a nonempty `localassets` value. The
+  transformation applied to that value and runtime list contents remain unknown.
 - `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the parsed `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
