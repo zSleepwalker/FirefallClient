@@ -1,10 +1,25 @@
 # Startup: UI manager lifecycle
 
+Evidence baseline: pinned active `FirefallClient.exe` (40,197,848 bytes,
+SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`);
+these are static observations, not runtime execution.
+
 ## UI manager initialization and payload teardown
 
 The UI manager constructor at raw file offset `0xBF7A80` sets the word at `+0x670` to `1`, with the adjacent initialization bytes at `+0x671` and `+0x672` initially zero. Its initializer at `0xBFB310` first calls vtable slot `+4`, whose target `0xBFA0C0` returns the byte at `+0x671`. A nonzero result rejects the already-initialized object; zero allows initialization to proceed. This is an already-initialized guard, not an initialization failure or parent destruction. The continuing path reaches `0xBFB350`, which sets `+0x671` to `1`; a later failure leaves that partial-initialization byte set. Success reaches `0xBFB8DC` and sets `+0x672` to `1`. The managed snapshot records only the observed post-guard outcomes, not a general initializer simulation.
 
 On the successful UI-manager initialization path, raw `0xBFB310` receives a descriptor pointer as its eighth explicit stack argument (`[EBP+0x24]`). The call at `0xBFB8C6` invokes virtual slot `+0x30` on the object pointer at UI-manager `+0x974`, with argument `1`; its return value is ignored. The initializer then stores the original descriptor pointer verbatim at UI-manager offset `+0xA08` (`0xBFB8CE`) before setting the ready byte at `+0x672` (`0xBFB8DC`). In a separate caller sequence, the indirect getter call at raw `0x30B1B4` is followed by `ADD EAX, 0x48` at raw `0x30B1D8`; the adjusted pointer is then passed to another virtual call. This is pointer arithmetic, not a dereferenced field, and the concrete source object remains unresolved.
+
+Coordinator Ghidra cross-checks for the initializer are mapped by
+`ev_200ded2b1b64d62db6f044a0d7fcdf68a63dc62d011411d74eb687a2cb3d9676` and
+pseudocode `ev_da8ec2556711b1fae71cc8b3b30b19999824a2d2c00c924ead94ece57778cd28`.
+The earlier agent report lacked REA/IDA access and is supporting only; these
+are coordinator cross-checks. The separate pointer-arithmetic observation at
+raw `0x30B1B4` (Ghidra VA `0x70BB50`) is supported by Ghidra
+containing-function mapping
+`ev_8edcfd6ca0adb5d525fbf5642ffa4326bfa43afd8905035b3bd48d08cdb14b4f` and
+instruction evidence
+`ev_7ae0dd4c90e2894e7f568c5b87ac312de2966acd83aa91b66f85618b223e88a6`.
 
 ### UI state-sync projection
 
@@ -28,6 +43,18 @@ The first two in-order tree walks dispatch indirectly at inclusive raw byte rang
 
 The third dispatch site, inclusive raw bytes `0xC06770..0xC06777`, loads the outer tree entry's `+0x14` value into ECX and directly calls raw helper `0xC376A0` for tree `+0x5E4`; the call-site range and method target are distinct addresses. After the helper returns, the outer walk checks the entry byte at `+0x0D`; a nonzero value skips successor calculation and can re-dispatch the current entry, while zero proceeds through links `+0x8`, `+0x0`, and `+0x4`. The helper's nested dispatch order is trees `+0xE8` and `+0x118` (receiver at each node `+0x14`, virtual slot `+0x14`), then container `+0x120` (entry at `+0x8`, virtual slot `+0x14`). Coordinator Ghidra and IDA independently show the two nested tree walks use the same post-callback `+0x0D` branch and successor links `+0x8`, `+0x0`, and `+0x4`; a nonzero byte skips successor calculation and can re-dispatch the current node. The final container walk calls each entry and advances through the link at entry `+0x0` until it reaches the head; no `+0x0D` test appears in that loop. The raw target `0xC376A0` maps to Ghidra VA `0x10382A0` under the established `.text` mapping, not VA `0x10082A0`. Ghidra function evidence is `ev_83d61828c5144523b9cb4161b9344172b20004940eb4e240b178c4bd3bec3add`, with pseudocode pages `ev_eadda90f87040a23a66af024776aa2a6c60caac7d0a22c2e017981854f7f3f29` and `ev_11fe10589bc5e95502d5ec4301f8f6bf76d99d9e9ced97db0a74598154504f0c`; direct IDA disassembly independently corroborates the helper. These instruction observations do not identify the byte's meaning or establish callback effects, mutation safety, or runtime termination.
 
+The caller/target cross-check is supported by Ghidra helper mapping
+`ev_4c75203e3bf01eaaae96d3cec82022ea2650dd98aeb7390e9a5150a7ce909783`, incoming
+references `ev_d7209420c54310c48a1135c420d9c4fcc3396e93cabdcceb4dbfc1a16ab7c2b7`,
+and caller assembly
+`ev_1dc3f03855a9e962bd6839372ce1804f8a53930fbc06139b8aa4e1fa4d5dc2be`.
+Helper assembly and pseudocode are
+`ev_059cc9a17370301c7f9fb4454cc529773a1021aab25398d8c24e08e7bcb5e59a` and
+`ev_409c3aacd49964b53f61c26a3c10d37fe049c5145755fc373e427c9911426f7d`.
+The outer callsite is raw `0xC06773` / Ghidra VA `0x1007373`; VA `0x10082A0`
+was an arithmetic error and maps to raw `0xC076A0`, not helper raw `0xC376A0`
+(which maps to VA `0x10382A0`).
+
 `UiOldPairCallbackGateProjectionRules.Project` models only the captured arithmetic, threshold decision, and conditional `+0x20` value. Its `ulong` division gives the exact unsigned quotient; it neither executes callbacks nor infers clock units or cadence. The traversal evidence is a read-only static record sequence and does not simulate callback execution or tree mutation; callback effects and runtime behavior remain unobserved. These observations do not establish a snapshot, reference-counting discipline, or thread-safety guarantee. The ready-byte check is a caller-side precondition and is not added as an input or a second gate in this projection.
 
 ### UI angle-correction projection
@@ -42,6 +69,21 @@ The float result is stored at `+0x14`. A separate output byte at `+0x24` is true
 
 The derived-state method at raw file offset `0xCCA190` provides a captured output region with nine float slots beginning at object offset `+0x2DC` (ending at `+0x2FF`), followed by byte `+0x300`. Producer raw file offset `0xC95400` (code VA `0x1096000`) calls the derived-state method at raw `0xC95443`, then calls vtable slot `+0x34` at raw `0xC9544D` before evaluating its early gates. It tests byte `+0x300` at raw `0xC95456` and branches to the zero-return path at `0xC95458` when the byte is zero. Otherwise, the `COMISS` sequence at raw `0xC9545E..0xC9546D` compares the float constant at VA `0x1C818E8` (raw file offset `0x18804E8`, bytes `0A D7 23 3C`, `0.01f`) with the captured float at `+0x2EC`; the following `JA` returns only when the ordered comparison says the threshold is greater than the field. If that comparison completes unordered, `JA` is not taken; this projection does not emulate floating-point exceptions.
 
+Coordinator Ghidra evidence: producer mapping
+`ev_e31fdbc0c70517928a59208f081f62c2468ffda7e2706292f19cd1ad9dcf7a59`,
+helper VA `0x10CAD90` / raw `0xCCA190` mapping
+`ev_89656b6c0cff8ac405273aed33658540632bd5dd2d344eb0d9dd17fa4c4c289a`,
+producer pseudocode/assembly
+`ev_6948016f3dfdc41cecbfc0ae3ab3c3de061912e194075740486a60b5d6eeb1bd` /
+`ev_b051b02a9c79ac210bb68ca4908a0657b59a82f98861ae66108c2320570533c6`, and
+helper pseudocode/assembly
+`ev_4cc798be7a1b11803013d8c56cd083c0e0808b92eb1afc19d4fb26b7002476b0` /
+`ev_23bd9b287179d9802e250c2ebfcdf358812ae3ec473783ec9d0d4f7ecb058468`.
+Threshold mapping and bytes are `ev_f7aa96c69f39b2ce40c9cf3af9e530bfcbed1e233e35457abdd43bfa9ff4c7ab` and
+`ev_5df81f424c715a81edde3ce2eee3285560de8ec50f8b830359ce4721e2e949fd`.
+These are coordinator cross-checks; earlier agent observations without REA/IDA
+access are supporting evidence only.
+
 Either early rejection skips the later virtual calls at slots `+0x20` and `+0x28`, the conditional virtual call at `+0x74`, and descriptor append. Passing those gates is not itself append eligibility: the later path still requires the input object's byte `+0x72C` to be nonzero and the UI-manager descriptor pointer at `+0xA08` to be nonnull. The UI-manager global at VA `0x1E002B8` is dereferenced without a null guard. `UiPayloadProducerGateProjectionRules.Project` accepts captured values only, reports early-gate and append-gate decisions separately, and does not execute the derived-state helper, virtual calls, or append. It neither models an overall native return value nor treats a zero result as successful fallback; append-gate passage does not assert that a record was actually appended. Tests cover every byte value for the two byte gates, ordered finite comparisons, NaN/unordered operands, and infinities.
 
 The append helper at raw `0xC97380` receives the descriptor pointer as `ECX`. Its observed header has begin, end, and capacity pointers at offsets `+0`, `+4`, and `+8`. At raw `0xC973BA–0xC973BF`, it tests the current end pointer: on the nonnull path it copies a local four-DWORD record sourced from fields `+0x338`, `+0x33C`, `+0x340`, and `+0x344` to the current end; on the null path it skips those copies. Both paths reach the `ADD [ESI+4], 0x10` at raw `0xC973D7`, so this does not establish that null is a valid buffer or that a record was successfully appended. Local record order is `+0x33C`, `+0x338`, `+0x340`, `+0x344`, as established by stores at raw `0xC9553A..0xC95549` to the record passed from `EBP-0x34`. An input source pointer within `[begin, end)` has its offset from begin saved. The full-capacity path reaches raw `0xC978F0`; after that helper returns, the saved source offset is aligned down to a 16-byte boundary and rebased against the current begin. This describes static control flow and pointer arithmetic, not successful append, valid null handling, or a successful helper return. These offsets support only a positional 16-byte native-record projection (the four source fields use bit-preserving MOVSS transfers), not semantic field names, rendering meaning, ownership rules, or a wire format.
@@ -54,11 +96,41 @@ A separate constructor candidate at raw `0xC91F10` / VA `0x1092B10` directly zer
 
 Follow-up analysis found another use of `+0x310/+0x314` in `uiOverlayFrame`. Its constructor at raw `0xCF0DA0` / VA `0x10F19A0` calls the `uiFrame` constructor at VA `0x105DBE0` / raw `0xC5CFE0`, installs `uiOverlayFrame::vftable`, initializes `+0x310` to zero and later loads it from manager field `+0x5D0`, and sets `+0x314` to `0xFFFFFFFF`. Its configuration routine at raw `0xCF0EB0` / VA `0x10F1AB0` stores the `"texture"` lookup result at `+0x310`; for a nonempty `"region"` value, it invokes virtual slot `+0x34` on that texture object and stores the result at `+0x314`. Its render routine at raw `0xCF1470` / VA `0x10F2070` passes both fields to `0x10A8320`, then calls the base-frame routine at VA `0x105FB40` / raw `0xC5EF40`. Ghidra assembly Evidence: constructor `ev_12f4eeb6b36178bc65f882d69c89ce4a058cb8cf2817eb1bfc5b121eb922642f`, configuration `ev_c484baf54b2d80a71e7ea9e38508bdb3ca675afef2b05a2a9605119be6bcc795`, render `ev_8852b28407da1b26be7e6e28247016695f5284fb3ead88278df05e926de368ab`; the base `uiFrame` constructor pseudocode is `ev_84d2dda9c204e2c8d85c6afb68a2d8a19547126737a734dd882c88a75753882c`.
 
-These observations show that matching offsets alone do not identify a recursive-range owner: the overlay-frame path uses them for texture- and region-associated values. The enclosing `uiFrame` caller passes child entries to the producer, but current evidence does not establish that a `uiOverlayFrame` instance is one of those entries and passes its gates, or that the pair has uniform meaning across the producer's input types. Keep the recursive field owners and population paths unresolved; REA unknown `unk_f050a1bcd70858fe988c15a2c7eb61d99abcc78a0d1ba32f10acbe51a7295b6e` tracks the open question. No runtime behavior or bug conclusion is established.
+These observations show that matching offsets alone do not identify a
+recursive-range owner: the overlay-frame path uses them for texture- and
+region-associated values. The enclosing `uiFrame` caller passes child entries
+to the producer, but current evidence does not establish that a
+`uiOverlayFrame` instance is one of those entries and passes its gates, or that
+the pair has uniform meaning across the producer's input types. Keep the
+recursive field owners and population paths unresolved; REA unknown
+`unk_f050a1bcd70858fe988c15a2c7eb61d99abcc78a0d1ba32f10acbe51a7295b6e`
+tracks the open question. The separate agent report lacked MCP access and is
+not independent verification of this owner relationship; the coordinator's
+cited IDA/Ghidra checks do not resolve it. No runtime behavior or bug
+conclusion is established.
 
 The bounded `NativeRecordVectorCapacityProjectionRules` projects count arithmetic only. For validated counts no greater than `0x0FFFFFFF`, it reports the maximum-used-count guard before increment; otherwise it computes `required = used + 1`, then chooses `max(required, oldCapacity + oldCapacity/2)` when that addition stays within the maximum, and `required` when it would exceed the maximum. Its byte count is the projected count multiplied by 16, which fits in `uint` throughout the validated range. Counts above the maximum are rejected by this managed projection with `ArgumentOutOfRangeException`; that is input validation for the projection, not a claim about a native exception. `C97380` separately rebases an alias source offset after growth; this projection does not model pointers or aliasing.
 
 The native failure evidence is separate from that arithmetic projection. At raw `0xC978F0`, the full-capacity path for `used == 0x0FFFFFFF` pushes `"vector<T> too long"` (VA `0x1C5EA14`) and calls `MSVCP120.dll!std::_Xlength_error(char const*)` through IAT VA `0x1AC45C0` at raw `0xC9791C`. This is consistent with the normal CRT contract of throwing `std::length_error`, but the EXE proves the call site, import, and message—not the external CRT implementation or its behavior at runtime. A separate count guard at raw `0xC97FA0` rejects `count > 0x0FFFFFFF`; the growth allocation helper at raw `0x12B7FB0` calls the allocator at raw `0x12C8A20`. The caller's null-result branch calls `MSVCP120.dll!std::_Xbad_alloc(void)` through IAT VA `0x1AC4424` at raw `0xC97FFB`. The normal CRT contract is to throw `std::bad_alloc`; if that imported call hypothetically returned, native control would continue at raw `0xC98001`. That fallthrough is not evidence that the old allocation remains preserved. The projection neither simulates these exceptions nor models hypothetical writes or allocation-failure behavior. Its `MaximumUsedCountGuardInvoked` decision name describes a projection result only; it is not a report of native runtime execution or a guard side effect. The projected capacity is an arithmetic request only and does not assert allocation success or failure.
+
+Coordinator Ghidra evidence for the append/growth chain: append helper VA
+`0x1097F80` / raw `0xC97380` mapping, pseudocode, and assembly are
+`ev_65d9613469518ff5306c6cb598afd82981fe3da5bdc05fd55adbb403ea473bd6`,
+`ev_2a0698c6aa2c63dc0561ce7f6b35f867bae49ad4ded7cee00fce6f62060fad79`, and
+`ev_42489f38f8c93ee59ff467e4af5583df182722ff75d54127881d46bebdc6ae36`.
+Capacity helper VA `0x10984F0` / raw `0xC978F0` mapping and pseudocode are
+`ev_6f4f9ce5eaa8788e61817039ab0db0330924421e863ecea24d7f53d3ea101186` and
+`ev_a367109b97678477c584fef97310d537041268856f0287dfc320faa1caafa970`;
+growth helper VA `0x1098BA0` / raw `0xC97FA0` mapping, pseudocode, and assembly
+are `ev_18453cbae32995f02c0e2e375784b3fdaca54ffbb7553238f1672c8ca3d2a298`,
+`ev_dfe5396578fb74cb301cf1bbda59751f9003d77be89766e35646f9d80c4ecf7a`, and
+`ev_0a7803f4e3f15a9371546f01c2637a3887419c86416b5125e8f148b8d00251d1`.
+Allocator-wrapper VA `0x16B8BB0` / raw `0x12B7FB0` mapping, pseudocode, and
+assembly are `ev_65997a82ab2a10939b5239e76fefcb75879b4649863c04ff927abc0000ce00a7`,
+`ev_c4967622a2a72cdf9791bd901ae33ccffd83a606dcb26ed34126a4c86759d4c0`, and
+`ev_b8334243cdb689c4f739ffd9c7a4c7de673fdeb15a4b322eea95d4101e0eeb01`.
+These coordinator records substantiate static arithmetic/call sequences only;
+they do not establish allocation success or external CRT behavior.
 
 Separately, one concrete cursor registration at raw `0xBFD6D0` calls `LoadCursorA(NULL, 0x7F8A)` through IAT VA `0x1AC4C2C`, then inserts into the tree at UI-manager `+0x6C8` through raw `0xC06D40`. The observed node constructor at raw `0xC1675D` stores the key at node `+0x10` and payload at `+0x14`. This records one concrete registration only, not all cursor-tree payloads or registration behavior.
 

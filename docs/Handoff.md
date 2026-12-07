@@ -155,68 +155,11 @@ reconciling partial units before unchecked ones.
 
 ## Agent audit relay: Startup UI manager and shader pool reset
 
-Two MAI Code 2 Flash reverse-engineering reports checked nonoverlapping
-documentation scopes against the pinned active executable, both confirming
-its size and SHA-256. The UI-manager pass covered `docs/StartupUiManager.md`
-lines 3–40; the shader-pool pass covered `docs/StartupShaderPools.md` lines
-61–101. Both agents reported that REA/IDA were unavailable to them, so their
-local PE/disassembly and byte observations are supporting evidence, not live
-provider verification; neither modified repository files or ran tests.
+Source-level findings and evidence are retained in:
+- `docs/StartupUiManager.md` — initializer, pointer adjustment, old-pair nested traversal, payload gates, append/growth chain, and unresolved field/dynamic-type ownership.
+- `docs/StartupShaderPools.md` — destructor/helper evidence, conflicting static return indicators, and allocator/callback/ownership caveats.
 
-The UI-manager report supports the constructor/initializer byte gates,
-descriptor callback/store sequence, cursor state/cache predicates, and
-old-pair callback-gate slices. It leaves caller reachability, callback/API
-outcomes, and object lifetime unresolved; some nested traversal/payload
-details were not fully re-disassembled in its bounded pass. The shader-pool
-report supports the documented function-entry bytes, arithmetic and dispatch
-boundaries, reset callback call shape, and storage/helper sequences. It
-explicitly does not establish allocator/reporter return behavior, callback
-targets or effects,
-memory validity, ownership, thread safety, or whole-loop termination.
-Continue coordinator REA verification before treating either report as
-complete; no audit unit is certified complete by these reports.
-
-Coordinator Ghidra has now cross-checked the UI initializer: VA `0xFFBF10`
-maps to raw `0xBFB310` (`ev_200ded2b1b64d62db6f044a0d7fcdf68a63dc62d011411d74eb687a2cb3d9676`),
-and pseudocode (`ev_da8ec2556711b1fae71cc8b3b30b19999824a2d2c00c924ead94ece57778cd28`)
-shows the vtable `+4` guard, partial-ready `+0x671` write, descriptor callback
-through slot `+0x30`, store at `+0xA08`, state-sync slot `+0xB0`, and ready
-write at `+0x672`. For the shader singleton destructor, Ghidra maps VA
-`0x16CCE80` to raw `0x12CC280` (`ev_5827924860421c133fb93812556ec3ece055795f2698c568392a9f40dda1e803`);
-its pseudocode (`ev_5993d20ffdb872e776cc84495bfaca70e1f8533270c9671669bb5928aee3fe63`)
-confirms vptr replacement and `+8/+0xC` clears. Its helper target VA
-`0x16C9960` maps to raw `0x12C8D60`
-(`ev_d7c383962d8c9a02d83d1514f64dff28d1d35689584d4aa52dc9decbd5bf0e8f`);
-helper pseudocode `ev_29308e586b60fccdf6bc9bf2d173609a3024a5b3ec240411763e1b56155303bd`
-shows `VirtualQuery`/`VirtualFree` and abort paths. Ghidra flags this call
-target no-return at the destructor callsite. Direct assembly additionally
-shows a helper `RET` at VA `0x16CA05B` and caller bytes after the call, ending
-in `RET 4` at VA `0x16CCEA9` (helper Evidence
-`ev_a815177d4f02b902f3ea1691507a387e08fe9ddbabd796105d5889463ea135fc`;
-caller Evidence
-`ev_9b226a4d3794a0f5304de0d14fd50313617ce489b497663b086423322dab186e`).
-This instruction stream contradicts the no-return classification, but static
-evidence does not establish that the deleting path reaches either return at
-runtime. `StartupShaderPools.md` now records the distinction without claiming
-allocator identity or proven runtime return. The rest of both agent scopes
-still needs coordinator-level verification.
-
-The UI-manager report's `0x30B1B4` pointer-arithmetic claim is now verified
-and corrected to identify distinct instructions: Ghidra's containing-function
-resolution places VA `0x70BB50` around the raw `0x30B1B4` sequence
-(`ev_8edcfd6ca0adb5d525fbf5642ffa4326bfa43afd8905035b3bd48d08cdb14b4f`).
-Instruction Evidence `ev_7ae0dd4c90e2894e7f568c5b87ac312de2966acd83aa91b66f85618b223e88a6`
-shows an indirect call at raw `0x30B1B4`, followed by `ADD EAX, 0x48` at raw
-`0x30B1D8`; the adjusted pointer is pushed as an argument to a later virtual
-call. The concrete source object and its semantics remain unresolved.
-
-Coordinator follow-up verifies the old-pair nested traversal against the pinned active sample (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`). Ghidra maps VA `0x10382A0` to raw file offset `0xC376A0` (`ev_83d61828c5144523b9cb4161b9344172b20004940eb4e240b178c4bd3bec3add`); this is the direct helper target called at raw `0xC06773` / Ghidra VA `0x1007373` (`ev_4c75203e3bf01eaaae96d3cec82022ea2650dd98aeb7390e9a5150a7ce909783`, incoming references `ev_d7209420c54310c48a1135c420d9c4fcc3396e93cabdcceb4dbfc1a16ab7c2b7`). Caller assembly Evidence `ev_1dc3f03855a9e962bd6839372ce1804f8a53930fbc06139b8aa4e1fa4d5dc2be` shows the outer entry's `+0x14` value loaded into ECX before the direct call, then its `+0x0D` byte checked after return; this can re-dispatch the entry if successor calculation is skipped. The earlier tentative VA `0x10082A0` was an address-arithmetic error; it maps to raw `0xC076A0`, not the UI helper. Ghidra helper assembly `ev_059cc9a17370301c7f9fb4454cc529773a1021aab25398d8c24e08e7bcb5e59a` and pseudocode `ev_409c3aacd49964b53f61c26a3c10d37fe049c5145755fc373e427c9911426f7d`, together with IDA's active `FirefallClient.exe.i64` disassembly at raw `0xC376A0`, confirm the two nested tree walks at manager offsets `+0xE8` and `+0x118`, followed by the entry list at `+0x120`. Both tree walks dispatch through node `+0x14` / vtable slot `+0x14`, inspect byte `+0x0D` after the callback, and compute successors through `+0x8`, `+0x0`, and `+0x4`; a nonzero byte skips successor calculation and can cause the current node to be dispatched again. The list calls through entry `+0x8` / vtable slot `+0x14` and advances via entry `+0x0`. Byte meaning, callback mutation, lifetime, and runtime behavior remain unresolved. `docs/StartupUiManager.md` now records the verified branch behavior; the broader audit remains partial.
-
-Coordinator follow-up also checked the UI payload producer gate against the pinned sample. VA `0x1096000` maps to raw `0xC95400` (`ev_e31fdbc0c70517928a59208f081f62c2468ffda7e2706292f19cd1ad9dcf7a59`), and helper VA `0x10CAD90` maps to raw `0xCCA190` (`ev_89656b6c0cff8ac405273aed33658540632bd5dd2d344eb0d9dd17fa4c4c289a`). Producer pseudocode `ev_6948016f3dfdc41cecbfc0ae3ab3c3de061912e194075740486a60b5d6eeb1bd` and assembly `ev_b051b02a9c79ac210bb68ca4908a0657b59a82f98861ae66108c2320570533c6` confirm the derived-state call, virtual `+0x34` call before the two early gates, the byte `+0x300` test, and the threshold comparison against `+0x2EC`; helper pseudocode `ev_4cc798be7a1b11803013d8c56cd083c0e0808b92eb1afc19d4fb26b7002476b0` and assembly `ev_23bd9b287179d9802e250c2ebfcdf358812ae3ec473783ec9d0d4f7ecb058468` confirm the captured output writes, `_CIfmod` call path, and correction predicate. The threshold address VA `0x1C818E8` maps to raw `0x18804E8` (`ev_f7aa96c69f39b2ce40c9cf3af9e530bfcbed1e233e35457abdd43bfa9ff4c7ab`); its bytes `0A D7 23 3C` (`ev_5df81f424c715a81edde3ce2eee3285560de8ec50f8b830359ce4721e2e949fd`) encode `0.01f`. The same producer's pseudocode/assembly show two 8-byte-stepped ranges with conditional recursive calls; `docs/StartupUiManager.md` records their exact offsets and neutral predicates without assigning array or flag semantics. The early-return path, remaining producer call effects, and runtime outcomes remain unresolved.
-
-Coordinator Ghidra also cross-checked the 16-byte append/growth chain against the active sample. Append helper VA `0x1097F80` maps to raw `0xC97380` (`ev_65d9613469518ff5306c6cb598afd82981fe3da5bdc05fd55adbb403ea473bd6`); pseudocode `ev_2a0698c6aa2c63dc0561ce7f6b35f867bae49ad4ded7cee00fce6f62060fad79` and assembly `ev_42489f38f8c93ee59ff467e4af5583df182722ff75d54127881d46bebdc6ae36` confirm the `[begin,end,capacity]` pointer fields, alias-range test, 16-byte-down alignment/rebase after growth, conditional four-DWORD copy, and unconditional `end += 0x10`. Capacity helper VA `0x10984F0` maps to raw `0xC978F0` (`ev_6f4f9ce5eaa8788e61817039ab0db0330924421e863ecea24d7f53d3ea101186`); pseudocode `ev_a367109b97678477c584fef97310d537041268856f0287dfc320faa1caafa970` confirms the used-count limit and growth arithmetic. Its growth helper VA `0x1098BA0` maps to raw `0xC97FA0` (`ev_18453cbae32995f02c0e2e375784b3fdaca54ffbb7553238f1672c8ca3d2a298`); pseudocode `ev_dfe5396578fb74cb301cf1bbda59751f9003d77be89766e35646f9d80c4ecf7a` and assembly `ev_0a7803f4e3f15a9371546f01c2637a3887419c86416b5125e8f148b8d00251d1` confirm the count bound, `count << 4` allocator request, zero-result `_Xbad_alloc` call, and subsequent pointer-field updates if control reaches them. The size allocator wrapper VA `0x16B8BB0` maps to raw `0x12B7FB0` (`ev_65997a82ab2a10939b5239e76fefcb75879b4649863c04ff927abc0000ce00a7`); pseudocode `ev_c4967622a2a72cdf9791bd901ae33ccffd83a606dcb26ed34126a4c86759d4c0` and assembly `ev_b8334243cdb689c4f739ffd9c7a4c7de673fdeb15a4b322eea95d4101e0eeb01` show it calls size-based allocator VA `0x16C9620` / raw `0x12C8A20` and a diagnostic on a null result. This corroborates the documented static sequence, not valid pointers, successful allocation, external helper behavior, or ownership.
-
-Next pass: continue with the remaining partial UI payload claims in this document and `docs/StartupUiManager.md`. The constructor candidate at raw `0xC91F10` / VA `0x1092B10` directly zeros producer-read fields `+0x8C/+0x90` and `+0x310/+0x314` (Ghidra assembly Evidence `ev_68e130ed01c14da177160f94cbd77a5ecc5420a85cebb0883b8d8681a8def90c`), but its relationship to producer inputs remains open. Follow-up Ghidra assembly found that `uiOverlayFrame` also uses `+0x310/+0x314`: its constructor calls the `uiFrame` initializer, while config and rendering paths use the pair for texture- and region-associated values. This makes the producer field-owner/type mapping a concrete unresolved issue; REA unknown `unk_f050a1bcd70858fe988c15a2c7eb61d99abcc78a0d1ba32f10acbe51a7295b6e` records it. The separate `uiFrame` parent range at `+0x5C/+0x60` is initialized and passes entries to the producer, but does not prove which dynamic types reach the recursive loops. The active IDA MCP database matches the pinned SHA-256 and uses raw file-offset addresses (`base_address=0`); Ghidra `.text` VAs map by subtracting `0x400C00`. The current reverse-engineering agent lacked access to MCP tools, so its report is not independent verification; the coordinator used the live IDA/Ghidra connections directly. Continue through the remaining audit units using the session's coverage tracker and evidence ledger, regenerating the tracker after documentation changes. The broader audit remains partial; do not infer callback, allocator, ownership, or runtime behavior beyond evidence.
+Continue coordinator verification of the remaining partial UI payload claims, then use the current coverage tracker and evidence ledger to select the next incomplete audit unit. Keep callback mutation/lifetime/runtime behavior and shader allocator/reporter behavior, callback effects, memory validity, ownership, thread safety, and loop termination unresolved unless further evidence settles them. The coordinator owns tracker regeneration; do not infer runtime outcomes from static evidence.
 
 ## ClientApi round 25: signature header key
 
