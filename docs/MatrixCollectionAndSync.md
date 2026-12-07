@@ -482,8 +482,8 @@ Accepted130..255 values truncate to negative signed x86 rel8 bytes.
 This is a verified native quirk, not corrected to conventional rel8 bounds.
 Near predicate excludes Int32 minimum through minimum+5. Negative near
 offsets subtract6 before LE32 encoding; nonnegative offsets stay unchanged.
-The managed candidate order is short then near; native combined-array order
-remains unverified. No matches diagnose1040188017.
+Both native collector and managed projection order passing candidates short
+then near. No matches diagnose1040188017.
 
 `NativeGeneratedByteLoopWrapper.AssembleCapturedBody` saves12868D0's
 initial mode0 wrapper around externally captured body bytes. It selects

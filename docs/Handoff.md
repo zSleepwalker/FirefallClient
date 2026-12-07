@@ -1488,7 +1488,8 @@ inspected, not run.
 Pinned-image Capstone passes checked the conditional-branch gates and
 emitters and the seven numeric generated-operation pairs. Gate quirks,
 emitter bytes, pair values and modulo-seven selection agree with the managed
-models. The branch pass did not establish runtime candidate-array order;
+models. That branch pass did not establish runtime candidate-array order
+(subsequently resolved below);
 operation names and indirect RNG behavior rely on other evidence. Checks
 were inspected, not run.
 
@@ -1496,11 +1497,11 @@ A pinned-image pass established writer inline storage `+0x1C..+0x2B`:
 initialization returns with cursor `+0x1E`, and subsequent descriptor
 writes can consume more capacity. A second pass found distinct branch
 variant registrations and selection from an already-ordered span; native
-combined short/near order remains unproven. Documentation now distinguishes
-that uncertainty from the managed list order.
+combined short/near order was then unproven; a later collector trace resolved
+it, as noted below.
 
 An additional direct binary search did not recover the variant enumerator;
-native branch candidate order remains unproven. Table-source arithmetic was
+a later trace resolved branch order below. Table-source arithmetic was
 reviewed against coordinator-supplied IDA: scale/index/window and wrapped
 base addition match the model, while runtime pointer validity remains unknown.
 
@@ -1520,10 +1521,22 @@ pass verified dispatch and decoded managed bytes, but did not independently
 prove native lowering or candidate order.
 
 An OR lowering pass found native emitters for opcodes `09` and `0B` and
-ModRM arithmetic consistent with `D2`, but the inspected gates did not prove
-acceptance of two EDX descriptors. The managed candidate set and ordering
-remain unconfirmed as a native combined set; other registrations were not
-exhaustively excluded.
+ModRM arithmetic consistent with `D2`; its initial EDX gate assessment was
+incorrect and was corrected as described below.
+
+The candidate-list collector was located at raw `0x128D720`: it indexes an
+operation table, calls each registered predicate and appends accepted
+emitter results before selection. Follow-up traces checked branch and OR
+entries against that table. On an empty list the helper preserves
+diagnostic `0x3E000271` into the throw path; an initial contrary reading
+mistook the jump target and was corrected against original bytes. No native
+execution is implied.
+
+The collector trace establishes that passing JNZ and JZ variants are
+appended short before near. Rechecking OR gates against original bytes
+confirmed that the default mode-zero EDX/EDX record accepts `09 D2` then
+`0B D2`. This supersedes the earlier uncertainty and erroneous rejection
+claim; actual runtime selection remains unobserved.
 
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
