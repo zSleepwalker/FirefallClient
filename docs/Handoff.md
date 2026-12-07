@@ -488,14 +488,10 @@ entry-thunk disassembly are recorded in the PE-entry section of
 `docs\Startup.md`. This is read-only header and instruction evidence, not proof
 of runtime execution.
 
-A bounded repository/check audit of `StartupUiManager.md` and
-`StartupShaderPools.md` found broad projection-level checks for shader reset,
-but no clear dedicated checks for UI-manager initialization, angle correction,
-or concrete append/growth/recursive-range behavior. This was a source/check
-coverage review only, not binary evidence. At that checkpoint, the tracker
-reported 999 unchecked and 271 partial units. The current counts are at the
-top of this handoff. Continue the evidence audit before resuming the earlier
-reverse-engineering backlog.
+The historical source/check inventory, its non-binary validation limit, and
+the then-current 999/271 tracker snapshot are recorded in
+`docs\StartupUiManager.md`; use the current tracker above for coverage. Continue
+the evidence audit before resuming the earlier reverse-engineering backlog.
 
 The static UI-manager RTTI anchor, raw-byte corroboration, Evidence IDs, and
 limitations are recorded in `docs\StartupUiManager.md`. The RTTI anchor alone

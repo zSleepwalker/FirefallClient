@@ -488,7 +488,9 @@ Auto-login state 5 in `0x63E390` targets raw `0x63E890`. It validates the
 selected pair at Login `+0xA40/+0xA44`, searches the `0xD0`-stride character
 records for a matching first two DWORDs, then calls `0x63EB50` on the record
 and `0x63EE30` on its property map at `record+0xC8`. This is a concrete
-post-selection path, not proof of a completed World-mode transition.
+post-selection path, not proof of a completed World-mode transition. A
+rejected selected pair returns without changing `+0xA48`; the store of
+`-1` at `0x63E954` belongs to the separate state-7 case.
 
 The preparation routine `0x63EE30` reads property keys `name`, `is_dev`,
 `race`, and `gender`. An empty name logs `SetupCharacter : empty name` and
@@ -508,12 +510,16 @@ when connection-object unsigned state DWORD `+0x0C` is at least 2, logging
 `Matrix is already connected / connecting`. On the permitted path it calls
 `0x494CA0` on the Login-owned connection object with the retained destination
 text and returns success.
+The state-5 caller does not test that result: it increments `+0xA48` after
+the call regardless, so the increment does not prove a connection started.
+Its argument is data VA `0x1E66BEC`, whose runtime meaning remains unknown.
 
 Although `0x494CA0` has a preexisting message-24-oriented name in the IDB,
 this call must not be described as an immediate message-24 send:
 the preceding state gate allows only state <2, and on that branch
-`0x494CA0` resets connection state, sets it to 2, retains the supplied text,
-and calls `0x494E30`. Its message-24 descriptor branch is instead for states
+`0x494CA0` resets connection state, sets it to 2, retains the supplied text
+when nonempty, and calls `0x494E30`. Empty text does not clear an older
+preference. Its message-24 descriptor branch is instead for states
 6/7. The oracle-ticket request and its callback/transport-open boundary are now
 documented in [`MatrixConnection.md`](MatrixConnection.md). The app-mode
 transition remains unresolved.
