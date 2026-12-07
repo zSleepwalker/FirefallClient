@@ -87,6 +87,14 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   cased ASCII `Date` names are normalized on this path before the
   case-sensitive lookup. Other producers, duplicate handling, and runtime
   header contents remain unverified.
+- In the ordinary-header insertion helper, `0x31EAD0` either links the
+  candidate via `0x31E930` or, when the final ordering predicate is false,
+  cleans up the candidate subobject and candidate at
+  `0x31EBE8–0x31EBF5`, returns the selected node, and sets its result flag to
+  zero. That rejection block does not directly write the selected node's
+  value at `+0x14`. Equal keys make the predicate false, but its false result
+  alone is not proof of equality; complete duplicate policy and cleanup
+  side effects are not established by this bounded trace.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
