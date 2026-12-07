@@ -427,27 +427,10 @@ The previous Luna-versus-MAI reports were similar but neither independently
 verified the binary, so they do not justify switching the subagent preference
 to MAI Code 2 Flash.
 
-Startup queue insertion follow-up: Ghidra assembly at VA `0x70EC3F..0x70EC45`
-shows the insertion helper passing `app+0xB84` as the queue receiver. Its
-sub-helper at VA `0x715C60` uses the queue's block-pointer array, capacity,
-cursor, and count at `+4`, `+8`, `+0xC`, and `+0x10`; it stores two 8-byte
-`{modeId, payload}` entries per allocated 16-byte block and increments the
-count. The wrapper at VA `0x724C80` forwards the requested mode and a zero
-payload. However, the helper at VA `0x70EAB0` bypasses normal insertion when
-`app+0x0C` is nonzero and the requested mode is 1. The value of that flag and
-the behavior of that special path at startup are not established, so
-`docs/Startup.md` now describes the initial Login request conditionally rather
-than claiming unconditional entry into Login. Its static call path invokes the
-timing accumulator at VA `0x724A00` and then the mode dispatcher at VA
-`0x70E450`; the accumulator is not the queue-drain routine. Evidence:
-`ev_1d02d28a2dc62055c2ad01d067290e086f80ed65403eeb818ae686fa671e4e76`
-(enqueue helper assembly), `ev_b8dc56404f87e2384e1fb97e55ddad610cf6f6a4954a8023738b007f33ca79c9`
-(enqueue helper pseudocode), `ev_c686b0e1b86d28238333adb15cf082aac3655369f8895b81cc4b97064351d678`
-(ring insertion helper), `ev_6681f1703129de6796bbabccf3f3c4e450245ba95a437e8c0d680d188596fa02`
-(mode/zero-payload wrapper), `ev_f098419f70f1b01d39049a98b2113436bf22798c22e0a6d6f7257f34ecde05c1`
-(timing accumulator), and `ev_a032783c43cd089127eb4a1dde47786e1087cdc8b2d1b66e16879427087edbf5`
-(startup initialization pseudocode). This is static analysis; it does not
-establish the runtime flag value or special-path outcome.
+Startup queue insertion follow-up: see the pending-mode queue discussion in
+`docs\Startup.md` for the insertion path, six Evidence IDs, and static limits.
+The `app+0x0C` special-path condition and its startup effect remain unresolved;
+do not claim unconditional entry into Login.
 
 Second mode-request path cross-check: raw `0x30D790` (VA `0x70E390`) first
 calls helper `0x70E2E0` with its two incoming flags, then resolves a selected
