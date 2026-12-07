@@ -119,6 +119,14 @@
   (`0x1317F80–0x1317FE7`). Thus a successful normalized query does not by
   itself establish that removal matches the same entry. Runtime root and list
   values, indirect effects and the gate's meaning remain unknown.
+- At `0x38B36D–0x38B3B1`, the reconfigure routine iterates its own
+  `this+0` vector of string pointers, passes each pointer slot to
+  `0x1317F80`, and then resets the vector end to its beginning. The remover
+  dereferences the slot and unlinks the first byte-for-byte, case-sensitive
+  matching node, if any; the loop advances without checking the return.
+  The next vector at `this+0xC` is handled separately through `0x1318300`.
+  Neither loop establishes that every manager-list entry was removed.
+  Concrete vector contents, their ownership and runtime results remain unknown.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
@@ -135,8 +143,8 @@ or indirect paths to the ordinary list remain unresolved.
 ### Ghidra cross-check
 
 - On the pinned sample, Ghidra 12.1.2 decompiles VA `0x78BF10` (raw
-  `0x38B310`) clearing the ordinary and AssetDB lists through VA `0x1718B80`
-  and `0x1718F00`, then reading `FilePaths.AssetPath` with default
+  `0x38B310`) invoking the ordinary and AssetDB removers through VA `0x1718B80`
+  and `0x1718F00` for tracked entries, then reading `FilePaths.AssetPath` with default
   `system/assetdb`. The value passes through VA `0x78DEB0` (raw `0x38D2B0`),
   which directly calls the AssetDB add routine at VA `0x1718C80` (raw
   `0x1318080`). That routine calls the shared normalizer at VA `0x17186D0`
@@ -161,8 +169,8 @@ or indirect paths to the ordinary list remain unresolved.
   manager `this[4]` (`+16`), and increments `this[5]` (`+20`). Wrapper
   `0x38D2B0` passes global `0x1DFFF5C` as the manager. Loader `0x38B310`
   calls the wrapper directly at `0x38B4DD`, `0x38B7A4`, `0x38B9C0`, and
-  `0x38BA3A`; it clears the ordinary `+8` and AssetDB `+16` lists under the
-  `+24` lock. This bounded call-site result does not exclude indirect routes
+  `0x38BA3A`; it invokes their removers for tracked entries under the
+  manager's `+24` lock. This bounded call-site result does not exclude indirect routes
   or additional writers. `0x1DFFF5C` is a PE VA data operand, not an IDA-flat
   code offset; see `BinaryLayout.md` for address mapping.
 - This corroborates the `[FilePaths] AssetPath`-to-AssetDB-list route only. It
