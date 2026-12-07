@@ -22,9 +22,13 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   starting with each dot (for example `.example.com`, then `.com`). It
   lowercases each suffix before lookup. This fallback runs only for the
   default-port cases selected by a 0/1 URL discriminator, with ports 80
-  and 443 respectively. Those discriminator values and ports are verified;
-  this bounded audit did not trace the discriminator's producer, so its
-  mapping to HTTP versus HTTPS is not established here. The direct key is
+  and 443 respectively. URL parser `0xBCE800` assigns 0 for a recognized
+  case-insensitive `http://` scheme and 1 for `https://`; it also assigns 0
+  when no `://` scheme is recognized and rejects other explicit schemes.
+  It defaults the port to 80 or 443 accordingly unless one is specified.
+  Adapter `0x323150` writes the parser output at request `+0x0C`, matching
+  the lookup and updater inputs; its invocation on every request path is
+  not established. The direct key is
   lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`
   (raw `0x1872134`). The tree search is ordered; the comparison at `0xBC61C0`
   is an inline NUL-terminated byte comparison, not a literal `strcmp` call.
