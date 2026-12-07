@@ -107,33 +107,14 @@ meanings, alternate producers, and callback-route pointer preservation remain
 unestablished. Use the tracker and ledger above to select the next bounded
 unit; reconcile partial units before unchecked ones.
 
-## Live continuation: Character selector 0x76 (December 4)
+## Live continuation: Character selector 0x76
 
-The pinned sample remains SHA-256
-`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
-IDA's flat-file bytes at raw `0x5265B0` show the `AbilityCooldowns`
-constructor installing vtable `0x1C67038`, then initializing message `+0x28`
-with `0x1C80CC4` and zeroing `+0x2C`, `+0x30`, and `+0x34`. Reader
-`0x5EEE60` passes the state at `+0x28` to virtual slot `+0x10`. Shared reader
-`0x12CB9D0` checks the blob storage pointer at `+4` before copying. The
-receiver at raw `0xACE210` computes `(message[+0x2C]-message[+0x28]) >> 6`
-and walks records with a `0x40` stride. These are static producer/consumer
-layout observations; blob semantics, runtime reachability, and runtime outcome
-remain unknown.
-
-Ghidra mapped VA `0x9261B0` to raw `0x5265B0`
-(`ev_e1e8be2be6a4467ccecfac8dc45fc81008ba0687d3acb5d47e770e347fe01f8e`),
-VA `0xECEE10` to raw `0xACE210` (function Evidence
-`ev_460eac9dbbe5e861a533be81cfcde31323d66c4171cb2a7fb504eab0f5582914`),
-VA `0x9EFA60` to raw `0x5EEE60` (function Evidence
-`ev_1c2709049fe5b7b805f836d95bcaeb320ac179d8c86e2449fee2e765fd396937`),
-and VA `0x16CC5D0` to raw `0x12CB9D0` (function Evidence
-`ev_38ad7808787c0d5b52d19ae17d48f475849cd46a677882b72f6578fc589c7295`).
-The Ghidra constructor-function boundary did not match the direct IDA entry,
-so only the address mapping, not Ghidra's constructor pseudocode, is cited for
-that constructor. The previous callback-route assertion was removed because
-this audit did not independently verify pointer preservation along that route.
-Neither the executable nor IDA database was modified or run.
+The `AbilityCooldowns` producer/receiver layout discrepancy, four Ghidra
+Evidence IDs, and constructor-mapping and callback-route limits are recorded
+in `MatrixSecondaryGameProtocol.md`. Blob semantics, allocation-failure
+consequences, runtime reachability and outcome remain unresolved. Use the
+tracker and ledger above to select the next bounded unit; reconcile partial
+units before unchecked ones.
 
 ## Live continuation: BinaryLayout switch mapping (December 4)
 

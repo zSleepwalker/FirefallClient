@@ -60,6 +60,19 @@ This is a static parser/receiver layout discrepancy; runtime reachability and
 outcome remain unknown. The blob contents' semantics and allocation-failure
 consequences remain unresolved.
 
+Focused December 4 cross-check evidence: Ghidra constructor address mapping
+`ev_e1e8be2be6a4467ccecfac8dc45fc81008ba0687d3acb5d47e770e347fe01f8e`,
+receiver function
+`ev_460eac9dbbe5e861a533be81cfcde31323d66c4171cb2a7fb504eab0f5582914`,
+reader function
+`ev_1c2709049fe5b7b805f836d95bcaeb320ac179d8c86e2449fee2e765fd396937`,
+and shared `slBlob` reader function
+`ev_38ad7808787c0d5b52d19ae17d48f475849cd46a677882b72f6578fc589c7295`.
+The Ghidra constructor-function boundary did not match the direct IDA entry,
+so its record supports address mapping only, not constructor pseudocode. The
+callback-route pointer-preservation assertion is not established by this
+audit.
+
 ### Selector 0x77: `NPCInteraction`
 
 Entry36 maps selector `0x77` to VA `0xC1E33C` / raw case `0x81D73C`. It
