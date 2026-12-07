@@ -365,7 +365,7 @@ four-case switch above; no executable bytes were modified.
 ### Generated transformation provider: saved initialization prefix
 
 `NativeGeneratedTransformProviderPrefix` saves only the initial deterministic
-stage of constructor1285060/generator1286F00. Constructor stores RNG at+8,
+stage of constructor `0x1285060`/generator `0x1286F00` (raw offsets). Constructor stores RNG at+8,
 zeros DWORDs+4/+C/+10/+14, sets byte+18=1 and invokes generation.
 Generation draws an inclusive modulo-reduced count60..100 **first**, sets
 WORD+0=0200 and byte+2=3, allocates264 bytes at+C, then fills each byte from

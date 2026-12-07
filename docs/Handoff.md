@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,281 bounded units: 994 unchecked, 287
+currently covers 61 files and 1,281 bounded units: 993 unchecked, 288
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,281 bounded units (994 unchecked, 287 partial,
+tracker covers 61 files and 1,281 bounded units (993 unchecked, 288 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1456,3 +1456,10 @@ import table. Empty assignment retains destination capacity; larger values
 reuse capacity or free and allocate as needed. Distinct overlapping headers
 are not established safe, and the managed sort/heap models project content,
 not native allocation or lifetime behavior. No tests were run.
+
+A separate pinned-image Capstone pass confirmed the successful generated
+provider prefix at raw `0x1285060`/`0x1286F00`: one 60..100 count draw
+precedes 264 low-byte table draws, matching the managed prefix's 265 calls.
+Header and initial field writes agree. Native allocation, null-pointer and
+interrupted-execution behavior are not modeled; later generation was not
+re-audited and prefix checks were inspected, not run.
