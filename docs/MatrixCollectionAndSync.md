@@ -876,6 +876,28 @@ It is mutable, unsynchronized and **not cryptographically secure**.
 The inclusive unsigned wrapper is now saved below. Floating-point
 wrappers and other surrounding consumers remain outside this implementation.
 
+#### Focused scalar-seed/twist Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after the read:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only pass used Capstone, without IDA or REA access, on raw
+`[0x127FFD0,0x128000C)` and `[0x127FF20,0x127FFCA)`. Seeding stores state[0]
+at object `+8`, starts index `+4` at 1, multiplies by `0x6C078965`, adds the
+current index, and fills state words 1..623 through index 624. These accesses
+imply a footprint of at least `0x9C8`, but do not alone prove allocation size.
+
+Twist performs 227 iterations with tap `i+397`, 396 with updated tap `i-227`,
+then a separate last-word step using state 623, state 0 and state 396. The
+XOR/AND sequence combines the current upper bit with the next word's lower
+31 bits. Table VA `0x1C7EBA4` maps to raw `0x187D7A4`, whose DWORDs are
+`0` and `0x9908B0DF`. Native seed updates the index in-loop; twist resets it
+at `0x127FFA2` before the final state write at `0x127FFC3`. The C# model sets
+the index after each complete operation. Single-threaded completed states
+agree; intermediate observations and races are not modeled or established.
+Canonical/split-loop checks and seed anchors were inspected but not run in
+this focused pass; output tempering and array seeding were outside its scope.
+
 ### MT19937 array initialization and inclusive unsigned range
 
 Array seeder`0x1280010` is standard `init_by_array`: begin with scalar
@@ -955,6 +977,26 @@ For arbitrary unequal lengths its induced equivalence is nontransitive:
 Do not use it as a general ordered-set equality/comparer, or silently repair it.
 Equal-length records have ordinary unsigned lexicographic order; an external
 equal-length invariant is **not established**.
+
+#### Focused byte-comparator Capstone cross-check
+
+The pinned `FirefallClient.exe` was checked before and after the read:
+40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
+The delegated read-only Capstone pass, without IDA or REA access, covered the
+complete raw range `[0x127C8F0,0x127C972)`. It selects the unsigned smaller
+end-minus-begin length, skips equal four-byte groups, then compares individual
+bytes in increasing address order. Differing bytes reach `0x127C953`, which
+converts the unsigned comparison carry to the Boolean result. Exhausting the
+common prefix, including an empty prefix, returns false without a length
+tiebreak. Neither group-integer ordering nor an equal-length invariant follows
+from this body.
+
+The native body has no alignment, header, or pointer-validity checks.
+`NativeByteVectorHeapChecks` matches these bounded examples but was inspected,
+not run. Readable, correctly ordered buffers remain assumptions; the
+comparator-focused pass did not review adjacent heap algorithms, allocation,
+or copying.
 
 The saved algorithms preserve these comparator decisions:
 

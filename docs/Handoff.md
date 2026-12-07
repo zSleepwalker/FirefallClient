@@ -606,30 +606,14 @@ cross-check does not establish runtime handling or MT generator correctness.
 
 ## Latest MT19937 seed/twist and byte-comparator checks
 
-Two delegated read-only Capstone audits checked the pinned sample's SHA-256
-before and after. Scalar seeding at raw `0x127FFD0` and twisting at
-`0x127FF20` match the saved MT19937 recurrence and completed state. Native
-seed updates the index during its loop, and native twist resets the index
-before the final state-word write; the C# model updates it after each whole
-operation. The completed single-threaded results match, not necessarily
-intermediate observations under concurrent access. Output tempering, array
-seeding and concurrency remain outside this pass.
-
-The comparator at raw `0x127C8F0` skips equal four-byte groups, orders by the
-first unequal unsigned byte and returns false at equal common-prefix
-exhaustion without a length tiebreak. This matches the bounded managed
-comparator; native pointer validity and an equal-length invariant remain
-unestablished. Adjacent heap algorithms were not audited in this pass.
-The agents inspected existing checks but did not run them. Detailed raw
-instruction evidence and limitations are in the session ledger.
-
-On the 2026-12-07 resumption, REA started a fresh 7.0.0 session with no
-retained evidence or active target. Its Ghidra provider reported the
-installed version unsupported (requires 12.x at least 12.2); its IDA
-provider reported no `REA_IDA_MCP_CONFIG`. Standalone IDA MCP remained
-reachable and attached to `FirefallClient.exe`, so this did not prevent
-read-only direct IDA work. Do not treat this session's empty REA ledger as
-the earlier investigation's evidence; preserve the saved REA bundles.
+The seed/twist and comparator cross-checks, exact coordinates, sample identity,
+and validation limits are in `docs/MatrixCollectionAndSync.md`. If pursuing
+these paths, keep intermediate MT state/races separate from single-threaded
+results and establish comparator buffer validity/equal-length preconditions
+before generalizing. The fresh REA 7.0.0 session had no retained evidence;
+its installed Ghidra was unsupported (12.2+ required), and `REA_IDA_MCP_CONFIG` was
+absent. Standalone IDA remained available. Do not confuse that empty ledger
+with prior REA evidence; preserve the saved bundles.
 
 ## Latest MT19937 output and byte-heap checks
 
