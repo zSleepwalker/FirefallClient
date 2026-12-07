@@ -95,7 +95,10 @@ The setup routine calls virtual slot `+0xCC` on the same object at raw
 `0xE5D2CB`. If its vtable is VA `0x1C77EA8` (raw `0x1876AA8`), that slot
 points to raw `0xE5EA00`; the table's slot 0 points to the setup routine.
 Raw `0xE587A3` installs this vtable in a global object, but the setup
-routine's receiver was not proven to be that global or to retain that vtable.
+routine's runtime receiver and vtable remain unknown. At one static callsite,
+raw `0xE54C45–0xE54C67` passes global VA `0x1E69348` as receiver and calls
+its current slot `+0`; if the candidate vtable remains installed, this
+dispatch reaches the setup routine. Other callsites are not excluded.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path

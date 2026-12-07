@@ -114,7 +114,7 @@ On queue consumption, the selected map entry supplies the registered Lua
 state and callback reference. The consumer converts each JavaScript argument
 to the Lua-side value representation through raw `0xCBBE00`, then dispatches
 the registered Lua callback through a target at PE VA `0x1029540` (raw
-`0xC25940`) inside wrapper `0xCD6C10`. Its adapter role is inferred and its
+`0xC28940`) inside wrapper `0xCD6C10`. Its adapter role is inferred and its
 independent semantics remain unresolved. The `JSValue` retained at record offset `+4` is instead the
 optional trailing JavaScript continuation separated by the method handler.
 If it is undefined, tested through imported `JSValue::IsUndefined` (IAT VA
