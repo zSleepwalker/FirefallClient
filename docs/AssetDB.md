@@ -26,6 +26,7 @@
 - 0x13178B0 (on the AssetDB singleton) gets a base path from `VIBE_LoadBasePathFromSystemWideApi` (0x12B6E90) and passes it to 0x1317810.
 - 0x1317810 logs `Setting file search root directory to "%s"`, stores the string at this+0, converts `/` to `\`, and appends a trailing `\` if missing. An empty argument logs an error instead.
 - 0x1319520 resolves a relative name to directories. It converts `/` to `\`. If the name starts with `!`, it strips that character and returns a single-entry result without searching. Otherwise it walks the ordinary list (this+8), appends the name to each root, converts the path from UTF-8 to wide, calls GetFileAttributes-like `dword_1AC4318`, and keeps entries whose attributes include the directory bit (0x10). The result is a 3-dword vector, and the list is guarded by a lock at this+24.
+- A pinned-image trace shows the ordinary path skips `INVALID_FILE_ATTRIBUTES` at raw `0x13196FB–0x13196FE` before testing bit `0x10`; the leading-`!` branch bypasses the attribute query, so it does not establish that the stripped path exists.
 - 0x12BA030 `(path, mode)` converts both UTF-8 arguments to wide (code page 65001, 1024 and 256 wide-char buffers) and calls `_wfopen` through IAT `dword_1AC4704`. Callers use modes such as `"wb"`.
 
 ### Interpreted
