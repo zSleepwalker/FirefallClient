@@ -410,6 +410,17 @@ downloader `0x386D90` to `0x3865C0`.
   section `Id` is stored at `+4`, not `+8`. This trace does not equate the
   section byte with the later `[Hotfix] Level` value or establish runtime
   inputs.
+- The later `[Hotfix] Level` lookup instead stores the full `atoi` result at
+  the Base-Path object `+0x28` (`0x412993–0x4129B0`). The downloader selects
+  a section using its own `+0x1C` byte: after a low-byte count check and a
+  helper call, it decrements the stored selector as a byte and indexes the
+  vector at a `0x78` stride (`0x3874C7–0x3875BE`). A separate per-entry
+  `cmp`/`setbe` at `0x387647–0x38764A` passes the unsigned predicate
+  `entry byte <= downloader+0x1D` to the route wrapper. The inspected paths
+  do not establish that either downloader byte is the parsed global level.
+  The full-width index check invokes a diagnostic on failure; if it returns,
+  the code continues to the indexed access, so it is not a guaranteed bounds
+  rejection. Runtime selectors, diagnostic disposition and effects are unknown.
 
 ### Interpreted
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.
