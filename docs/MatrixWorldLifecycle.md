@@ -160,10 +160,16 @@ universal VA delta. No runtime execution or IDB write was performed.
   bytes, calls constructor `0x1026F70` if allocation succeeds, and stores
   the returned pointer at factory `+0x10` (`0x3119D6–0x3119FC`); failure
   stores null. Raw `0x31C7F0` links the factory node into the list walked by
-  `0x12C3A80`, but its own invocation is not established by this trace.
-  If registered with its recorded vptr and reached by the walker, slot
-  `+4` supplies the cell; actual registration, allocation, and receiver
-  identity remain unobserved.
+  `0x12C3A80`, but its own invocation is not established.
+- An independent static registration route is in the CRT initializer range:
+  the call at raw `0x136AE63` reaches imported `MSVCR120!_initterm` with
+  bounds VA `0x1AC507C–0x1AC8868`. The entry at VA `0x1AC5DD8` (raw
+  `0x16C49D8`) contains VA `0x6B2620`, mapping to raw `0x2B1A20`. That
+  initializer links node VA `0x1E00050` into head VA `0x1E4B0A4` using the
+  node's `+8` link. The bootstrap call at `0x2EAF3B` invokes the list walker;
+  for a reached node with byte `+4` zero it calls vtable slot `+4`. These
+  conditional paths connect the file-backed initializer and factory, but
+  actual initialization, allocation, and receiver identity remain unobserved.
 - The three scene lookup targets remain indirect through runtime global
   `0x1DFE970`; static bytes do not name their classes.
 
