@@ -417,6 +417,18 @@ for name-keyed registries (only direct string refs were searched).
 
 ### oEngineSystem construction and vtable (static pass)
 
+**Pinned-client follow-up:** For `FirefallClient.exe` SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`,
+the CRT initializer entry VA `0x1AC78D4` points to raw `0x2D2E00`, which
+links the candidate factory node. Raw `0xE4F630` also contains link/setup
+code, but its invocation is not established by that CRT entry. A separate
+alias chain reaches a conditional slot-zero dispatch at raw `0x10D8C7F`;
+if the instance has the candidate vptr, it targets raw `0xE54BF0`.
+Allocation failure can leave the factory marked created with a null instance.
+Runtime registration, instance contents and vptr are unobserved. See
+`CrashHandler.md` for the pinned-client trace. The earlier claims below
+must not be treated as proof of the pinned client's complete caller set.
+
 - **Observed (addressing).** The constructor function starts at raw `0xE4DFA0`
   (size `0x15E`) and stores vtable VA `0x1C77C2C` at raw `0xE4DFDE`
   (`C7 07 2C 7C C7 01`). It zero/initialises

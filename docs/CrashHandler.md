@@ -116,6 +116,11 @@ CRT entry VA `0x1AC78D4`, directly links the same candidate node into that
 list on the successful initializer path. The bootstrap walker can then call
 factory vtable slot `+4`, which points to raw `0xE4E660`; that routine
 constructs the candidate instance and stores it in the node's `+0x10` cell.
+If allocation returns null on the normal path, the factory instead stores
+null, links the node on the active list, and sets its `+4` flag. Its slot
+`+8` can later clear the instance cell without clearing that flag. Thus the
+factory walk does not guarantee a nonnull receiver at a later dispatch;
+exceptions and runtime ordering remain unknown.
 The inspected post-initialization run loop and shutdown
 dispatch other slots (`+0x20` and `+0x64`) through engine-cell aliases; they
 do not establish a receiver-verified slot-zero dispatch.
