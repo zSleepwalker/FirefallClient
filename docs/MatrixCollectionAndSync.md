@@ -523,6 +523,8 @@ immediate candidate order and singleton CL-count candidate for initialized
 mode0. `NativeGeneratedImmediateMoveTemplates` saves ordinary
 mode0 register MOV preparation: B0+index/imm8 then C6/ModRM/imm8;
 B8+index/imm32 then C7/ModRM/imm32, preserving native table order.
+The CL and ECX rotate-count preparation descriptors and their two ordered
+MOV candidates were independently traced for initialized mode0.
 The captured table pointer is encoded as a DWORD, never obtained from the
 host. `NativeGeneratedArithmeticTemplates` now lowers the initial BL/EBX
 ADD/SUB/XOR forms. Direct immediates have exactly one80/81 group candidate;

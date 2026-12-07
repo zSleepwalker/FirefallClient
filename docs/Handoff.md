@@ -1593,6 +1593,10 @@ immediate/register arithmetic candidates, including REX.W and native
 ordering. These apply only when the mode-one builder path is supplied;
 a native constructor selecting that mode is not established.
 
+For mode-zero rotate-count preparation, a pinned-image pass confirms
+the two ordered immediate MOV candidates for CL and ECX. It does not
+establish which candidate is selected at runtime.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
