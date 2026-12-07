@@ -41,9 +41,14 @@ Initialize loads `LoginUI.xml` through raw `0x30AF50`; failure logs
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
 `ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
-registers that context on the global layer stack. Shutdown requests its
-removal; the removal helper checks that the context's index is at most 10
-and that the indexed global entry is the same pointer before removing it.
+Shutdown requests removal of that context from the global layer stack; the
+removal helper checks that the context's index is at most 10 and that the
+indexed global entry is the same pointer before removing it. A bounded
+initializer trace did not establish the corresponding insertion.
+
+A pinned-image trace also found that a failed background-picker call reaches
+the same `Couldn't load Login GUI` log and false-return path. The initializer
+does not branch on the results of the 15 action-binding calls in that trace.
 
 The initializer reads `Development/ConsoleMacro` and may set it through a
 configuration callback. In the demo path, if both `Demo/DemoMode` and
