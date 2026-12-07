@@ -542,7 +542,17 @@ ordering contract remain unresolved.
 
 ## Unresolved
 - The thread object's field meanings beyond their observed uses, wait function
-  identity, and the source of the route-active count are not established.
+  identity, and the complete source of the route-active count are not established.
+- A bounded follow-up identifies a conditional writer for the callback's
+  count field. `0xBDE140` forms thread parameter `manager+4` at `0xBDE34F`;
+  trampoline `0x12BFDD0` invokes that parameter's vtable slot `+0x0C`.
+  Constructor `0xBDCE20` installs a subobject vtable whose corresponding
+  on-disk slot points to `0xBDE510`. If that vptr is retained for dispatch,
+  callback `+0xB0` aliases manager `+0xB4`. The constructor clears that
+  manager field at `0xBDCF3C`, and `0xBDE327–0xBDE32C` atomically increments
+  it after `0xBC43C0` returns nonzero and any intervening diagnostic returns.
+  Runtime vptr, thread creation and the field's complete writer set remain
+  unverified.
 - `ClientApi_PumpRoutes` also has a separately observed global-lock caller at
   `0xE99940`; its call schedule is not determined here.
 
