@@ -173,9 +173,10 @@ including the native default, without sending any request.
 
 The bounded completion path is directly visible in instructions:
 
-1. Worker `+0x1C` must hold a completion pointer. At `0xBC32B5` its
+1. Worker `+0x1C` must hold a callback-context pointer. At `0xBC32B5` its
    request-handle DWORD at `+0` must be zero; otherwise the worker returns without delivery.
-   The completed pointer is detached from worker `+0x1C`.
+   The context is detached from worker `+0x1C` at `0xBC32BE` before later
+   response handling; this path can also precede retry handling.
 2. Completion `+0x18` holds a `0x20`-byte response object; response `+4`
    holds the associated request. The response reset at `0xBC11D0` clears
    `+4`, initializes result kind `+8` to 1 and status word `+0x0C` to zero,
