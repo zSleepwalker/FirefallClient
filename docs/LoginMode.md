@@ -204,6 +204,15 @@ The object pointer has no local null check. The constructor calls this
 gate at raw `0x636AB0`; raw `0x63B537` is another direct tail jump, after
 logging branches which all continue to the gate. Indirect callers and
 runtime ordering remain unknown.
+Helper `0x63DE80` is also called directly by Update at `0x638C12` and by
+the response-retry path at `0x63C480`; it does not itself retest the App
+gates. It selects among ticket, Youxi, 369 and cached/reboot inputs. A
+selected provider's setup failure does not fall through to a later provider.
+On successful credential setup it calls request builder `0x63B550` and
+returns true without testing that builder's result. The return therefore
+does not prove request acceptance or successful login; the response-retry
+caller ignores it. Provider and request-manager side effects and runtime
+selection remain unknown.
 On the inspected App constructor path, a WORD zero store clears App `+0xA45`
 and an array initializer clears App DWORD `+0xA4C`. A later App-shaped
 routine at raw `0x3087E0` sets `+0xA45` to 1 after an optional call gated by
