@@ -61,6 +61,12 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
 ### Observed
 - Frame limiter: engine step `0xE55990` calls `0xE55C80(this)` (call at `0xE55C3E`) then `0xE55750(this+0x28, this+0x30, this+0x2C)` (call at `0xE55C4D`). `0xE55C80` (`__thiscall`) measures `QueryPerformanceCounter` (import `dword_1AC43B8`) against static baseline `qword_1EDFE08` and converts to integer microseconds. It selects FPS from `this+0x164`, then a signed override at `[dword_1E6A7BC+0x3C]` replaces it if positive or clears it if negative; zero leaves it unchanged. `[dword_1E6A824+0x3C]` replaces it when render virtual `+0x12C` returns zero and `[dword_1E6AB64+0x40]` is zero. When render virtual `+0x15C` returns nonzero, zero becomes 20 and other values are capped at 20 using unsigned comparison; a nonzero `this+0x168` then caps the result if unsigned-smaller. For nonzero FPS, unsigned division gives a `1000000 / fps` microsecond budget. If the budget strictly exceeds elapsed time it calls `Sleep((budget-elapsed)/1000)` (import `dword_1AC4374`, call site `0xE55DB3..0xE55DD4`), then spins on QPC with `pause` until elapsed reaches the budget. Zero FPS skips the wait. Both paths sample and store a new baseline; the flag at `0x1EDFE00` only gates initial baseline setup, not each wait. Scheduler behavior and field writers remain unresolved.
 - `0xE55750` is an FPS counter: QPC delta, min/max frame time and frame count accumulation; once more than 200000 us (`0x30D40`) elapsed it writes average FPS to `*a1` (via a float constant), and min/max-derived FPS to the two out floats, then resets.
+- The initial minimum interval is the raw-backed `.data` value `0x05F5E100`
+  (100,000,000 microseconds) at VA `0x1DFFBD0`, raw `0x19FDFD0`; its high
+  word is zero. Maximum interval, count and prior elapsed fields are in the
+  zero-filled virtual tail. The reset at `0xE55949` restores the minimum
+  sentinel. A literal-address scan found direct writes only within the FPS
+  routine, not excluding computed or alias-based writes.
 - On the normal CRT cold-start path, the initializer table passed to
   `_initterm` includes PE VA `0x6E4C40` (raw `0x2E4040`), a tail jump to
   raw `0x12C0F90`. That routine calls `QueryPerformanceFrequency` and stores
@@ -93,12 +99,12 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
 **Observed**
 - `0x1318080` (add AssetDB path, list head this+16, count this+20) has one caller: wrapper `0x38D2B0`, called 4x from `0x38B310`. `0x1318300` (remove from this+16 list) is called from `0x38B310` (loop at 0x38B3DC). `0x1317F80` (remove from this+8 list) is also called from `0x38B310` (0x38B38C).
 - `0x1317D00` (add ordinary, this+8) has one caller, wrapper `0xE56BD0`, called from `0xE52370` and `0x10D8A40`. Strings there: "localassets", "Engine", "system".
-- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately uses global VA `0x1DFFF5C` for search-list manager operations. It reads `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the direct path from `AssetPath` reaches AssetDB-list addition, but the direct-call CFG does not establish a `FilePaths`-to-ordinary-list mapping.
+- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately uses global VA `0x1DFFF5C` for search-list manager operations. It reads `Preview`, `searchlocalfirst`, `[FilePaths] AssetPath` (default `system/assetdb`), and `InstallDir` / `Development`; the direct path from `AssetPath` reaches AssetDB-list addition.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
-**Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to AssetDB-list addition is supported. `FilePaths`-to-ordinary-list mapping remains unproven; unresolved indirect calls may account for it.
+**Interpreted**: The direct path from `[FilePaths] AssetPath` (default `system/assetdb`) to AssetDB-list addition is supported. Other configuration and indirect paths to the ordinary list remain unresolved; see `AssetDB.md` Round 8.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
 ## Round 9: ini directives, hotfix path, AssetDB RTTI

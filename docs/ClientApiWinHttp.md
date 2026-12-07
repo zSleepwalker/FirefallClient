@@ -22,9 +22,13 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   starting with each dot (for example `.example.com`, then `.com`). It
   lowercases each suffix before lookup. This fallback runs only for the
   default-port cases selected by a 0/1 URL discriminator, with ports 80
-  and 443 respectively. Those discriminator values and ports are verified;
-  this bounded audit did not trace the discriminator's producer, so its
-  mapping to HTTP versus HTTPS is not established here. The direct key is
+  and 443 respectively. URL parser `0xBCE800` assigns 0 for a recognized
+  case-insensitive `http://` scheme and 1 for `https://`; it also assigns 0
+  when no `://` scheme is recognized and rejects other explicit schemes.
+  It defaults the port to 80 or 443 accordingly unless one is specified.
+  Adapter `0x323150` writes the parser output at request `+0x0C`, matching
+  the lookup and updater inputs; its invocation on every request path is
+  not established. The direct key is
   lowercased `host:port`, formatted by `"%s:%d"` at PE VA `0x1C73534`
   (raw `0x1872134`). The tree search is ordered; the comparison at `0xBC61C0`
   is an inline NUL-terminated byte comparison, not a literal `strcmp` call.
@@ -44,14 +48,53 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   suffix entries. The worker extracts the `"date"` response header and parses
   it at `0xBCB5A0` using the HTTP-date layout
   `"%3s, %d %3s %d %d:%d:%d %3s"`, `_strnicmp` month matching, and
-  `_mkgmtime64`. It stores parsed server time minus current `_time64()` in
-  node field `+0x14`, an offset in seconds. Lookup `0xBC1460` adds the
+  `_mkgmtime64`. The worker passes the low 32 bits of parsed server time
+  and current `_time64()` to the updater; its subtraction at `0xBC16C2`
+  uses 32-bit arithmetic and stores the result in node field `+0x14`.
+  Lookup `0xBC1460` adds the
   matching offset to the input timestamp; no match leaves the timestamp
   unchanged. `0xBC4CB0` returns an existing value slot or inserts a missing
   key, and `0xBC7A10` performs balanced ordered-tree insertion. The previously
   documented sample-mapped bytes/imports and CompanionTools guards for this
   date/clock-offset path are from a different `FirefallClient.exe.original`,
   not the active binary.
+- A later read-only check of the pinned sample confirms the call at
+  `0xBC338D` and the current-time source: `0xBC2B65–0xBC2B6C` saves the
+  IAT VA `0x1AC48D8` function pointer, identified in that PE as
+  `MSVCR120.dll!_time64`. After the parsed 64-bit date passes the `-1`
+  sentinel check, `0xBC3373` calls that pointer with null and passes only
+  its EAX low DWORD to `0xBC1680`; the parsed low DWORD is passed in EDX.
+  At `0xBC16C2` the updater subtracts the former from the latter. The live
+  import binding, actual timestamps, and path execution remain unobserved.
+- The pinned parser returns `EDX:EAX = -1` for null/empty input, fewer or
+  more than eight scanned conversions, or a final token whose first byte is
+  not `G` or third byte is not `T` (`0xBCB5B0–0xBCB634`). The middle byte
+  is not a rejection test: `0xBCB638–0xBCB648` writes 1 to the `tm` flag at
+  `+0x20` if it is `D`, otherwise 0. `GMT` therefore passes this local gate;
+  other middle bytes can also pass. The parsed weekday is not subsequently
+  checked, and an unrecognized month reaches `_mkgmtime64` with the
+  zero-initialized month field still zero. The bounded body contains no
+  explicit numeric range check before that call and returns its result
+  directly. CRT validation, normalization, live imports, and observed server
+  inputs remain unknown.
+- At `0xBC3307–0xBC3345`, the pinned worker initializes and searches for
+  literal `date` in the response tree. The search helpers `0x3104D0` and
+  `0x316840` use case-sensitive bytewise comparisons. A sentinel result,
+  null value, or empty value skips the parser at `0xBC3350–0xBC335F`.
+  The `HEADERS_AVAILABLE` producer parses raw headers and calls name
+  lowercasing helper `0x12B9B00` at `0xBC22C6` before ordinary map insertion
+  at `0xBC2313`; the helper includes a `tolower` fallback. Thus differently
+  cased ASCII `Date` names are normalized on this path before the
+  case-sensitive lookup. Other producers, duplicate handling, and runtime
+  header contents remain unverified.
+- In the ordinary-header insertion helper, `0x31EAD0` either links the
+  candidate via `0x31E930` or, when the final ordering predicate is false,
+  cleans up the candidate subobject and candidate at
+  `0x31EBE8–0x31EBF5`, returns the selected node, and sets its result flag to
+  zero. That rejection block does not directly write the selected node's
+  value at `+0x14`. Equal keys make the predicate false, but its false result
+  alone is not proof of equality; complete duplicate policy and cleanup
+  side effects are not established by this bounded trace.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
@@ -738,6 +781,14 @@ Runtime API behavior and notification ordering are not observed.
 - Retry eligibility helper `0xBC1130` reads response kind at `+8` and status
   at `+0xC`. It returns true for kinds 2 and 4; for kind 1 it returns true
   for status 408 or 501-599 except 504. The other kinds/statuses return false.
+- The Login response handler reads the same response field at `0x63B864`.
+  Its table at raw `0x63C5C4` maps kind 3 to the string `Cancelled`
+  (VA `0x1BB52F0`, raw `0x17B3EF0`) and kind 4 to `WinHTTP Error`
+  (VA `0x1BB52E0`, raw `0x17B3EE0`). Both take the non-kind-1 error
+  route; the handler supplies status zero and skips HTTP-body error parsing.
+  These are consumer labels, not a complete producer classification: kind 3
+  can be the unset-kind `HANDLE_CLOSING` fallback, not proof of a specific
+  cancellation action, and detached cleanup can preclude delivery.
 - In `ClientApi_PumpRequestWorker` (`0xBC2B30`), the retry branch at
   `0xBC3592` compares request byte `+0x3E` with limit byte `+0x3D` using an
   unsigned comparison, then calls the helper at `0xBC359D`. When the count is

@@ -207,12 +207,12 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 **Observed**
 - `0x1318080` (add AssetDB path, list head this+16, count this+20) has one caller: wrapper `0x38D2B0`, called 4x from `0x38B310`. `0x1318300` (remove from this+16 list) is called from `0x38B310` (loop at 0x38B3DC). `0x1317F80` (remove from this+8 list) is also called from `0x38B310` (0x38B38C).
 - `0x1317D00` (add ordinary, this+8) has one caller, wrapper `0xE56BD0`, called from `0xE52370` and `0x10D8A40`. Strings there: "localassets", "Engine", "system".
-- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately uses global VA `0x1DFFF5C` for search-list manager operations. It reads `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the direct path from `AssetPath` reaches AssetDB-list addition, but the direct-call CFG does not establish a `FilePaths`-to-ordinary-list mapping.
+- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately uses global VA `0x1DFFF5C` for search-list manager operations. It reads `Preview`, `searchlocalfirst`, `[FilePaths] AssetPath` (default `system/assetdb`), and `InstallDir` / `Development`; the direct path from `AssetPath` reaches AssetDB-list addition.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
-**Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to AssetDB-list addition is supported. `FilePaths`-to-ordinary-list mapping remains unproven; unresolved indirect calls may account for it.
+**Interpreted**: The direct path from `[FilePaths] AssetPath` (default `system/assetdb`) to AssetDB-list addition is supported. Other configuration and indirect paths to the ordinary list remain unresolved; see `AssetDB.md` Round 8.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
 ## Round 9: ini directives, hotfix path, AssetDB RTTI
@@ -259,7 +259,22 @@ downloader `0x386D90` to `0x3865C0`.
 - Window helper `0xE546F0` registers procedure VA `0x01253940`, which maps to raw `0xE52D40` (not raw `0x1253940`). A pinned-image PE/Capstone trace found four stack arguments, message-specific dispatch and a common `DefWindowProcW` path at raw `0xE535C2–0xE535CC`. The procedure uses indirect callbacks whose targets remain unresolved; the trace did not observe Windows messages or establish the six guarded fields' roles.
 - Coordinator IDA instruction and jump-table bytes (index table raw `0xE5371C`, target table raw `0xE53708`) show that `WM_DESTROY` (`2`) selects raw `0xE52FEC` and returns zero, while `WM_CLOSE` (`0x10`) selects `0xE52E94`, calls an unresolved pointer at `[EDI+0x50]`, then returns one on normal continuation regardless of that call's result. These routes bypass the common `DefWindowProcW` path; no runtime messages or callback invocations were observed.
 - A pinned-image PE/Capstone trace connects that pointer to the guarded block on the normal helper setup path: raw `0xE55086–0xE55099` passes `this+0xB8` to `0xE546F0`, which passes that value to `SetWindowLongA` with index `-21` at `0xE548D8–0xE548DC`; the procedure retrieves index `-21` with `GetWindowLongA` at `0xE52DB5–0xE52DC5`. If that stored value is retrieved, `[EDI+0x50]` aliases `this+0x108`, copied from incoming argument `+0x50` by raw `0xE55323–0xE55326`. The bounded procedure path does not check the retrieved pointer or callback for null before the close call, and the helper does not establish that the store succeeded. The actual runtime target remains unknown.
-- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Alias-initialization order and live target selection were not established in this pass.
+- A null `CreateWindowExW` result branches away from the userdata store at
+  `0xE54855–0xE54857`. On the nonnull path, the code does not test the
+  `SetWindowLongA` return: the subsequent test at `0xE548E9` examines the
+  result of the intervening call at `0xE548E3`, not the store. Actual window
+  creation, store success and message delivery remain unobserved.
+- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Live target selection remains unobserved.
+- The pinned-image CRT initializer table places alias-copy routines
+  `0x2D2D60` and `0x2D2D70` before factory registration `0x2D2E00`: the
+  aliases copy the address of instance cell VA `0x1E00470`, not the instance
+  itself. The factory walker at `0x2EAF3B` can populate that cell before the
+  application initialization call at `0x2EB18F`; allocation failure stores
+  null. The later indirect call does not check the cell's object or vptr.
+  The initializer table's raw offsets `0x16C64C4`, `0x16C64C8`, and
+  `0x16C64D4` map through their PE section to VAs `0x1AC78C4`,
+  `0x1AC78C8`, and `0x1AC78D4`, respectively. Runtime execution and
+  intervening changes remain unknown; see `CrashHandler.md`.
 - The candidate callback at raw `0x302EF0` takes no explicit stack arguments. A pinned-image trace found that it calls `0x30BFE0` with `"login"` if `App+0xB80 == 1`, or with `"Forcing Shutdown"` if `App+0x0C` is already nonzero. Otherwise it sets that byte, may call a reporter if `App+0xA28` is null, calls `0x2FD8A0` using that field, stores `EDX:EAX` to `App+0x10/+0x14`, and calls `0x30D790(App, 0, 0)`. Reporter continuation and the latter calls' full semantics remain unresolved. No later explicit descriptor `+0x50` store was found between `0x306EB4` and `0x30705A`, but intervening indirect effects were not excluded.
 - `StartupWindowProcedureProjection` models only the two identified message routes and optional 32-bit callback-slot address equality; it does not call native code or establish user-data provenance. Its close return is supplied only for a selected normal continuation; other messages remain unmodeled.
 
@@ -290,6 +305,64 @@ downloader `0x386D90` to `0x3865C0`.
 - The App-config accessor selects the supplied default only when its lookup returns null. A found key with an empty value returns a nonnull empty string rather than the HTTP default; the caller builds empty shared text from it. Null may also arise through unexamined error paths, so it is not unconditionally proof of a missing key.
 - The underlying lookup raw `0x12DC190` follows its `+0x10` linked configuration only if the local section is absent. If the section exists but the key does not, it returns null without consulting that link. A missing section with no parent also returns null: both branches reach `0x12DC2D8`, which returns the still-zero `EBX`. The key helper itself clears only `AL` on a miss, but its full `EAX` is not propagated by the outer lookup. A found empty key passes unchanged through the two observed expansion calls and shadows any linked value. The post-increment `+0x14` guard uses signed `JLE`: ordinary values through eight proceed, while a positive value above eight reaches a diagnostic and null return if the diagnostic returns. Negative or wrapped values can pass.
 - The diagnostic text names an INI recursion limit. Normal returns decrement `+0x14`, so it counts active nesting rather than lifetime calls; updates are not atomic. Recognized `@(...)` expansions can call back into lookup on the same receiver; the `${...}` callback uses `getenv` instead. Parent recursion uses the linked receiver, which may be the same only with a self-link or cycle; neither was established. Actual concurrent or recursive calls remain unknown.
+- Callback `0x12DA630` selects `0x12DC080` for one token and re-enters
+  `0x12DC190` on the same receiver for exactly two (`0x12DA69E–0x12DA6B0`);
+  other token counts reach a diagnostic. The one-token path passes the
+  current section and token as key to `0x12DC080`, which constructs lookup
+  arguments and calls `0x12DC190` with the same receiver at `0x12DC0D8`.
+  The two-token path supplies its first token as section and second as key.
+  Either lookup may subsequently follow the parent for a missing section.
+  At lookup entry, pre-increment
+  depth 7 becomes 8 and passes the signed guard; 8 becomes 9 and reaches the
+  limit diagnostic. Explicit decrements occur on the normal limit, miss,
+  expansion and parent-return paths. The bounded lookup body has no local
+  exception-registration prologue; an exception leaving before an epilogue may
+  therefore leave the count incremented, subject to unexamined exception
+  handling and side effects. No such exception outcome is observed.
+- When either callback returns null on the **later-marker delimiter scan**,
+  their shared expansion helper `0x12DDEE0` selects the extracted body as
+  the replacement,
+  or an empty string if its
+  pointer is null, before replacing the formatted token at `0x12DE0B8`.
+  After replacement it searches again from the initially saved match offset plus two
+  (`0x12DE0DD–0x12DE0FF`), so later markers in returned text can be
+  processed in the same invocation; markers before that scan position are
+  not revisited by this search. These are conditional static paths, not
+  observed environment values or expansion outcomes.
+- The `@(...)` callback tokenizes the extracted body using delimiter bytes
+  `(|)` at VA `0x1C56DBC`; `0x12B8580` skips delimiter runs and empty spans,
+  while spaces are not delimiters. In the later-marker scan, if one- or
+  two-token lookup returns null, the fallback uses the original extracted
+  body rather than a single split field. Other token counts reach a diagnostic and, if it returns
+  normally, the callback returns the original body itself. A nonnull empty
+  lookup value is distinct from null and does not select that fallback.
+- The direct single-marker path is different: if there is no later marker
+  and the second character is not a quote, `0x12DDFC7–0x12DDFD9` passes
+  the entire text after the initial marker to the callback, then assigns
+  its result to the original string. A null or empty result follows the
+  empty-assignment branch at `0x2FCC90`. For a lone `${NAME}`, this passes
+  `{NAME}` to the `getenv` callback rather than stripping the braces. Braced
+  extraction above requires a later marker; shorthand `${...}` in these notes
+  does not establish conventional single-marker environment expansion.
+- In the helper's later-marker scan, `0x12DE010–0x12DE040` skips a
+  candidate if the marker is not followed by its opening delimiter, or if
+  the matching closing delimiter is absent or immediately follows the
+  opening delimiter. That candidate does not reach the callback or the
+  replacement call. A wrong opening delimiter searches again from the
+  current marker plus one (`0x12DE013–0x12DE018`, `0x12DE0EE`); a missing
+  or immediate closing delimiter searches from the initially saved marker
+  offset plus two (`0x12DE0DD–0x12DE0F2`), which is not updated in the
+  inspected loop. That latter scan can rediscover a later candidate, so
+  termination is not guaranteed by this bounded trace. For example, with
+  marker `$`, opener `{`, closer `}`, synthetic input `${a}${}${}` saves
+  the first later marker's offset 4; the rescan starts at 6 and can repeatedly
+  rediscover the empty candidate at offset 7 without invoking a callback.
+  This is a static path, not an observed runtime hang. After the scan,
+  `0x12DE105–0x12DE185` separately constructs
+  a result beginning after the initial marker and strips matching surrounding
+  quotes when present. Therefore a skipped candidate is not proof the entire
+  input remains unchanged. This is the scanner branch only; the separate
+  single-marker path has different behavior.
 - The App constructor initializes the embedded config object at App `+0xA6C` directly; raw `0x3032B9` zeros its parent `+0x10`, and `0x3032C0` zeros its recursion field `+0x14` (App `+0xA80`). A bounded inspection of the startup loader and parser did not find a receiver-proven subsequent parent write; indirect/deeper writes and runtime values remain unknown. Other config objects need not share this initialization.
 - The downloader also constructs a separate stack-local config with raw `0x12DAD70` at call site `0x3873B3`, passing a null parent; the initializer writes that argument to receiver `+0x10` and clears `+0x14`. A bounded direct-call scan found no other direct callers of that initializer. This local object is used on the optional hotfix-INI load path, not proven to alias App `+0xA6C`; indirect callers, later mutation and runtime execution remain unknown.
 - In the inspected include path, raw `0x12DCE00` constructs another stack-local config whose `+0x10` points to that downloader-local object; this is a child-parent link, not a write to the downloader-local object's parent field. Receiver-proven direct parser paths examined did not write the latter's `+0x10`; indirect helper effects remain unexamined.
@@ -307,6 +380,65 @@ downloader `0x386D90` to `0x3865C0`.
 - The Base-Path helper composes the configured value into nested member `+0x14`, then with nested `+0x0C` into `+0x1C` (IDA raw `0x41229E–0x4123E4`). It passes that `+0x1C` value to the 120-byte section-record initializer at raw `0x4109C0` (call at `0x412593`), which stores it at record `+0x0C`. However, the earlier claim that the per-child helper at raw `0x410F60` composes record `+0x0C` and a byte into child `+0x28/+0x2C` is contradicted by its Ghidra pseudocode: VA `0x811B60` formats the input byte at `+0x08` with `%u` into input-structure `+0x28`, copies another shared-text value to `+0x2C`, and clears `+0x30`. It does not show the claimed record-field composition. Its callers, VA `0x8117F0` and `0x811A10`, copy four dwords from their incoming optional value at `+0x08` into a local structure at `+0x18..+0x24` and set a presence flag at `+0x10`. The insertion path resolves the object bases: `0x811D50` passes that record to `0x818E00`, which constructs a wrapper and copies the record at wrapper `+0x08`; `0x818E80` passes the wrapper to `0x81C7C0`, which stores the shared-text pointer at node `+0x08` and calls `0x8199B0` with source `wrapper+0x08` and destination `node+0x10`. Since the copy constructor preserves dwords `[6..9]`, the four callback dwords land at linked child-node `+0x28..+0x34`. The consumer's `piVar5` is that node base and it reads `piVar5[10..13]` (the same `+0x28..+0x34`) when its flag at `+0x20` is set. Thus the optional callback value's byte-for-byte path to the consumer payload is established; its meaning and whether it is derived from Base-Path remain unknown. Evidence: callbacks `ev_23392436407598d8ad2b43ada60b6c2d255725e1f01bbf9d3611a09cdd599725` and `ev_2f2170d8d236ee1bf977b39f4e925c50f63b7cbefe5e0c3b833edf68ca9ed0fc`; builder `ev_de99bba912eb60bc26939d4eb8848b004acb22a7db86343f52c4c222fea50d32`; insertion dossier `ev_18b6af9387d3313fe4f23dffa61e85a438073151af9c188c29ce0cd4f3c8d5b8` and assembly `ev_1c8d398fa4ac84591d8ded678c5e16c172add1d3464e5c5dfdbfb5c758df2827`; wrapper constructor assembly `ev_f76c2fb528fc787f159a46d42ef7f40362dc00a3172222499d4e4df12192ceb4`; list insertion pseudocode/assembly `ev_992f06e05ab5400c9d25e5fe6fcdd7149026aac7409258b78d1cc10213c38d4c` and `ev_19a37eddaa9f713d062ad51fcee0ece4971cec340c83b76630fe7d9d45f9d396`; node allocator assembly `ev_b9651e53d3d12a8a5267ff0ccc2bb7561bc961a3748ece4954f823bc130bfe5e`; copy constructor `ev_d9d7f6669b5eae125f39ff391d3cc3d99a89bf573f5faee1cb7b0f3760458984`; consumer `ev_25837fd2eca80bab1b5cfb9fb9281f89e9ffe32ab8f9c6382d14b6caecf220dd`.
 - Wrapper VA `0x788E30` passes its third argument (the optional payload pointer from the downloader) as the route's fourth explicit parameter at VA `0x788F30`; the route forwards that value as the HTTP handler's third explicit parameter at VA `0x7897D0`. The route's sixth explicit parameter is instead the retry selector, with wrapper calls using `0`, `0`, then `1`. The HTTP handler compares an optional 16-byte value with response-derived data and emits `Bad md5sum: expected %s for %s` on mismatch; its 16-byte formatter renders 32 hexadecimal characters. These observations support MD5-related handling at the HTTP layer, but do not prove that the callback's optional bytes are a computed MD5 or that they derive from the Base-Path string. Evidence for the wrapper/route mapping: `ev_66e0ff11eaaed396707fd3b9d957c2c31c30269680a3af000f385a57da2133a9` and `ev_e9d99130250f750e60bc10dbf6e4ef7dd8fe6bb6270b17aa4f267798c6c6aff0`; HTTP handler and formatter Evidence: `ev_621bded9953c12d923aa9e9a13db6f8ca6f8e78226e22537acc7dd9f8fed9462` and `ev_4f7148fac2b365af264364419f7d595e539906bc4315fdd0702e4ad26d8c0950`.
 - The same helper scans section names beginning `Hotfix-`, parses the suffix numerically, reads `Id` and `Level`, recognizes `File-*` and `Asset-*`, handles `Description` and `Description-*`, and later reads `[Hotfix] Level`. The short `Id` key bytes at VA `0x1B4CB1C` are `49 64 00` (`Id\0`). Evidence for those bytes: `ev_3cb12929af2da72d40e90cd22ecb451760783fc1764e209f94da6cf1154e4dad`.
+- Before calling payload constructor `0x413AD0`, the parser tests stored key
+  length at least 5 for `File-` or 6 for `Asset-`, then calls the statically
+  imported `MSVCR120!strncmp` (IAT VA `0x1AC4894`) for that prefix at raw
+  `0x4125CA–0x4125F8` and `0x41263C–0x41266E`. The prefix-only keys pass
+  these local gates; the constructor formats `MD5-File-` and `MD5-Asset-`
+  for their respective lookups. Each branch proceeds to its builder even if
+  the optional digest is absent; the final paths remain unresolved.
+- A pinned-image instruction trace supersedes the earlier uncertainty about
+  child `+0x3C` provenance. In `0x410F60`, the receiver is the parent record
+  and the explicit argument is the builder's temporary. It normalizes the
+  temporary text, formats its byte `+8` with `%u`, and calls `0x12BBEC0`
+  with parent `+0x0C` and that formatted text; the result goes to temporary
+  `+0x28`. A second call composes that result with the temporary text and
+  stores the output at temporary `+0x2C` (`0x410F92–0x4110D2`).
+  `0x411150` inserts or updates a child before temporary cleanup. Both the
+  new-node copy and existing-node assignment preserve temporary `+0x2C` at
+  node `+0x3C`, where `0x4116E6` reads it for the stat check. The File
+  builder copies the configured value into the temporary text; the Asset
+  builder formats text from its arguments. The join helper has conditional
+  absolute/colon and separator handling, so the exact effective path depends
+  on the values and helper branches. Runtime configuration and stat results
+  remain unknown.
+- The byte formatted by that helper comes from the current `Hotfix-*`
+  section's `Level` key: `0x41253A–0x412571` calls `atoi` when the lookup
+  succeeds, keeps its low byte, and skips section processing if that byte is
+  zero. Section constructor `0x4109FC–0x4109FF` stores it at record `+8`;
+  both entry builders copy it to their temporaries. The separately parsed
+  section `Id` is stored at `+4`, not `+8`. This trace does not equate the
+  section byte with the later `[Hotfix] Level` value or establish runtime
+  inputs.
+- The later `[Hotfix] Level` lookup instead stores the full `atoi` result at
+  the Base-Path object `+0x28` (`0x412993–0x4129B0`). The downloader selects
+  a section using its own `+0x1C` byte: after a low-byte count check and a
+  helper call, it decrements the stored selector as a byte and indexes the
+  vector at a `0x78` stride (`0x3874C7–0x3875BE`). A separate per-entry
+  `cmp`/`setbe` at `0x387647–0x38764A` passes the unsigned predicate
+  `entry byte <= downloader+0x1D` to the route wrapper. The inspected paths
+  do not establish that either downloader byte is the parsed global level.
+  The full-width index check invokes a diagnostic on failure; if it returns,
+  the code continues to the indexed access, so it is not a guaranteed bounds
+  rejection. Runtime selectors, diagnostic disposition and effects are unknown.
+- Downloader constructor `0x385B51–0x385B5A` initializes `+0x1C` and
+  `+0x1D` from the low bytes of its first two arguments. On the observed
+  setup path, `0x386900` snapshots the byte at its receiver's `+8` object's
+  `+0x38` and supplies it as the second argument; its own first argument
+  becomes the selector (`0x3869AD–0x3869B7`, `0x386B67–0x386B6E`).
+  One caller at `0x386CB5` obtains that selector from the final `%u`
+  conversion of a version-like string, after `sscanf` reports three
+  conversions and two additional comparisons succeed. These facts do not
+  establish a direct connection to the separately stored global level, nor
+  runtime allocation or selection.
+- On the downloader-construction path, the threshold snapshot comes from
+  setup receiver `+8`; a newly allocated object is assigned to receiver
+  `+0x14` at `0x386A58–0x386AA8`. Helper `0x312250` returns that latter
+  pointer, which the downloader constructor stores at `+0x24`
+  (`0x386B56–0x386B6E`, `0x385B8A–0x385B8D`). The selector helper later
+  modifies the downloader's `+0x24` object, not the snapshot source by direct
+  field provenance. Allocation failure, intervening helper effects and
+  runtime object identities remain unobserved.
 
 ### Interpreted
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.

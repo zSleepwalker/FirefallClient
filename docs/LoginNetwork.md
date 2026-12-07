@@ -112,7 +112,7 @@ ordering contract remain unresolved.
 - Strings in the earlier `asc_*` IDA labels were junk; decoding at VA-0x401400 gives: `clientapi_host` (0x1B520A8; host key looked up via `0x322CB0(App, this, key)`), `Keep-Alive`/`Connection`, `application/json`, `ver`, `%s/api/v1/oracle/ticket`, `Unable to resolve oracle URL %s`, `Oracle URL [%s] not configured for HTTPS (request must be secure)`, `Oracle auth not available (was cleared?)`, `Accept-Language`, `OS-Language`, `?`, `build`, `matrix`, `squad`, `platoon`, `group`, `Querying Oracle at '%s' with character 0x%016llx`.
 - `0x494E30` requires state 2 and in-flight flag this+0x1C clear. Needs App+0xA28 (2600) object with a flag at +52 set (else text `Oracle auth not available` into this+16 and state=1). Resolves the oracle host from config key `clientapi_host`, formats `%s/api/v1/oracle/ticket` (a request object of 0x78 bytes from `0x3233B0`; URL accepted by `0xBCE800`, HTTPS required: on failure state=1 with an error text at this+16). It then sets method type 2 (POST), copies this+0xB98 auth blob (`0x498680` from this+2968), adds `Connection: Keep-Alive` style header and `application/json` content-type, a timeout from this+0x18 when >0, writes a JSON body beginning with `ver`, (snprintf at `dword_1AC4870` into a 127-byte buffer) then fields through `0x49B050` (character id/`build`, session text this+2976 when non-empty, and chat `squad`/`platoon`/`group` when a current chat exists), adds Accept-Language/OS-Language headers, then submits via `0x49AEF0`; success sets this+0x1C=1. No Matrix UDP host/port is chosen here: they come from the oracle response (`matrix_url`/`ticket`, `0x4956C0`).
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) registers `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) with `WinHttpSetStatusCallback(session, callback, 0xFFFFFFFF, 0)` at `0xBC31E9`. The original sample's IAT slot `0x1AC4D0C` resolves to `WINHTTP.dll!WinHttpSetStatusCallback`. It then passes the 0x1C-byte worker context as `dwContext` to `WinHttpSendRequest` at `0xBC31F8/0xBC3213`; IAT slot `0x1AC4D10` resolves to `WINHTTP.dll!WinHttpSendRequest`.
-- `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) asserts the callback handle matches the handle stored in its context. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets the response-kind field at context `+0x20` to 3 only if it was unset, clears the context handle, and conditionally releases/clears context `+0x18` when context byte `+0x11` is set. Other statuses are dispatched only while context `+0x14` is zero. A nonzero dispatcher result is stored there if still empty, sets response-kind `+0x20` to 4 only if unset, and closes the WinHTTP handle via `WinHttpCloseHandle`. Remaining status handling and response-kind meanings are still incomplete.
+- `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) asserts the callback handle matches the handle stored in its context. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets response kind at `[context+0x18]+8` to 3 only if it was unset, clears the context handle, and conditionally releases/clears context `+0x18` when context byte `+0x11` is set. Other statuses are dispatched only while context `+0x14` is zero. A nonzero dispatcher result is stored there if still empty, sets that response kind to 4 only if unset, and closes the WinHTTP handle via `WinHttpCloseHandle`. Remaining status handling and response-kind meanings are still incomplete.
 - `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`) handles `WRITE_COMPLETE` (`0x100000`) by advancing its upload count and request progress, then calling `WinHttpReceiveResponse` once the upload is complete. `HEADERS_AVAILABLE` (`0x20000`) queries the numeric HTTP status and raw headers, inserts parsed header pairs into response `+0x10`, then calls `WinHttpQueryDataAvailable`. `DATA_AVAILABLE` (`0x40000`) reserves response-body capacity and starts `WinHttpReadData`; `READ_COMPLETE` (`0x80000`) appends received bytes to response text `+0x1C` and queries for more data, or marks observed response kind 1 and terminates on zero bytes. `REQUEST_ERROR` (`0x200000`) is an eight-byte async result; `SECURE_FAILURE` (`0x10000`) reports the security flags, and `REDIRECT` (`0x4000`) has a separate path. These status values are modeled as callback notifications, not a complete response-kind enum.
 - The request URL parser stores scheme, host, port, path, and query at request offsets `+0x0C`, `+0x10`, `+0x14`, `+0x18`, and `+0x1C`; it lowercases the stored host through imported `tolower`. On `REDIRECT` (`0x4000`), the dispatcher cracks the new URL but compares only its host text with the stored host using imported `_stricmp` (IAT slot `0x1AC48A8`). Thus scheme- or port-only changes do not trigger this host-change condition. When the request header count at `+0x24` is nonzero, the callback's one-shot replay flag is clear, and the host comparison is unequal, it traverses the stored headers and calls `WinHttpAddRequestHeaders` with `0x80000000` (`WINHTTP_ADDREQ_FLAG_REPLACE`), then sets context byte `+0x10`.
 - `ClientApiResponse_Ctor` (`0x3845D0`) initializes a 0x20-byte response object through `ClientApiResponse_Reset` (`0xBC11D0`). Reset sets `+4=0`, `+8=1`, and `+0xC=0`, initializes the tree sentinel at `+0x10`, clears `+0x14`, and empties shared-text slots at `+0x18/+0x1C`. The destructor `0x3844B0` releases those shared-text slots and destroys the tree through `0x326EF0`; status processing uses the tree at `+0x10` for response headers. `ClientApi_PumpRequestWorker` later sets `+4` to its request pointer and `+8=0`; the callback uses the same `+8` slot for observed values 3 and 4. These state numbers are recorded without assigning broader protocol meaning.
@@ -542,9 +542,40 @@ ordering contract remain unresolved.
 
 ## Unresolved
 - The thread object's field meanings beyond their observed uses, wait function
-  identity, and the source of the route-active count are not established.
+  identity, and the complete source of the route-active count are not established.
+- A bounded follow-up identifies a conditional writer for the callback's
+  count field. `0xBDE140` forms thread parameter `manager+4` at `0xBDE34F`;
+  trampoline `0x12BFDD0` invokes that parameter's vtable slot `+0x0C`.
+  Constructor `0xBDCE20` installs a subobject vtable whose corresponding
+  on-disk slot points to `0xBDE510`. If that vptr is retained for dispatch,
+  callback `+0xB0` aliases manager `+0xB4`. The constructor clears that
+  manager field at `0xBDCF3C`, and `0xBDE327–0xBDE32C` atomically increments
+  it after `0xBC43C0` returns nonzero and any intervening diagnostic returns.
+  The constructor also builds a callback record with the manager pointer,
+  target `0xBDDFB0`, and zero adjustment at `0xBDCF9D–0xBDCFAD`. If that
+  record is dispatched through `0xBDE9E0`, the target receives the manager;
+  after a conditional indirect call on the old `+0xB8` pointer returns,
+  `0xBDE048` atomically subtracts one from manager `+0xB4`. Runtime vptr,
+  thread creation, callback dispatch and the field's complete writer set
+  remain unverified.
 - `ClientApi_PumpRoutes` also has a separately observed global-lock caller at
   `0xE99940`; its call schedule is not determined here.
+
+The separate wrapper `0xE99940` tries the lock at VA `0x1E617BC`, falls back
+to entering it if necessary, increments VA `0x1E617EC`, and calls `0xBC4550`
+with the manager loaded from VA `0x1E49B80`. A null manager reaches a
+diagnostic call and is reloaded; no null-return branch precedes the pump.
+On normal return the counter is decremented, the lock is left, and the pump
+result is returned.
+
+Read-only instruction decoding found calls at raw `0xE9D0AC`, `0xE9D0C4`,
+`0xEA338F`, and `0xEA42F4`. At the first pair, a nonzero pump result leads to
+`Sleep(10)` and another pump, repeated while the result remains nonzero. The
+other two sites convert a zero result to wait timeout `0xFFFFFFFF` and a
+nonzero result to `0x32`, then call through the `WaitForSingleObject` IAT
+slot with the handle at VA `0x1E61854`. These are static call and argument
+facts, not a measured cadence. Invocation of the enclosing routines, the
+wait's outcome, and indirect callers remain unresolved.
 
 # Round 35: ClientApi response retry and backoff
 
@@ -560,14 +591,45 @@ ordering contract remain unresolved.
   clears `+0x3E` and `+0x60`.
 - After the count increments, the worker computes `2^count` seconds using
   `__libm_sse2_powf`, clamps to 120 seconds, adds the result to `_time64()`,
-  and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. A later
-  pump compares `_time64()` with that nonzero deadline and takes a separate
-  handoff through `0x12CE310` while the deadline is in the future.
+  and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. Conversion
+  helper `0x159DE70` truncates finite in-range values toward zero; the worker
+  adds its low 32-bit result, which is sufficient for ordinary capped delays.
+  A later pump compares `_time64()` with that nonzero deadline and takes a
+  separate handoff through `0x12CE310` while the deadline is in the future.
 - The worker logs `Queuing retry %u of %u.` while the count remains below its
   limit. At the limit it logs `Queuing final retry %u, resetting connection.`,
   closes the handle at request `+0x20` if present, and calls `0xBC38F0`.
+  The handoff call at `0xBC3612` precedes this final-limit branch; this does
+  not establish when handed-off work executes relative to the reset.
   CompanionTools checks the retry branches, helper, flag and counter stores,
   default, power function/constants, deadline stores, and final reset path.
+- At `0xBC3612`, the handoff receiver is the queue pointer loaded from worker
+  `+0`; the request is its argument. Ghidra 12.2 and independent instruction
+  decoding show `0x12CE310` increments queue `+0x10`, allocates a new node,
+  and updates the tail/tag at `+8/+0x0C` with `LOCK CMPXCHG8B` at
+  `0x12CE3A5`. On normal continuation it stores the request at the old tail
+  `+4`, then links the new node at old tail `+0`. These stores are separate
+  from the tail CAS; this does not establish consumer scheduling or progress.
+  If allocation returns null, the common path attempts stores through
+  addresses 0 and 4 at `0x12CE353` and `0x12CE359`, rather than returning a
+  clean failure. Runtime allocation and exception outcomes are unknown.
+  Ghidra function evidence:
+  `ev_1da5cd21ebf72f37da795d39175ddf1e4736e3a7c2cb85c2f7b4aa9e9def341d`.
+- On a later pump, `0xBC2BBC` pops a node via `0x12CE400`; the helper
+  advances the tagged head, reads the request from the old node `+4`, and
+  recycles that node before returning the request pointer. If the stored
+  deadline is still in the future, `0xBC2BF0` re-enqueues that pointer and
+  branches away from this pass's normal request processing. This is not a
+  wait or proof of when a subsequent pump executes.
+- The deadline test uses the `_time64` sample taken once at worker entry
+  (`0xBC2B72–0xBC2B7F`), not a fresh clock read for each popped request.
+  An all-zero deadline bypasses the comparison. Otherwise
+  `0xBC2BDB–0xBC2BEB` compares high DWORDs as signed values and, when equal,
+  low DWORDs as unsigned; equality proceeds rather than re-enqueues. At
+  creation, `0xBC35F5–0xBC360C` adds the conversion's low DWORD to the
+  `_time64` low DWORD and propagates carry into its high DWORD. These are
+  instruction-level rules; clock values, error returns and wraparound cases
+  were not observed.
 
 ## Interpreted
 - Request `+0x3D/+0x3E` are the retry limit/count, independent of automatic
@@ -577,5 +639,5 @@ ordering contract remain unresolved.
   established.
 
 ## Unresolved
-- The semantic names of response kinds 2 and 4 and the full behavior of the
-  `0x12CE310` handoff are not established.
+- The semantic names of response kinds 2 and 4, queue instance identity,
+  complete consumer behavior, and runtime scheduling are not established.

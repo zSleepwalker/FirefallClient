@@ -18,8 +18,8 @@
 ## Unresolved
 - The on-disk AssetDB format and a complete name-to-file open path remain
   unresolved. `AssetPath` population of the `this+16` list is established in
-  Round 8 through raw writer `0x1318080`; the mapping from `FilePaths` to the
-  ordinary `this+8` list remains unresolved.
+  Round 8 through raw writer `0x1318080`; other configuration and indirect
+  paths to the ordinary `this+8` list remain unresolved.
 ## Round 7: search roots and file opening (static)
 
 ### Observed
@@ -88,20 +88,96 @@
 **Observed**
 - `0x1318080` (add AssetDB path, list head this+16, count this+20) has one caller: wrapper `0x38D2B0`, called 4x from `0x38B310`. `0x1318300` (remove from this+16 list) is called from `0x38B310` (loop at 0x38B3DC). `0x1317F80` (remove from this+8 list) is also called from `0x38B310` (0x38B38C).
 - `0x1317D00` (add ordinary, this+8) has one caller, wrapper `0xE56BD0`, called from `0xE52370` and `0x10D8A40`. Strings there: "localassets", "Engine", "system".
-- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `AssetPath` (default `system/assetdb`), `FilePaths`, and `InstallDir` / `Development`; the parsed `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
+- The removal calls above are not an exhaustive direct-call inventory.
+  Wrapper `0x38D2E0` unconditionally calls AssetDB remover `0x1318300` at
+  `0x38D2ED` with its argument and manager VA `0x1DFFF5C`; a direct `E8`
+  scan found no caller of the wrapper, but indirect invocation is unresolved.
+  Ordinary-list remover `0x1317F80` is also called at `0xE52497` in
+  `0xE52370`, after a nonempty result from a `localassets` list query.
+- `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `[FilePaths] AssetPath` (default `system/assetdb`), and `InstallDir` / `Development`; the selected `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
+- A pinned-image follow-up distinguishes the query result from the add input:
+  `0xE52370` queries the ordinary list for literal `localassets` via
+  `0xE56C00`/`0x1317DC0`. If its argument is nonnull and the byte at its
+  nested `+0x5C` object's `+0x40` is nonzero, a nonempty query result skips
+  addition; an empty result calls `0xE56BD0` with the literal `localassets`,
+  not the query result. The alternate gate removes that literal only after a
+  nonempty query result. The writer normalizes the literal, including a
+  trailing backslash, then inserts only a nonempty result into the `+8` list.
+  Both the writer and query call `0x1317AD0`; they pass 1 and 0 respectively
+  for its last argument. That argument gates a diagnostic call at
+  `0x1317BFF–0x1317C34`, not root composition: both paths converge on the
+  `0x12BBEC0` call at `0x1317C40` after successful validation. For
+  `localassets\`, `0x12BBEF0` copies it unchanged if manager `+0` is empty;
+  otherwise it joins that root and candidate, adding a separator if the root
+  lacks one (`0x12BBF60–0x12BC11C`).
+- Query `0x1317DC0` compares the normalized, potentially root-prefixed query
+  against node `+8` strings using `MSVCR120!_stricmp` (IAT VA `0x1AC48A8`;
+  raw `0x1317E13–0x1317E3F`). In contrast, the removal branch passes a copy
+  of the literal `localassets` to `0x1317F80` (`0xE5247C–0xE52497`), which
+  performs a case-sensitive byte comparison without calling the normalizer
+  (`0x1317F80–0x1317FE7`). Thus a successful normalized query does not by
+  itself establish that removal matches the same entry. Runtime root and list
+  values, indirect effects and the gate's meaning remain unknown.
+- At `0x38B36D–0x38B3B1`, the reconfigure routine iterates its own
+  `this+0` vector of string pointers, passes each pointer slot to
+  `0x1317F80`, and then resets the vector end to its beginning. The remover
+  dereferences the slot and unlinks the first byte-for-byte, case-sensitive
+  matching node, if any; the loop advances without checking the return.
+  The next vector at `this+0xC` is handled separately through `0x1318300`.
+  Neither loop establishes that every manager-list entry was removed.
+  After the ordinary removals, `0x2F89A0` decrements each nonnull tracked
+  string's reference count and clears its slot. Node construction
+  `0x7048C0` increments the inserted normalized string's reference count;
+  vector append `0x310280` likewise increments the appended string's count.
+  A vector entry that owns a reference to the same buffer therefore keeps it
+  alive through the node's unlink. The first vector's population and its
+  concrete contents remain unestablished; the append at `0x38B4E9` instead
+  follows an AssetDB add and targets the second vector. Runtime results remain
+  unknown.
+- A read-only pinned-image follow-up checks all four `0x310280` direct-call
+  byte candidates in `0x38B310`: `0x38B4E9`, `0x38B7B1`, `0x38B9CC`, and
+  `0x38BA47`. At `0x38B3B9` the original `this` in EDI is advanced by
+  `0xC` and saved at `[ebp-0x14]`; the four calls use that second-vector base,
+  including the saved copy loaded into ESI at `0x38B958` for `0x38B9CC`.
+  A whole-file scan found 49 relative `E8` byte-pattern candidates for
+  `0x310280`, not an instruction or writer inventory; indirect calls and
+  other append mechanisms remain outside its coverage.
+- Two further paths load the same global cell VA `0x1DFFFD4` used by the
+  reconfigure call: `0xAB7135` calls `0x38BDB0` and `0xAB79AF` calls
+  `0x38AE40`. This establishes a shared pointer source, not identical live
+  values. In the reviewed bodies, `0x38BDB0` forwards its saved receiver to
+  `0x38BCD0`, whose visible stores use output-argument pointers and whose
+  recursive call returns to `0x38BDB0`; `0x38AE40` forwards its saved
+  receiver on recursion while its other observed callees receive argument
+  or global-derived bases. None of these three bodies has a direct
+  `0x310280` call. Aliasing, indirect effects, other writers and live vector
+  contents remain unresolved.
+- A bounded whole-file scan for the little-endian bytes of global PE VA
+  `0x1DFFFD4` found eight occurrences. Decoding the corresponding code sites
+  found reconfigure calls at `0x306D77`, `0x386756` and `0x9B301A`, getters
+  at `0x2FD930` and `0x310D60`, other method calls at `0xAB7135` and
+  `0xAB79AF`, and a zero store to the global pointer at `0x31C654`.
+  This scan does not identify the object's constructor or first-vector writer:
+  addresses may be obtained indirectly or through a base-plus-offset access.
 - `0x3289D0` is the TwitchTV worker (state `dword_1E6819C`, cases 1..4; strings "TTV_Start failed.", "TTV_Chat_Init failed.", etc.), not an app mode switch.
 - Hotfix master ini lines are `.include "%u\%s"` with `hotfix.ini`; section `Hotfix`, key `Download-Path` read after fetch (0x386D90 state 1->2->3->4).
 
-**Interpreted**: The direct path from `AssetPath` (default `system/assetdb`) to the AssetDB-list add route is supported by the observed control flow. Although `0x38B310` also reads `FilePaths`, its direct-call CFG does not establish that `FilePaths` populates the ordinary list; unresolved indirect calls leave that mapping open.
+**Interpreted**: The direct path from `[FilePaths] AssetPath` (default
+`system/assetdb`) to the AssetDB-list add route is supported by the observed
+control flow. `FilePaths` is the section name in that lookup, not a separately
+established path value. On the traced branches, a selected/copied path or a
+helper-derived version reaches calls at `0x38B7A4` and `0x38BA3A`; these call
+the AssetDB add wrapper, not the ordinary-list add wrapper. Other configuration
+or indirect paths to the ordinary list remain unresolved.
 
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
 
 ### Ghidra cross-check
 
 - On the pinned sample, Ghidra 12.1.2 decompiles VA `0x78BF10` (raw
-  `0x38B310`) clearing the ordinary and AssetDB lists through VA `0x1718B80`
-  and `0x1718F00`, then reading `FilePaths.AssetPath` with default
+  `0x38B310`) invoking the ordinary and AssetDB removers through VA `0x1718B80`
+  and `0x1718F00` for tracked entries, then reading `FilePaths.AssetPath` with default
   `system/assetdb`. The value passes through VA `0x78DEB0` (raw `0x38D2B0`),
   which directly calls the AssetDB add routine at VA `0x1718C80` (raw
   `0x1318080`). That routine calls the shared normalizer at VA `0x17186D0`
@@ -126,12 +202,12 @@
   manager `this[4]` (`+16`), and increments `this[5]` (`+20`). Wrapper
   `0x38D2B0` passes global `0x1DFFF5C` as the manager. Loader `0x38B310`
   calls the wrapper directly at `0x38B4DD`, `0x38B7A4`, `0x38B9C0`, and
-  `0x38BA3A`; it clears the ordinary `+8` and AssetDB `+16` lists under the
-  `+24` lock. This bounded call-site result does not exclude indirect routes
+  `0x38BA3A`; it invokes their removers for tracked entries under the
+  manager's `+24` lock. This bounded call-site result does not exclude indirect routes
   or additional writers. `0x1DFFF5C` is a PE VA data operand, not an IDA-flat
   code offset; see `BinaryLayout.md` for address mapping.
-- This corroborates the `AssetPath`-to-AssetDB-list route only. It does not
-  show `FilePaths` populating the ordinary list, establish runtime list
+- This corroborates the `[FilePaths] AssetPath`-to-AssetDB-list route only. It
+  does not establish other configuration paths to the ordinary list, runtime list
   contents, or resolve the on-disk format. Ghidra pseudocode and caller
   results are static observations, not runtime behavior.
 

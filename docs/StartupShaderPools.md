@@ -73,6 +73,15 @@ a separate bounded follow-up from the replenishment projections; do not infer
 the helper's identity or ownership from address proximity or from the
 destructor's static path.
 
+Read-only decoding of raw `0x12CC2B0–0x12CC2E0` and the singleton callback
+`0x12CC1D0–0x12CC27E` shows similar but separate drain sequences. The callback
+loads its pool from singleton `+0x10`, then calls the pop and backend helpers
+directly; it does not call `0x12CC2B0`. The adjacent helper instead uses its
+incoming `ECX` as the drain receiver. Both pass receiver `+8` to the pop helper
+and pass each nonzero result, then the drain receiver on the zero-result path,
+to `0x12C8D60`. This resemblance does not establish a shared owner, helper
+effects, or runtime termination.
+
 `UiShaderSourcePoolReplenishmentProjectionRules` stops at the allocator call in raw `0x12CE0F0`. Separate captures at receiver `+0x14`, `+0x1C`, `+0x20`, and `+0x18` produce `((field14 + field1C) * field20) + field18 + 3`, retaining only 32 bits at each arithmetic step. This models neither overflow rejection nor allocation success; post-allocation publication and later alignment remain separate boundaries.
 
 `UiShaderSourcePoolReplenishmentResultProjectionRules` keeps a null allocator result on the diagnostic path. Only captured normal returns from that path allow the first tagged-push call with receiver `pool+8`, preserving the allocator result, including zero, as its argument. Nonnull results bypass those diagnostics; neither case establishes push success.

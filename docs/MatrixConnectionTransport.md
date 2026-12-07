@@ -345,9 +345,20 @@ PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 It does not require a socket backpointer in the operation record.
 
 The second inspected caller of network initialization, raw `0xE9BE03`, does
-not test its initializer result immediately. Whether control flow after an
-ignored failure can reach Matrix socket registration and IOCP association
-remains unresolved; the static inspection did not establish that reachability.
+not test its initializer result before continuing. On the completion-port
+creation failure path, `0xBBD110` calls cleanup `0xBBD570`; for its
+final-reference branch, if cleanup returns normally, it sets Network `+8`
+to zero and `+0xDC` to `-1`, and the initializer returns false. A fresh
+initialization sets `+8` to one before that failure, but intervening changes
+are not ruled out. Separately, Matrix setup passes the Network cell's
+value to `0xBBD730` at `0x4960F6`. That routine diagnoses a zero `+8` but
+continues on normal diagnostic return, appends the socket and calls its
+slot `+8`, which stores the Network backpointer. The socket-open path calls
+Network slot `+4` at `0xBD1054`; `0xBBD820` diagnoses a `-1` port but
+still calls `CreateIoCompletionPort` at `0xBBD8B7` and tests its result.
+Thus no local state gate prevents that association call under those stated
+conditions; an execution path from the ignored failure to the later Matrix
+setup, intervening state changes, and the API's actual result are unverified.
 
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
 `0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue

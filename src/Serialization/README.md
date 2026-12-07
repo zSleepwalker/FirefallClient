@@ -51,6 +51,16 @@ F64-to-U64 helper and bounds, not all nine paths. Native x87
 exception/control-state behavior remains unmodeled. The exhaustive F16-table
 comparison is a separate check, not an end-to-end conversion audit.
 
+For the F64-to-U64 path, raw `0x159DFFB` calls the FP-state helper before
+returning the invalid sentinel on normal continuation. That helper reads
+the x87 control word and conditionally loads `0x133F`, then calls the import
+statically identified as `MSVCR120!_except1` (IAT VA `0x1AC46A4`) and
+executes `fstp st(0)` (`0x159E00D–0x159E04D`). There is no explicit control
+word reload in the inspected wrapper; the imported routine's runtime effects,
+exception disposition and eventual FP state are not established. The
+small-nonzero magnitude branch at `0x159E0ED–0x159E11D` is based on absolute
+magnitude, not sign alone.
+
 `SdbRuntimeTableLayout.HasIdenticalStorageLayout` models the direct comparison at raw `0x1310600`, called from the row mapper at `0x1311CDB`. It compares table hash (+4), row stride (+8), field count (+20), and each 20-byte field descriptor's name hash (+4), value offset (+12), and type ID (+16), in order. It deliberately **does not compare** the table null-bitmap offset (+12) or a field's null-bit index (+8), even though the row mapper later reads those values. This is an observed fast-path decision, not a general-purpose schema equality test. In the matching catalog row-converter sequence at raw `0x1311C0D`–`0x1311C61`, a zero row count skips the range check; otherwise the code computes `rowStride * rowCount` as a 32-bit low product, adds `rowOffset` in 32 bits, compares the unsigned sum with `blockLength`, and rejects a zero stride. No overflow check is visible within this bounded sequence. This is based on the coordinator's read-only inspection of the pinned sample, whose pre- and post-inspection hashes matched; it does not establish that the wider native path has no other checks. Managed `ParseBlock` validates every nonempty table using `ulong` arithmetic before exposing descriptors, a stronger offline safeguard rather than exact native-equivalence.
 
 When layouts differ, the mapper at `0x1311BD0` scans source descriptor hashes in order for every destination field (`0x1311D26`–`0x1311D58`), recording the first match's zero-based index or `-1` when absent. `MapSourceFieldsByHash` reconstructs that map. The mapper checks per-row source null bits at row base + table null-bitmap offset (+12) + field null-bit index (+8) divided by eight; `0xFF` means the field has no null bit (`0x1311E65`–`0x1311EA6`). `IsSourceFieldNull` reconstructs this check with bounds validation. On a null source, a present destination null-bit index is set in its row (`0x1311EAC`–`0x1311ED2`); `MarkDestinationFieldNull` reconstructs that operation. The mapper calls `0x1311100` for present fields.
