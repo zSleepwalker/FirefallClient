@@ -170,7 +170,12 @@ If the decremented value remains positive, it waits 500 ms and calls
 the shared error/display path. The interactive request path at `0x6411A0`
 passes option 0, while the auto-login path passes option 1. This describes the
 observed retry gate, not the meaning or completeness of the server error
-classification.
+classification. If the auto-login helper successfully submits a request,
+the builder stores option 1 at `+0x9E2`, but the original response handler
+clears that byte at raw `0x63C4C6` after the helper returns. Therefore the
+counter alone does not establish a repeated retry loop: absent an intervening
+writer, a later response sees the option cleared. Other writers, concurrency
+and reentrancy remain unresolved.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the

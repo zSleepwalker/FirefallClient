@@ -68,6 +68,12 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   object pointed to by stream `+0x1C`, with indirect virtual calls whose
   targets depend on the block's vtable. Actual callback execution and
   runtime outcomes remain unknown.
+- If the `_wfopen` wrapper returns null, raw `0xEB390C` takes a separate
+  branch that calls the diagnostic helper with "Could not open file. Does it
+  exist?" and the performance warning, then reaches common cleanup and
+  returns false without stream cleanup. The helper forwards these messages
+  only if the category field at `+0x10` is not signed-greater than 5.
+  Actual logging and caller behavior are unobserved.
 - The initialized stream vtable at PE VA `0x1C8111C` has slot `+8` pointing
   to raw `0x12EE360`. If that vtable and the initialized embedded-object
   vtable remain installed, the read helper's slot `+8` dispatch can resize
