@@ -617,30 +617,11 @@ with prior REA evidence; preserve the saved bundles.
 
 ## Latest MT19937 output and byte-heap checks
 
-A delegated Capstone read of the pinned image corroborated output raw
-`0x127FEA0`: the index is checked for equality with 624, the selected word
-is loaded and the index incremented, then the documented tempering runs.
-At vtable VA `0x1C7EBAC`, byte offset `+4` maps to raw `0x127FE40`, which
-restores a base table pointer and conditionally calls a cleanup backend.
-An initial agent report confused byte offset `+4` with indexed slot 4
-(`+0x10`); a follow-up corrected that interpretation. The matrix notes now
-name the byte offsets explicitly and describe the wrapper as destructor-like.
-The cleanup backend and invalid index/runtime behavior remain unresolved.
-
-Coordinator IDA disassembly of heap adjust `0x127FA80` and push `0x127FBD0`,
-reviewed by an agent that lacked live binary access, confirms right-child
-selection on comparator equivalence, the lone-left-child path and bounded
-upward moves for valid nonnegative indices. It agrees with the managed model;
-native invalid-index behavior and copy-helper internals remain out of scope.
-Existing focused checks were inspected but not run in this pass.
-
-Coordinator IDA analysis of array seeder `0x1280010` supports the documented
-two mixing passes and state-index wrapping. A delegated review of the
-supplied instructions agrees with the managed model for nonempty keys; native
-count zero still enters the first loop and reads `key[0]`, while the managed
-API explicitly rejects an empty span. Pointer validity and runtime outcome
-are unknown. The agent did not independently access the binary; the focused
-checks were inspected, not run.
+Focused output/vtable, heap adjust/push, and array-seeder evidence, coordinates,
+and validation limits are in `docs/MatrixCollectionAndSync.md`. If extending
+this work, resolve native invalid-index and pointer-validity behavior and
+copy-helper effects before broadening the models; do not infer native faults
+from their rejected or unresolved outcomes.
 
 ## Latest byte-buffer introsort and pivot checks
 

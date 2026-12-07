@@ -898,6 +898,27 @@ agree; intermediate observations and races are not modeled or established.
 Canonical/split-loop checks and seed anchors were inspected but not run in
 this focused pass; output tempering and array seeding were outside its scope.
 
+#### Focused output/vtable cross-check
+
+The pinned `FirefallClient.exe` is 40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`;
+the delegated Capstone read matched this identity. Vtable VA `0x1C7EBAC`
+maps to raw `0x187D7AC`; its first DWORD is VA `0x1680AA0` (raw
+`0x127FEA0`). Output `0x127FEA0` compares index `+4` with 624 and calls twist
+at `0x127FEAC` only on equality, then loads state at object `+8 + 4*index`,
+increments the index and tempers the word. An index greater than 624 is not
+guarded by that equality check.
+
+The vtable's byte offset `+4` contains VA `0x1680A40` (raw `0x127FE40`), not
+the fourth indexed entry at `+0x10`. This deleting-destructor-like wrapper
+tests argument bit zero, restores base vtable `0x1C7EB9C`, optionally calls
+cleanup backend `0x12C8D60`, then returns the object. A coordinator IDA
+pseudocode/disassembly cross-check agrees; an initial delegated report
+confused the byte offset with indexed slot 4 and was corrected. Backend
+effects and actual execution remain unresolved. Existing binary and model
+checks were inspected, not run; this pass does not establish invalid-index
+behavior or runtime results.
+
 ### MT19937 array initialization and inclusive unsigned range
 
 Array seeder`0x1280010` is standard `init_by_array`: begin with scalar
@@ -918,6 +939,30 @@ Canonical seed words `[0x123,0x234,0x345,0x456]` begin
 `1067595299,955945823,477289528,4107218783,4228976476`.
 Independent standard-library goldens cover key counts1/623/624/625/1000
 and outputs around624/1248-word boundaries.
+
+#### Focused array-seeder IDA cross-check
+
+The coordinator's active IDA database was attached to the pinned
+`FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+At raw `0x1280010`, the seeder pushes numeric immediate `19650218` at
+`0x1280016` and calls scalar seeder `0x127FFD0`; the nearby
+`loc_12BD6A7+3` operand is not a memory dereference. The first loop's
+unsigned `CMOVB` selects `max(624,keyCount)`, mixes with `0x19660D`, then
+adds `key[j]` and `j`. On state-index 624 it copies state 623 to state 0 and
+resets the index to 1. The second loop runs 623 times with `0x5D588B65`,
+subtracts the state index, wraps in the same way, and writes state 0 to
+`0x80000000`; `CMP/SBB/AND` wraps the key index to zero when it is no longer
+below the count.
+
+The delegated review compared these supplied IDA instructions with the C#
+model but did not access the binary, so it is not an independent cross-check.
+For count zero the native first loop is still selected and reads `key[0]`;
+the managed API rejects the empty span before initialization. This model
+boundary does not establish a native fault. Canonical and boundary-count
+checks were inspected, not run; pointer validity, concurrent observations,
+and runtime outcome remain unknown. The surrounding generator section is
+only partially audited.
 
 Generic wrapper`0x127FD70` calls virtual slot0 **before** checking bounds.
 It rejects unsigned lower>upper through an exception object carrying raw
@@ -997,6 +1042,31 @@ The native body has no alignment, header, or pointer-validity checks.
 not run. Readable, correctly ordered buffers remain assumptions; the
 comparator-focused pass did not review adjacent heap algorithms, allocation,
 or copying.
+
+#### Focused heap adjust/push IDA cross-check
+
+The coordinator checked the pinned active `FirefallClient.exe` SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445` and
+disassembled raw `0x127FA80` and `0x127FBD0` in IDA. A delegated reviewer
+without binary or IDA/REA access compared the supplied instructions with the
+managed model; that review is not independent binary evidence.
+
+At `0x127FAA0..0x127FAB3`, adjust passes the right child as comparator
+receiver and left child as argument. `Less(right,left)` decrements the
+selected index; false, including equivalence, keeps the right child. It moves
+selected content into the hole through assignment `0x3C7AF0`, advances the
+hole, and repeats. At `0x127FAD6`, equality of right index and heap length
+selects the lone-left-child assignment; a greater index skips it. The
+original hole is passed as top to push `0x127FBD0`.
+
+Push compares the parent receiver against the saved value at
+`0x127FBF0..0x127FC00`; only a true comparison moves parent content into the
+hole, and the final path assigns the saved value. Signed comparisons bound
+the loop at top. These interpretations assume valid, nonnegative,
+nonoverflowing indices; the managed model's index validation and wider
+child-index arithmetic are not claimed as native behavior. Focused tests
+were inspected, not run. Copy-helper internals, invalid indices, pointer
+validity, and runtime effects remain outside this check.
 
 The saved algorithms preserve these comparator decisions:
 
