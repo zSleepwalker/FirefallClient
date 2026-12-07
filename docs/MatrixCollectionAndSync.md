@@ -1091,6 +1091,27 @@ No global ordering guarantee is claimed for arbitrary prefix-equivalent lengths.
 
 ### Byte-buffer introsort, pivot partition and insertion
 
+#### Focused cross-check provenance and limits
+
+On 2026-12-07, two independent delegated Capstone inspections checked local
+bytes from the pinned `FirefallClient.exe` (40,197,848 bytes;
+SHA-256`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`).
+Neither inspection used IDA/REA. They support the wrapper's count-derived
+budget, the <=32 branch preceding the budget test, positive-budget decay, and
+the pivot threshold/order-three operations below; they do not establish the
+exact partition-dependent split. A separate delegated Capstone inspection
+checked insertion helper`0x127F6F0` and agrees with the special whole-prefix
+shift described below. With the documented prefix comparator, it statically
+predicts `[02, empty, 01]` becomes `[01, 02, empty]`, matching the managed
+model. These are static instruction checks, not runtime
+observations; the associated focused checks were inspected, not run.
+
+The top-level checks did not independently inspect heap-fallback callees.
+Those routines have separate coverage in the owning byte-buffer heap section.
+The forwarded opaque argument and indirect copy slot identity remain
+unresolved; malformed ranges, arbitrary invalid pointers, and copy-backend
+effects are not established by these checks.
+
 `NativeByteVectorSort.cs` saves the full bounded sorter`0x127E8A0`,
 partition`0x127EB60`, pivot helper`0x127F3D0`, order-three`0x127F8F0`
 and insertion`0x127F6F0`. Wrapper`0x127E4F0` initializes its ideal budget

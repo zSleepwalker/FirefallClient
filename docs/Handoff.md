@@ -625,29 +625,12 @@ from their rejected or unresolved outcomes.
 
 ## Latest byte-buffer introsort and pivot checks
 
-Two delegated Capstone passes independently checked the pinned image.
-The sorter wrapper at raw `0x127E4F0` derives its initial budget from the
-12-byte-record count. At `0x127E8A0`, the <=32 insertion/no-op branch is
-selected before the budget test; larger ranges use heap fallback for a
-nonpositive budget or partition and budget decay for a positive one. The
-smaller outside range is recursed, with ties recursing right. Heap callee
-internals and the forwarded opaque argument remain outside this check.
-
-Pivot helper `0x127F3D0` uses median-of-three through 41 records and a
-count/8-step ninther starting at 42; order-three `0x127F8F0` follows the
-documented three-comparison/copy pattern. These facts match the managed
-model for valid ordered ranges. The indirect copy slot's identity, full
-partition/insertion behavior, runtime values and invalid pointers remain
-unresolved. Focused checks were inspected, not run. See the session ledger
-for addresses and evidence boundaries.
-
-Insertion helper raw `0x127F6F0` was independently checked against the pinned
-image using Capstone. It saves each record, either shifts the entire prefix
-when the saved value compares less than the first record, or shifts backward
-only while it compares less than the predecessor. With the previously
-documented prefix comparator, this statically predicts `[02, empty, 01]`
-becomes `[01, 02, empty]`, matching the managed model. The focused check was
-inspected, not run; malformed ranges and copy backend effects remain unknown.
+Static cross-check provenance, branches, pivot/insertion behavior, and
+evidence limits are recorded in `docs\MatrixCollectionAndSync.md`. Continue
+only if needed to resolve the forwarded opaque argument or indirect copy
+slot; run the focused checks before relying on model results. Keep malformed
+ranges, invalid pointers, variable-length prefix equivalence, and copy-backend
+effects outside any broader native-behavior claim.
 
 The heap fallback callees `0x127F550` and `0x127F610` were reviewed against
 coordinator-supplied IDA disassembly, not independently re-read by the agent.
