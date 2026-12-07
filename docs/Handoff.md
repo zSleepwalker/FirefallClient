@@ -1478,6 +1478,15 @@ diagnostic code match the bounded projection. Diagnostic callee effects,
 native execution and emitted bytes remain unknown; checks were inspected,
 not run.
 
+Startup window analysis remains partial. The callback block is initialized at
+`this+0xB8`, then copied from an incoming argument whose producer is unknown;
+six fields are checked on the nonzero `this+0xC0` path. The registered window
+procedure is PE VA `0x01253940`, raw `0xE52D40`, not raw `0x1253940`.
+Coordinator IDA jump-table bytes show `WM_DESTROY` returns zero and
+`WM_CLOSE` calls `[EDI+0x50]` before returning one on normal continuation.
+The indirect target, runtime delivery, and relationship to the guarded fields
+remain unknown. See `StartupConfig.md` for the bounded evidence.
+
 Pinned-image Capstone passes checked immediate operand factory `0x1284EF0`
 and candidate advance helper `0x1286780`. Their sparse writes and
 modulo-five call count agree with the managed projections on valid inputs.
