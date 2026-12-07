@@ -294,10 +294,11 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   a mismatch reports a diagnostic and then continues. For status `0x800`,
   VA `0xFC331D` sets response-kind at context `+0x18`, offset `+8`, to 3 only
   when zero; VA `0xFC3328` clears the context handle. When byte `+0x11` is set,
-  the callback invokes the object at `+0x18` with argument 1 and clears that
-  pointer, then calls the cleanup helper at VA `0xFC3346`. The helper target
-  is VA `0x16C9960`; Ghidra flags the call as no-return, which is not an
-  independent proof of its runtime return behavior. Evidence:
+  the callback invokes the object at `+0x18` with argument 1 only when it is
+  nonnull, clears that pointer, then calls the cleanup helper at VA
+  `0xFC3346`. The helper target is VA `0x16C9960`; although Ghidra flags the
+  call as no-return, the helper has a static return epilogue at raw
+  `0x12C9458–0x12C945B`. Runtime return behavior remains unknown. Evidence:
   `ev_e5db79123e4ad4b8c62482336646f0fec00bfe8a1a3838c8020accfd8526e0c8`,
   `ev_fa2b34801d3cd000b54c5f6ba0baf7c9b0dbc2fa529c6a9f3e7ee8c73b15a302`,
   `ev_57756160ba4e4e14a8727d02196480c0ba7c1724a58ef64e3dc34f780bf788d7`.
