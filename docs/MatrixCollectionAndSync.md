@@ -750,8 +750,11 @@ pointer ownership/allocation, or claim that construction has completed.
 
 `NativeAlgorithms\NativeMt19937.cs` saves the generator itself. Native
 allocation is0x9C8: vtable at0, index DWORD4,624 state DWORDs at8.
-Vtable VA`0x1C7EBAC` slot0 points to UInt32 output raw`0x127FEA0`;
-slot4 is a deleting destructor, **not the output method**.
+Vtable VA`0x1C7EBAC` byte offset `+0` points to UInt32 output
+raw`0x127FEA0`; byte offset `+4` points to raw `0x127FE40`, a
+deleting-destructor-like wrapper, **not the output method**. The latter
+restores a base table pointer and conditionally calls a cleanup backend;
+the backend's complete effects remain unresolved.
 Seeding`0x127FFD0` completes with index624. Twist`0x127FF20` uses the
 standard397-word lag, upper/lower masks`80000000`/`7FFFFFFF`,
 and table`{0,9908B0DF}` at VA`0x1C7EBA4`. Its227-word /396-word /

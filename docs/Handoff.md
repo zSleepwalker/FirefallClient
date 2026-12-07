@@ -13,7 +13,7 @@ unknowns; four retained-closure links point to missing Evidence
 The earlier `files\firefall-evidence-bundle.json` has 657 records
 and retains prior app-mode queue Evidence still cited by the ledger; preserve
 both exports. The regenerated tracker
-currently covers 61 files and 1,279 bounded units: 993 unchecked, 286
+currently covers 61 files and 1,280 bounded units: 994 unchecked, 286
 partial, and 0 complete. The tracker revision field records repository HEAD
 at generation time. Coverage counts are section-level indicators, not verified
 claim counts; the tracker deliberately does not mark sections complete. If
@@ -52,7 +52,7 @@ container `+8` value, list-node addresses, and sentinel pointer to that backend;
 the wrapper does not dereference node-relative `+8`. The backend's effects,
 callback ownership, and runtime behavior remain unresolved. The Startup unit (`b6347e4386556bd2`) is now **partial**, not complete; later
 cleanup helpers and ownership claims remain unchecked. The regenerated
-tracker covers 61 files and 1,279 bounded units (993 unchecked, 286 partial,
+tracker covers 61 files and 1,280 bounded units (994 unchecked, 286 partial,
 0 complete). The latest retained REA export contains 384 records and no
 tracked unknowns.
 
@@ -1372,3 +1372,38 @@ comparator; native pointer validity and an equal-length invariant remain
 unestablished. Adjacent heap algorithms were not audited in this pass.
 The agents inspected existing checks but did not run them. Detailed raw
 instruction evidence and limitations are in the session ledger.
+
+On the 2026-12-07 resumption, REA started a fresh 7.0.0 session with no
+retained evidence or active target. Its Ghidra provider reported the
+installed version unsupported (requires 12.x at least 12.2); its IDA
+provider reported no `REA_IDA_MCP_CONFIG`. Standalone IDA MCP remained
+reachable and attached to `FirefallClient.exe`, so this did not prevent
+read-only direct IDA work. Do not treat this session's empty REA ledger as
+the earlier investigation's evidence; preserve the saved REA bundles.
+
+## Latest MT19937 output and byte-heap checks
+
+A delegated Capstone read of the pinned image corroborated output raw
+`0x127FEA0`: the index is checked for equality with 624, the selected word
+is loaded and the index incremented, then the documented tempering runs.
+At vtable VA `0x1C7EBAC`, byte offset `+4` maps to raw `0x127FE40`, which
+restores a base table pointer and conditionally calls a cleanup backend.
+An initial agent report confused byte offset `+4` with indexed slot 4
+(`+0x10`); a follow-up corrected that interpretation. The matrix notes now
+name the byte offsets explicitly and describe the wrapper as destructor-like.
+The cleanup backend and invalid index/runtime behavior remain unresolved.
+
+Coordinator IDA disassembly of heap adjust `0x127FA80` and push `0x127FBD0`,
+reviewed by an agent that lacked live binary access, confirms right-child
+selection on comparator equivalence, the lone-left-child path and bounded
+upward moves for valid nonnegative indices. It agrees with the managed model;
+native invalid-index behavior and copy-helper internals remain out of scope.
+Existing focused checks were inspected but not run in this pass.
+
+Coordinator IDA analysis of array seeder `0x1280010` supports the documented
+two mixing passes and state-index wrapping. A delegated review of the
+supplied instructions agrees with the managed model for nonempty keys; native
+count zero still enters the first loop and reads `key[0]`, while the managed
+API explicitly rejects an empty span. Pointer validity and runtime outcome
+are unknown. The agent did not independently access the binary; the focused
+checks were inspected, not run.
