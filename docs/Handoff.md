@@ -189,14 +189,12 @@ the current coverage tracker and evidence ledger to route follow-up.
 
 ## Current dispatcher/parser suffix review
 
-Current dispatcher branch coverage, parser suffixes, binary anchors, and
-focused-validation caveats are documented in `docs/Startup.md`.
-
-Fresh focused acceptance remains open for the first-branch parser FS restore,
-register POPs, and frame/RET8 suffix: earlier reported success came from a
-stale runner. Rerun those checks against matching source and output before
-claiming acceptance. Use the current coverage tracker and evidence ledger to
-route follow-up.
+Dispatcher branches, parser suffix coordinates, and validation state are in
+`docs\Startup.md`. First-branch parser FS restore, register POPs, and frame/RET8
+remain unaccepted because earlier success included stale-runner output; rerun
+against matching source and output before acceptance. The second-branch fresh
+focused runs remain offline projections, not native execution. Use the current
+coverage tracker and evidence ledger to route follow-up.
 
 ## Latest continuation navigation (November 4)
 
