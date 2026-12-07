@@ -560,12 +560,16 @@ ordering contract remain unresolved.
   clears `+0x3E` and `+0x60`.
 - After the count increments, the worker computes `2^count` seconds using
   `__libm_sse2_powf`, clamps to 120 seconds, adds the result to `_time64()`,
-  and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. A later
-  pump compares `_time64()` with that nonzero deadline and takes a separate
-  handoff through `0x12CE310` while the deadline is in the future.
+  and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. Conversion
+  helper `0x159DE70` truncates finite in-range values toward zero; the worker
+  adds its low 32-bit result, which is sufficient for ordinary capped delays.
+  A later pump compares `_time64()` with that nonzero deadline and takes a
+  separate handoff through `0x12CE310` while the deadline is in the future.
 - The worker logs `Queuing retry %u of %u.` while the count remains below its
   limit. At the limit it logs `Queuing final retry %u, resetting connection.`,
   closes the handle at request `+0x20` if present, and calls `0xBC38F0`.
+  The handoff call at `0xBC3612` precedes this final-limit branch; this does
+  not establish when handed-off work executes relative to the reset.
   CompanionTools checks the retry branches, helper, flag and counter stores,
   default, power function/constants, deadline stores, and final reset path.
 

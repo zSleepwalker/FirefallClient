@@ -61,6 +61,12 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
 ### Observed
 - Frame limiter: engine step `0xE55990` calls `0xE55C80(this)` (call at `0xE55C3E`) then `0xE55750(this+0x28, this+0x30, this+0x2C)` (call at `0xE55C4D`). `0xE55C80` (`__thiscall`) measures `QueryPerformanceCounter` (import `dword_1AC43B8`) against static baseline `qword_1EDFE08` and converts to integer microseconds. It selects FPS from `this+0x164`, then a signed override at `[dword_1E6A7BC+0x3C]` replaces it if positive or clears it if negative; zero leaves it unchanged. `[dword_1E6A824+0x3C]` replaces it when render virtual `+0x12C` returns zero and `[dword_1E6AB64+0x40]` is zero. When render virtual `+0x15C` returns nonzero, zero becomes 20 and other values are capped at 20 using unsigned comparison; a nonzero `this+0x168` then caps the result if unsigned-smaller. For nonzero FPS, unsigned division gives a `1000000 / fps` microsecond budget. If the budget strictly exceeds elapsed time it calls `Sleep((budget-elapsed)/1000)` (import `dword_1AC4374`, call site `0xE55DB3..0xE55DD4`), then spins on QPC with `pause` until elapsed reaches the budget. Zero FPS skips the wait. Both paths sample and store a new baseline; the flag at `0x1EDFE00` only gates initial baseline setup, not each wait. Scheduler behavior and field writers remain unresolved.
 - `0xE55750` is an FPS counter: QPC delta, min/max frame time and frame count accumulation; once more than 200000 us (`0x30D40`) elapsed it writes average FPS to `*a1` (via a float constant), and min/max-derived FPS to the two out floats, then resets.
+- The initial minimum interval is the raw-backed `.data` value `0x05F5E100`
+  (100,000,000 microseconds) at VA `0x1DFFBD0`, raw `0x19FDFD0`; its high
+  word is zero. Maximum interval, count and prior elapsed fields are in the
+  zero-filled virtual tail. The reset at `0xE55949` restores the minimum
+  sentinel. A literal-address scan found direct writes only within the FPS
+  routine, not excluding computed or alias-based writes.
 - On the normal CRT cold-start path, the initializer table passed to
   `_initterm` includes PE VA `0x6E4C40` (raw `0x2E4040`), a tail jump to
   raw `0x12C0F90`. That routine calls `QueryPerformanceFrequency` and stores
