@@ -174,8 +174,12 @@ classification. If the auto-login helper successfully submits a request,
 the builder stores option 1 at `+0x9E2`, but the original response handler
 clears that byte at raw `0x63C4C6` after the helper returns. Therefore the
 counter alone does not establish a repeated retry loop: absent an intervening
-writer, a later response sees the option cleared. Other writers, concurrency
-and reentrancy remain unresolved.
+writer, a later response sees the option cleared. A separate Login Update
+path can call the auto-login helper at raw `0x638C12` under additional gates;
+if it runs after the clear and its request is accepted, the builder can set
+the option again. The helper also has paths that bypass submission, and it
+sets its own success byte after the builder call without checking that call's
+result. Timing, other writers, concurrency and reentrancy remain unresolved.
 
 The shared submission routine at raw `0xBC43C0` validates a request, extracts
 its route text, looks up or creates a per-route manager entry, and links the
