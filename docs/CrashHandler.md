@@ -28,6 +28,8 @@ Raw `0xE5D04E` pushes VA `0x1BE04A8`, which maps to `.rdata` raw
 not the instruction start. The value passes through raw `0x2ED250` and
 the shared-text path composer `0x12BBEC0` with `this+8` as its other
 input; the composed value can replace the field at `this+0x1C`.
+A similar call composes `this+8` with `.console_history` and can replace
+`this+0x0C`. The base and resulting runtime paths are not established.
 A later bounded path in that routine
 checks paths at `+0x10` and `+0x14` through `0x12B78F0`. That helper
 returns true only on successful `_wstat64i32` with the tested `0x4000`
