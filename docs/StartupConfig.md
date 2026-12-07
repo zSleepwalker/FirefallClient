@@ -421,6 +421,24 @@ downloader `0x386D90` to `0x3865C0`.
   The full-width index check invokes a diagnostic on failure; if it returns,
   the code continues to the indexed access, so it is not a guaranteed bounds
   rejection. Runtime selectors, diagnostic disposition and effects are unknown.
+- Downloader constructor `0x385B51–0x385B5A` initializes `+0x1C` and
+  `+0x1D` from the low bytes of its first two arguments. On the observed
+  setup path, `0x386900` snapshots the byte at its receiver's `+8` object's
+  `+0x38` and supplies it as the second argument; its own first argument
+  becomes the selector (`0x3869AD–0x3869B7`, `0x386B67–0x386B6E`).
+  One caller at `0x386CB5` obtains that selector from the final `%u`
+  conversion of a version-like string, after `sscanf` reports three
+  conversions and two additional comparisons succeed. These facts do not
+  establish a direct connection to the separately stored global level, nor
+  runtime allocation or selection.
+- On the downloader-construction path, the threshold snapshot comes from
+  setup receiver `+8`; a newly allocated object is assigned to receiver
+  `+0x14` at `0x386A58–0x386AA8`. Helper `0x312250` returns that latter
+  pointer, which the downloader constructor stores at `+0x24`
+  (`0x386B56–0x386B6E`, `0x385B8A–0x385B8D`). The selector helper later
+  modifies the downloader's `+0x24` object, not the snapshot source by direct
+  field provenance. Allocation failure, intervening helper effects and
+  runtime object identities remain unobserved.
 
 ### Interpreted
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.
