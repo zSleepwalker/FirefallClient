@@ -750,7 +750,8 @@ candidates or RCX imm32 with one, as confirmed by a static gate pass.
 OR-test, BL store throughRAX, RAX increment, RDX decrement, the original
 JZ/JNZ displacement choices, and the saved opening/closing sequence.
 An independent mode1 gate pass confirms the singleton `88 18` store for
-the default header; the constructor is not known to select mode1.
+the default header, plus singleton `48 FF C0`/`48 FF CA` pointer/counter
+updates; the constructor is not known to select mode1.
 It consumes21 selector draws per wrapper versus24 in mode0, including draws
 for singleton candidates. Branch128/129 exclusions and wrapped130..255
 short displacements are retained, not normalized into canonical branches.

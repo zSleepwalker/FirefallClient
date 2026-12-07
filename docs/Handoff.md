@@ -1622,6 +1622,10 @@ For an explicitly supplied mode-one wrapper and default header, a
 pinned-image gate pass confirms the singleton `88 18` store to `[RAX]`
 from BL, with no prefix. Runtime mode and selection remain unobserved.
 
+The same pass confirms singleton `48 FF C0` and `48 FF CA` candidates
+for the mode-one wrapper's RAX increment and RDX decrement; compact unary
+gates reject mode one.
+
 Constructor write sets were reviewed against coordinator-supplied IDA
 listings. The classifier's invalid path calls a stub statically imported as
 `MSVCR120.dll!_CxxThrowException`, supporting the model's omission of
