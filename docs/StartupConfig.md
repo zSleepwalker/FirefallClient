@@ -59,6 +59,10 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   on-disk entry stride. This is a separate texture-pack reader and does not
   resolve the generic AssetDB file format. Static analysis only; no runtime
   file behavior was observed.
+- A pinned-image trace follows the mismatch branch at raw `0xEB39D6–0xEB39FC`
+  through the "Wrong magic number." and performance-warning diagnostics. It
+  calls stream cleanup, then the common lock-release epilogue and returns
+  false. Conditional cleanup targets and runtime success remain unresolved.
 
 ### Coordinator Ghidra stream-layout trace (static)
 - After `LMTD`, the loader reads two positive 32-bit sizes: the first sizes the

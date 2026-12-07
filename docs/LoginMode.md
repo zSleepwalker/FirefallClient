@@ -86,16 +86,17 @@ translating their PE VAs through `BinaryLayout.md`:
 | `+0xA00` | `0xA3DE70` | `0x63D270` | Zone-list response |
 
 The target immediates are initialized at constructor raw offsets `0x636743`,
-`0x6367C2`, and `0x63684C`; each matching object is then retained in the Login
-member through the same reference-counted wrapper helper. This directly ties
+`0x6367C2`, and `0x63684C`; the helper creates a new control block for each
+zeroed Login member pair, initializing its strong and weak counts to one.
+This statically ties
 the callback objects to their handlers. `Login_QueueLoginRequest` at raw
 `0x63B550` copies the first callback/member pair at `+0x9D8/+0x9DC` into
 offsets `+0x50/+0x54` of a newly allocated `0x78`-byte request object, sets
 that object's type field at `+8` to 2, and submits it through the global
 request manager. The Login object uses `+0x9E0` as an in-flight guard and
 records the caller's option byte at `+0x9E2` after successful submission.
-Thus the login request carries the Login-response callback. The exact runtime
-handler dispatch is now traced through the shared request worker below.
+Thus the login request carries the Login-response callback. The static
+handler-dispatch path is traced through the shared request worker below.
 The other two wrappers' request attachment sites are also identified.
 
 All three request paths allocate `0x78` bytes, initialize the object through
@@ -112,8 +113,8 @@ The request-type DWORD at `+8` selects the WinHTTP verb in worker `0xBC2B30`:
 Character refresh returns without submitting when Login `+0x9F0` is
 nonzero. It sets that byte to 1 only when submission succeeds. Failure
 destroys the request and logs `Unable to queue refresh characters request
-to %s`. The pair copy explicitly retains the source control block and
-releases the previous destination control block.
+to %s`. The pair copy increments the source control block's weak count and
+releases the previous destination weak reference.
 
 The zone-list construction lies in the state dispatcher at `0x63E390`,
 which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
