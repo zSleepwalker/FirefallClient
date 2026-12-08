@@ -129,8 +129,15 @@ writes the current position minus the previous entry, then updates that entry
 (`0x12AD81A–0x12AD863`). Its decoded body has no calls. This does not
 establish that its output reaches the residual writer.
 The separate consumer at `0x12ADA7E–0x12ADA84` calls through an object
-`+0x174` field after a count gate. If that field retains the same initialized
-target, `0x12AD760` combines two input bytes as a table index, writes the
+`+0x174` field after a count gate. It passes `[esi]` in ECX, `[esi+4]` in
+EDX and five stack arguments (`0x12ADA49–0x12ADA84`). If this field holds
+the `0x12AD810` target, the callback treats ECX as an input-byte pointer and
+EDX as the initial position; its stack arguments are a table base, index
+mask, output cursor, count and lookup-table base, respectively. It returns
+with `ret 0x14` to discard those five arguments. These instructions support
+a register-plus-stack calling convention, not a proven source declaration.
+If the field instead holds the selector-2 target `0x12AD760`, that target
+combines two input bytes as a table index, writes the
 current index minus the stored table value as a DWORD, and updates the table.
 The field is writable and object identity at the indirect call is conditional;
 this position-difference operation is not evidence that the residual bit

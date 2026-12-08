@@ -334,8 +334,14 @@ must be a dot beyond the first input character, and the byte at `[ebp+0x18]`
 must be zero; a nonzero byte instead branches to `0x1318F04`. On the zero
 path, when the relevant output and vector pointers are nonzero, an indirect
 call through file-image IAT VA `0x1AC48A8` compares a vector entry with the
-dot suffix at `0x1318EA8`. The argument's meaning, pointer validity, loaded
-target and later runtime outcomes remain unknown.
+dot suffix at `0x1318EA8` (the import table identifies `_stricmp`). The
+nonzero-byte branch at `0x1318F04` instead computes the prefix length and
+rejoins the common path at `0x1318D6B`: after its length check and path
+construction, a name not beginning with `!` reaches list selection at
+`0x1318FBA`. Thus this guard alone does not bypass list selection. The
+caller at `0xED92A0–0xED92B4` pushes zero for that byte argument. The
+argument's meaning, pointer validity, loaded target and later runtime
+outcomes remain unknown.
 
 On the inspected candidate-test path, `0x1319165` calls `0x12B78F0` with
 the constructed path. That helper's `_wstat64i32` result and `0x4000` bit
