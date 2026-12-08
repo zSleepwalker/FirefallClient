@@ -604,7 +604,9 @@ first two DWORDs at `a3` and the returned pointer, then appends it to the
 queue at `this+0xB4` via `0xBD8B80`. The queue helper copies the three DWORDs;
 no retain/add-reference operation is visible in that insertion. The native
 consumer at `0xBD62F0` drains that same `this+0xB4` queue and stages records
-in a second queue at `this+0xC8`. It reads the stored context from `this+0x20`
+in a second queue at `this+0xC8`; the staging call at `0xBD661B` and callback
+dispatch at `0xBD66F2–0xBD6710` are later instructions within the worker,
+not separate consumer entry points. It reads the stored context from `this+0x20`
 and dispatches through its vtable slots `+4` or `+8`, selected by the record's
 byte at `+6`. The observed numeric routing is: byte `1` calls slot `+4`;
 byte `2` calls slot `+8` with argument `1`; byte `3` calls slot `+8` with
