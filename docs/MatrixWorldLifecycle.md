@@ -12,6 +12,12 @@ through `0x30D590`. `0x638B89` builds `{2,0}` and calls `0x30DEB0` on
 `[0x1DFFD98]`. `0x30DEB0` checks `[this+0xC]` and request mode 1 (dedupe vs
 current-mode object `[this+0xA28]`), else pushes the pair into the queue at
 `this+0xB84` (`0x315060`). `0x30D850` drains it; mode 2 -> `AppMode_World_Ctor`.
+The consumer first checks the queue count at `this+0xB94`; zero skips its
+processing path (`0x30D880–0x30D887`). After a helper call it checks the
+count again, and only the nonzero branch reaches the dequeue decrement at
+`0x30D91F`. At the loop tail `0x30DE85–0x30DE8C`, the current count is
+rechecked and nonzero returns to the processing loop. Helper effects,
+concurrent mutation and runtime queue contents remain unknown.
 
 Not found: any writer of the pointer cell at VA `0x1E5CAA4`, or a link from
 message `0x145`.
