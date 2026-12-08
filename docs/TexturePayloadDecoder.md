@@ -70,6 +70,15 @@ reach a diagnostic call; if that call returns, both branches reach
 which adds nine to the output count. These are control-flow observations,
 not proof that compression succeeded or that the diagnostic returns.
 
+For the nonzero `[object+0x1C]` branch at `0x12A95FE`, `0x12A9614` calls
+`0x12AE070`, followed on zero return by `0x12AE7C0`. The chain passes table
+VA `0x1DF96F0`; its on-disk `.data` entries at raw `0x19F7AF0` point to
+`0x12A5A10` and `0x12A5A30`, wrappers for the `malloc` and `free` imports.
+At `0x12AE0A0–0x12AE0B6`, a null state field gates an indirect allocation
+call with size `0x440000`. The table is writable, so its initial bytes do not
+prove live targets. This allocation path does not establish a residual-writer
+link; the subsequent processing remains a separate question.
+
 A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
 byte-pattern candidate targeting `0x1308970`; whole-file searches found no
 DWORD literal equal to its raw offset or VA. Neither scan rules out indirect
