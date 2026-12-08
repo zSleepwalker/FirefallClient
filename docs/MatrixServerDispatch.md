@@ -766,6 +766,13 @@ through its vtable slot `+8` if the reference count reaches zero. For a
 nonmatching discriminator, `0x81BB90` is called only when callback-context
 field `+8` is non-null; this remains conditional on the earlier `+0x18`
 low-byte test being zero.
+The nested endpoint is the 16-bit sum of fields `+0x38` and `+0x3A`,
+and the loop tests cursor equality with that endpoint (`0x7FDC9D–0x7FDCB6`,
+`0x7FDD24–0x7FDD2E`). The slot `+8` entry supplies initial depth 0;
+after a non-null child is parsed, signed depth below 10 recurses with depth
+plus one, while depth 10 or higher logs instead and still decrements the
+child's count (`0x7FDCD1–0x7FDD21`). These checks do not prove termination
+for malformed records or establish the indirect reader's bounds behavior.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
