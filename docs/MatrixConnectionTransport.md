@@ -384,7 +384,11 @@ initialization sets `+8` to one before that failure, but intervening changes
 are not ruled out. Separately, Matrix setup passes the Network cell's
 value to `0xBBD730` at `0x4960F6`. That routine diagnoses a zero `+8` but
 continues on normal diagnostic return, appends the socket and calls its
-slot `+8`, which stores the Network backpointer. The socket-open path calls
+slot `+8`, which stores the Network backpointer. Back in the setup caller,
+nonzero socket `+0x108` reaches a diagnostic-shaped indirect call, while
+zero skips it; both paths store the handler at socket `+0x10C` if the call
+returns (`0x496101–0x496121`). This check alone does not skip the later
+socket-open call at `0x4961AD`. The socket-open path calls
 Network slot `+4` at `0xBD1054`; `0xBBD820` diagnoses a `-1` port but
 still calls `CreateIoCompletionPort` at `0xBBD8B7` and tests its result.
 Thus no local state gate prevents that association call under those stated
