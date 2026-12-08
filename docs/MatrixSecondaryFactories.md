@@ -460,7 +460,15 @@ record/input lengths through `0x12A0660` and returns a Boolean. This is a
 representative recipient of the observed `0x7FE1C0` insertion path, not proof
 that every `0xBD7460` vector or the `0x7FDC60` context's `+0xB0` state uses
 that class: no direct call from `0x7FDC60` to `0x7FE1C0` was found, and the
-shared `+0xB0` offset alone does not establish object identity. The writer
+shared `+0xB0` offset alone does not establish object identity.
+
+The following replay-path checks through the `0x493880` caller use the pinned
+active `FirefallClient.exe` (40,197,848 bytes, SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`),
+not the separate historical `.original` sample cited below. They do not
+establish that the two files are identical.
+
+The writer
 returned by `0xBD7EA0` is stored at enclosing object `+0xB4` and
 passed as the first argument of `0x7FE1C0` (`0x7FE4D2–0x7FE50A`,
 `0x7FE569–0x7FE56F`). The latter appends that argument, then calls its
@@ -608,10 +616,12 @@ than its direct `0x81BB90` call; downstream forwarding is unknown. This
 extent conflict remains hypothetical, not a claim that the parser routes
 Vehicle messages to that method.
 
-The original executable (`FirefallClient.exe.original`, 40,197,848 bytes,
+The historical factory and routing observations were recorded against the
+original executable (`FirefallClient.exe.original`, 40,197,848 bytes,
 SHA-256 `E0E8448393AC1CE05BE73E06F62DD70E3EFF3404CC2E7AAF3F04C79DEC0DE235`)
-was read directly; `.text` VAs are raw offsets plus `0x400C00`, and `.rdata`
-references are translated using its PE section table. No native execution,
-IDB edits, or sample edits were performed. This resolves the static routing
-conditions and parser-family collisions; it does not repair or reinterpret
-the already-recorded field/extent conflicts.
+read directly in that earlier work; it has not been independently checked in
+the current audit. For both sets of checks, `.text` VAs are raw offsets plus
+`0x400C00`, and `.rdata` references use the applicable PE section table.
+No native execution, IDB edits, or sample edits were performed in the current
+audit. These observations do not repair or reinterpret the already-recorded
+field/extent conflicts.
