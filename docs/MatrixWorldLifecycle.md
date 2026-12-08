@@ -35,6 +35,16 @@ Case 1 builds a string from `[node+0x10]` (fallback `0x1C5EA68`), sends message
 `[esi+0xA48]==6` sets it to 5 with a deadline of `GetTickCount+0xBB8`.
 Cases 0/2/3/4 share `0x638C3A` (tests `[esi+0x14]`, calls `0xAE3C60`, updates
 `[esi+0x9D0]`), no distinguishing code.
+On the pinned active sample, that call target is raw `0x6E3060`. Its first
+gate requires receiver `+0x1E0` nonzero and compares the unsigned difference
+between file-image `timeGetTime` and `+0x1F0` with `+0x1EC`; its second
+requires `+0x1E4` and byte `+0x1E8` nonzero and compares against `+0x1F4`
+using stored tick `+0x1F8` (`0x6E3090–0x6E3118`). A due gate updates its
+stored tick, rounding the elapsed value down to an interval multiple when
+the interval is nonzero. If neither gate is due, `0x6E311A–0x6E3120`
+skips the block beginning at `0x6E3126`, not necessarily the rest of the
+function. The field purposes, live import binding, and runtime outcomes are
+not established.
 The `0x63C1E2` site (message `0x145`) lies in a different function (after the
 `ret` at `0x63C0A7`); it switches on its own object's `[+8]-1` (0..3, table VA
 `0xA3D1D4`) to pick log strings, and I found no store of a `[node+0xC]` value

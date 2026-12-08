@@ -276,6 +276,16 @@ The exact half-range takes the update path. The skip reaches `0xBE4567`, not
 a return: if the low WORD of the second stack argument exceeds 2, the code
 continues reading WORDs starting at input `+4`. This does not establish
 runtime receipt or complete selective-ack semantics.
+The later retry scan initializes a marker from `+0x2E`, conditionally
+updates it while processing the optional WORD list, and enters the tree scan
+only when `(frontier - marker) & 0xFFFF` is at least `0x8000`
+(`0xBE4567–0xBE470F`). Each entry must also pass
+`(marker - sequence) & 0xFFFF < 0x8000` and the unsigned WORD test
+`(sequence - [queue+0x2C]) & 0xFFFF < 0x100`; a failure exits the scan
+rather than merely skipping that entry. A passing entry reaches retry
+preparation only when the unsigned 32-bit time difference is at least 250
+(`0xBE4728–0xBE475C`). Runtime ordering, timestamps, and delivery remain
+unobserved.
 It also feeds elapsed time back into the capped retry interval. Its
 peer frontiers, optional exact-sequence list, and matching outbound builder
 are described below; the remaining receive-window and reliability behavior
