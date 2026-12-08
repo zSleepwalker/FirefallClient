@@ -98,8 +98,12 @@ the database's flat/raw code addresses are not treated as PE VAs.
   object's type and exact semantics remain unresolved.
 - `TfWorld_Initialize` calls the factory at `0x64B500`, stores its result in
   `tfWorld+0x14` at `0x64B508`, and on success publishes root `[0]` to global
-  VA `0x1E00060+0xF8`. The other static callsite is `0x9B2D1A`; that caller
-  stores the result at its object base.
+  `[*VA 0x1E00060]+0xF8`. The other static callsite, `0x9B2D1A`, stores the
+  result at its object base and on its non-null path also publishes root `[0]`
+  to `[*VA 0x1E00060]+0xF8` at `0x9B2D66–0x9B2D6F`.
+  LookingGlass initialization reaches that helper at `0x65A903` and checks
+  its return. The global pointer cell is zero in the file image; its live
+  value and the scene receiver remain unobserved.
 
 **Fingerprint checks**
 
