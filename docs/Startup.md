@@ -55,6 +55,12 @@ IDA's raw-file disassembly shows the entry thunk at `0x136ADB0` calling `0x136B4
 
 The hash-verified read-only PE-header parse of the pinned sample (40,197,848 bytes; SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`) reports no TLS directory (`tls: null`, zero callbacks examined). It places VA `0x1F1B478` at RVA `0x1B1B478`, the final four bytes of `.data` virtual range `[0x19C5000, 0x1B1B47C)`. This is beyond `.data` raw backing (`0x71800` bytes); `.data` characteristics are `0xC0000040` (write bit set). The Visual Studio `__IsNonwritableInCurrentImage` helper locates the containing PE section and returns true only when its write bit is clear. Its predicate is therefore false for this address under the sample's section map, so the indirect-call condition is not satisfied in the normal image mapping. No raw file value is present for the slot; its lack of raw backing is consistent with zero-filled virtual data, not evidence of a source-level declaration, runtime value, or initializer. The old “dynamic TLS callback” label is unsupported; the indirect target/source and any writer remain unknown.
 
+A whole-file exact-byte scan for VA `0x1F1B478` found only the three
+operands in the compare, guard argument, and indirect call above, at raw
+`0x136AE83`, `0x136AE8B`, and `0x136AEA1`. The nearby `xchg` at raw
+`0x136AE7F` instead targets VA `0x1F1B468`. This bounded scan does not
+exclude computed, register-relative, indirect, or runtime writes.
+
 The distinct read-only `inspect_pe_load_config` check returned the same sample hash, PE32/i386 format, `tls: null`, zero examined callbacks, and a present load-config directory. This independently corroborates only the absence of `IMAGE_DIRECTORY_ENTRY_TLS`; it does not rule out callbacks implemented through other mechanisms or establish runtime loading behavior. Its Evidence ID is listed below.
 
 Evidence:
