@@ -322,8 +322,13 @@ On the inspected candidate-test path, `0x1319165` calls `0x12B78F0` with
 the constructed path. That helper's `_wstat64i32` result and `0x4000` bit
 gate are described in Round 10. A true return accepts the candidate; a
 false return advances the search. Another conditional branch at
-`0x131914A–0x131915B` can accept without calling the status helper. This
-observation is a status check, not evidence that the selected file is opened.
+`0x131914A–0x131915B` can accept without calling the status helper: the
+outer traversal's incremented index must equal its saved count, and the next
+candidate-list DWORD at `[edi+4]` must be zero. The first predicate is saved
+by `setz` at `0x131901C`; the candidate-copy loop exits with CL zero before
+the test. This describes the observed count and pointer tests, not a guarantee
+that either list is stable or valid. The status check is not evidence that
+the selected file is opened.
 
 On ordinary-search acceptance, the resolver writes the selected vector
 index through its optional out-pointer (`0x1319187–0x1319194`); this is not
