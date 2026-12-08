@@ -839,6 +839,14 @@ the DWORD at `[[ECX+4]+0xC]` (`0x12CB9C0–0x12CB9CD`, raw table
 `0x187F8C4`). If that vptr remains selected, the `0xBD8260` call therefore
 uses writer `+0x18` and its pointed-to `+0xC`. Live vptr, pointer and
 returned value are unknown.
+Before that call, the constructor zeroes writer `+0x18/+0x1C` and passes
+the second constructor argument's `+4/+8` pair to `0x12CC430`, which
+copies it into those fields and atomically increments the second member's
+`+4` count when non-null (`0xBD7F44–0xBD7F68`,
+`0x12CC430–0x12CC49A`). The helper also has a conditional old-control
+release path; the constructor's directly zeroed old control bypasses it
+if the immediately preceding operations complete normally. Pointer
+identity, lifetime and runtime contents remain unresolved.
 The same method sets writer `+0x58` to 24 and `+0x54`
 to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
 block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
