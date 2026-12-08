@@ -156,6 +156,11 @@ result at `0x30705F`. Candidate target `0xE54BF0` has a normal boolean-style
 false, while its window setup checks callback fields and can return false or
 continue to success. These conditions describe the candidate body, not proof
 that it is the runtime dispatch target.
+Zero `AL` at `0x10D8C81` branches directly to the shared epilogue at
+`0x10D8E12`, skipping the success-path `mov al,1`. The epilogue's cookie
+helper `0x136AC96` leaves EAX unchanged on its matching-cookie return path;
+in that case the caller's `0x30705F` test selects its failure branch. Cookie
+mismatch behavior and actual dispatch remain unobserved.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
