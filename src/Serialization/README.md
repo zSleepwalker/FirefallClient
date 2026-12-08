@@ -87,6 +87,15 @@ itself does not take the finite range-invalid branch, whereas `2^64` does
 `0x159E0ED–0x159E11D` is based on absolute
 magnitude, not sign alone.
 
+The three F32 helper entries at `0x159DE70`, `0x159DE7F`, and `0x159DE8E`
+share the check at `0x159DE9B–0x159DEA9`: after clearing the sign bit of
+the input's binary32 encoding, values at or above `0x7F800000` branch to
+the same invalid continuation at `0x159DFFB` before `cvtss2sd`. This
+includes both infinity encodings and NaN encodings. If the FP-state helper
+returns normally, that continuation returns `EDX:EAX = 0x80000000:0`;
+its exception disposition remains unknown. The F16 paths first load a table
+entry into `XMM0`, so this does not establish that table's live contents.
+
 `SdbRuntimeTableLayout.HasIdenticalStorageLayout` models the direct comparison at raw `0x1310600`, called from the row mapper at `0x1311CDB`. It compares table hash (+4), row stride (+8), field count (+20), and each 20-byte field descriptor's name hash (+4), value offset (+12), and type ID (+16), in order. It deliberately **does not compare** the table null-bitmap offset (+12) or a field's null-bit index (+8), even though the row mapper later reads those values. This is an observed fast-path decision, not a general-purpose schema equality test. In the matching catalog row-converter sequence at raw `0x1311C0D`–`0x1311C61`, a zero row count skips the range check; otherwise the code computes `rowStride * rowCount` as a 32-bit low product, adds `rowOffset` in 32 bits, compares the unsigned sum with `blockLength`, and rejects a zero stride. No overflow check is visible within this bounded sequence. This is based on the coordinator's read-only inspection of the pinned sample, whose pre- and post-inspection hashes matched; it does not establish that the wider native path has no other checks. Managed `ParseBlock` validates every nonempty table using `ulong` arithmetic before exposing descriptors, a stronger offline safeguard rather than exact native-equivalence.
 
 When layouts differ, the mapper at `0x1311BD0` scans source descriptor hashes in order for every destination field (`0x1311D26`–`0x1311D58`), recording the first match's zero-based index or `-1` when absent. `MapSourceFieldsByHash` reconstructs that map. The mapper checks per-row source null bits at row base + table null-bitmap offset (+12) + field null-bit index (+8) divided by eight; `0xFF` means the field has no null bit (`0x1311E65`–`0x1311EA6`). `IsSourceFieldNull` reconstructs this check with bounds validation. On a null source, a present destination null-bit index is set in its row (`0x1311EAC`–`0x1311ED2`); `MarkDestinationFieldNull` reconstructs that operation. The mapper calls `0x1311100` for present fields.
