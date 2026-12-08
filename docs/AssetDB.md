@@ -343,6 +343,20 @@ caller at `0xED92A0–0xED92B4` pushes zero for that byte argument. The
 argument's meaning, pointer validity, loaded target and later runtime
 outcomes remain unknown.
 
+On the separate leading-`!` branch at `0x1318DA2`, if reached after the
+earlier extension handling, the resolver walks the supplied pointer array
+and appends each entry to a scratch candidate. Entries longer than `0x40`
+bytes are skipped; a combined length of at least `0x441` invokes a
+diagnostic before the copy, which still follows if that call returns
+(`0x1318DC2–0x1318E1C`). For an entry reaching `0x1318E1E`, a null next
+pointer bypasses `0x12B78F0` and finalizes that candidate; otherwise a true
+status result finalizes it and a false result advances to the next entry.
+Finalization optionally writes `(entry_address - array_base) / 4` and sets
+the local value passed to `0x1318BB0` to zero for the null-next case or two
+for the status-true case (`0x1318F11–0x1318FB0`). The caller at
+`0xED92A3` passes VA `0x1DFFC30` as the array address; its live contents,
+the result values' meaning, and filesystem outcomes remain unknown.
+
 On the inspected candidate-test path, `0x1319165` calls `0x12B78F0` with
 the constructed path. That helper's `_wstat64i32` result and `0x4000` bit
 gate are described in Round 10. A true return accepts the candidate; a
