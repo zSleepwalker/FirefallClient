@@ -167,7 +167,13 @@ which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
 enters raw `0x63E454`; if the text at Login `+0xA1C` is nonempty, it calls
 the character-refresh builder, then conditionally constructs the zone-list
 request based on additional text/parse checks. This is not an unconditional
-request on every state-2 visit. The zone request copies the `+0xA00` callback
+request on every state-2 visit. After the refresh call, construction requires
+that the `0xBCCA60` result and the local WORD tested at `0x63E4A3` are not
+both nonzero, and that text `+0xA20` is nonempty and differs from `normal`
+and `default` (`0x63E49F–0x63E4EC`). The latter comparisons use the
+file-image `MSVCR120!_stricmp` import, so their normal interpretation is
+case-insensitive. The parse result and local WORD's meanings, live import
+binding and submission outcome remain unknown. The zone request copies the `+0xA00` callback
 pair via helper `0x6448E0`, stores `application/json` at request `+0x28`,
 and adds a `build` field through a serializer. The exact field value and
 complete request-body representation are not reconstructed. No separate
