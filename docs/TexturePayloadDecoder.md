@@ -82,10 +82,15 @@ For the nonzero `[object+0x1C]` branch at `0x12A95FE`, `0x12A9614` calls
 `0x12AE070`, followed on zero return by `0x12AE7C0`. The chain passes table
 VA `0x1DF96F0`; its on-disk `.data` entries at raw `0x19F7AF0` point to
 `0x12A5A10` and `0x12A5A30`, wrappers for the `malloc` and `free` imports.
-At `0x12AE0A0–0x12AE0B6`, a null state field gates an indirect allocation
-call with size `0x440000`. The table is writable, so its initial bytes do not
-prove live targets. This allocation path does not establish a residual-writer
-link; the subsequent processing remains a separate question.
+At `0x12AE083–0x12AE09D`, the function first shifts stack argument
+`[ebp+0xC]` left two bits with 32-bit wraparound, stores the incoming EDX to
+state `+0x20`, and returns 5 if the shifted value is unsigned `>= 0x4000`.
+Otherwise a null state `+0xF8` gates an indirect allocation call with size
+`0x440000` at `0x12AE0A0–0x12AE0B6`; a null returned pointer selects return
+2. With a nonnull existing or newly returned state pointer, execution reaches
+the call to `0x12AC170` at `0x12AE0E1`. The writable table's initial bytes do
+not prove live targets. The argument's meaning, runtime outcomes, and any
+residual-writer link remain unresolved.
 
 `0x12AE7C0` initializes writable callback fields. When its context `+0x48`
 equals 2, it writes VA `0x16AE360` (raw `0x12AD760`) to object `+0x174`.

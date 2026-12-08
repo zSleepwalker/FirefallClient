@@ -310,6 +310,14 @@ repeated `rand()`-derived filler while adjusting a second size-bound WORD
 at socket `+0x106`. Its role is consistent with probing a larger packet
 size, but the full probing/feedback algorithm is not proven.
 
+On the inspected path, raw `0xBD47EA–0xBD480A` derives a candidate `N` by
+truncating a difference to 16 bits and capping it at `0x5D4`; `N <= 3` skips
+the append. After a separate end-versus-baseline check, `0xBD4822–0xBD4840`
+subtracts socket DWORD `+0xD84` from the indirect call's returned DWORD with
+32-bit wraparound. It skips the append unless that unsigned difference is
+strictly greater than `10 * N`. Counter units, the indirect target's live
+identity, and actual elapsed time remain unobserved.
+
 Socket send `0xBD2980` uses `sendto` (legacy ordinal20) or `send`
 (ordinal19) according to byte `+0x259`, with the handle at `+0x118`.
 It returns false for invalid handles, negative results (with an explicit
