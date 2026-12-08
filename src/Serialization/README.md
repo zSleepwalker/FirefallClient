@@ -18,6 +18,12 @@ All multibyte values are little-endian. File header is two `u32`s; each block st
 
 Within native `Sdb_InflatePayload` at raw `0x13172C0`–`0x13173FF`, no direct cumulative output-length cap or exact comparison of produced length with the declared size appears. Effects of the output helpers it calls remain unknown; this does not establish that native lacks indirect enforcement. Separately, managed `SdbDatabase.Inflate` enforces cumulative output length at most `MaximumDecodedLength` and requires produced length to equal the declared size as offline safety checks.
 
+After `0x129D090` returns at `0x1317393`, only signed EAX values 0 and 1
+pass the immediate status gate; negative values and values greater than 1
+reach cleanup and an AL=0 return. Passing the gate is not itself success:
+the following output-availability test decides whether to iterate or reach
+the success epilogue, assuming intervening calls return normally.
+
 Flag `0x08` influences the original parser's runtime allocation path after the descriptors have been read; this offline parser retains the flag but does not emulate that runtime state.
 
 `SdbFieldTypes` exposes the 26 nonzero type IDs, labels and stored byte widths inferred from the descriptor table referenced at **PE VA** `0x1C5A3B8` (actual raw file offset `0x1858FB8`). The names are adjacent literal strings and repeated labels (notably vector and integer types with different widths) may encode handles or alternate representations; they are not definitive C# types. Type ID `0` is an unmapped sentinel. The managed parser preserves raw type bytes for inspection; native descriptor construction stores type `0` whenever the unsigned byte is at least `27` (comparison at raw `0x1310C74`). `SdbRuntimeTableLayout.FromSdbTable` applies this normalization while expanding parsed offsets, hash and null-bit index to the runtime layout model.
