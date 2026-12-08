@@ -308,6 +308,10 @@ or8**, not the opening state1. Thus the initial application packet is first
 queued; connection-open success does not mean that this data packet has
 already gone to Winsock. The context-driven handshake progression is
 described below; the complete transport state machine remains partial.
+Other initial states branch to a shared tail rather than an immediate return.
+That tail rereads socket `+0x108` and calls `0xBD2430` only if the reread
+is 8 (`0xBD4360–0xBD436E`, `0xBD475A–0xBD4765`). Whether the state changes
+between reads and the helper's effects remain unknown.
 
 The working buffer is socket `+0x7F1`. The assembler writes a four-byte
 network-order prefix from socket DWORD `+0x114` (semantic identity unknown),
