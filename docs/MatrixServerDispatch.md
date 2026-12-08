@@ -818,6 +818,17 @@ captured byte is nonzero it calls `0xBD69C0` with the copied `+0xA8` and
 `+0xB0` for another iteration (`0xBD64A2–0xBD64C9`). The initial and
 loop rechecks are outside that lock, and indirect effects, concurrent
 updates and runtime scheduling are not established by this static trace.
+In `0xBD69C0`, the first copied value is conditionally passed to context
+slot `+8`; the routine then calls `0xBD6910`, combines the unsigned product
+of that value and 1000 with worker `+8/+0xC`, and stores the result at
+worker `+0x38/+0x3C` and `+0x40/+0x44` (`0xBD69DB–0xBD6A1E`). From two
+division-helper results and the second copied value it forms a wrapping
+32-bit difference; if its sign bit is clear, it calls `0xBD62F0` with
+that difference multiplied by 1000 and a null second argument
+(`0xBD6A21–0xBD6A4B`). It subsequently conditionally calls context slot
+`+0xC` (`0xBD6A61–0xBD6A70`). These are conditional static operations;
+reentrant callback targets, intervening state and runtime results are
+unresolved.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
