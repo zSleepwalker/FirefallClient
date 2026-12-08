@@ -371,6 +371,14 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   Ghidra pseudocode for the dispatcher is retained as
   `ev_e00beb871a698b55afb5b002f2e0bdf8c30f500a7bcd73f84e7e563001dca2a6`;
   it exposes several status branches but does not complete the status map.
+- A bounded default branch is now resolved: unsigned status greater than
+  `0x80000`, excluding exactly `0x100000`, `0x200000`, and `0x400000`,
+  reaches `0xBC2594`, which jumps to the zero-result epilogue at `0xBC20CD`.
+  With the stack-cookie check taking its normal matching path, EAX remains
+  zero and the callback's result test at `0xBC2767` skips its nonzero-result
+  close path. IDA and pinned file bytes support this subset only; lower
+  statuses, exceptional cookie behavior, live notification values, and
+  other effects remain outside this conclusion.
 - The previous bounded local audit of
   `FirefallClient.exe.original` reported the same callback store/call
   addresses, and CompanionTools checks those instructions and the import

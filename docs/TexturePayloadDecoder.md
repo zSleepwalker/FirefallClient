@@ -97,6 +97,15 @@ The field is writable and object identity at the indirect call is conditional;
 this position-difference operation is not evidence that the residual bit
 writer receives its output.
 
+The candidate callback `0x12AD760–0x12AD79F` has no call instructions. If
+it returns to the consumer, `0x12ADA86–0x12ADAAE` advances fields and calls
+through IAT VA `0x1AC425C`; the return value selects either `0x12AD911`
+or a further call through IAT VA `0x1AC4378`. The continuation tests fields
+`+0x130` and `+0x134`, exits or loops, and can call `0x12ABE90` on another
+branch. IDA and pinned instruction bytes support these bounded observations.
+They do not exclude a transitive writer path via the indirect calls or the
+unexamined helper, nor establish live callback identity or reachability.
+
 A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
 byte-pattern candidate targeting `0x1308970`; whole-file searches found no
 DWORD literal equal to its raw offset or VA. Neither scan rules out indirect
