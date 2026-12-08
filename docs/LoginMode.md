@@ -41,12 +41,18 @@ Initialize passes `LoginUI.xml` to UI initialization/loading helper raw
 and returns false. This does not identify a unique failure cause. It registers 15 named input
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
-`ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
+`ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`.
 At raw `0x6382AA`, Initialize passes that context to the global layer-stack
 add helper; its constructor sets context index 9, which the helper uses to
 select a slot. Shutdown requests removal; the removal helper checks that the
-context's index is at most 10 and that the indexed global entry is the same
-pointer before removing it.
+indexed global entry is the same pointer before calling the removal routine
+(`0x63B37A–0x63B384`, `0xBEEFBD–0xBEEFC5`). Its unsigned index check
+against 10 instead gates a diagnostic: if that diagnostic returns, the
+indexed comparison still runs (`0xBEEF98–0xBEEFBD`). A null context also
+reaches a diagnostic and is dereferenced if it returns
+(`0xBEEF7B–0xBEEF98`). The nested routine repeats the diagnostic-only index
+check before loading the indexed slot (`0xBEED5F–0xBEED84`). Neither the
+diagnostic's runtime disposition nor the live table extent is established.
 
 A pinned-image trace also found that a failed background-picker call reaches
 the same `Couldn't load Login GUI` log and false-return path. The initializer
