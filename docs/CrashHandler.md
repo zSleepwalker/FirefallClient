@@ -372,6 +372,15 @@ prototype code `+0x30` and line table `+0x38`. Uppercase `L` and `f` are
 absent from `"lnS"`, so neither the alternate source path nor generic value
 append is established for this traceback.
 
+IDA and pinned bytes `0xC294B3–0xC29544` show that each iteration reloads the
+head and follows `+8` from it to the current index, rather than retaining
+the previous node. After formatting, the routine skips logging an initial
+run of entries whose examined string begins with `C`; after the first
+non-`C` entry, later entries take the logging path regardless of that byte.
+The body has no direct writes to the head or links, but formatter and log
+calls can have indirect effects; chain stability and runtime output are
+unobserved.
+
 The decoded state-0 unwind map has no restore action. Frame insertion/removal
 and exact frame-field ownership remain unresolved bounded stops; the traversal
 does not identify a Lua version or complete frame lifetime. Do not equate
