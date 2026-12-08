@@ -752,6 +752,18 @@ false; two null open results likewise return false (`0xBD7933–0xBD7986`,
 `0xBD7ADE`). If worker constructor `0xBD6060` receives false from its
 reader's slot `+4`, it sets worker byte `+0x8D` under a critical section
 and still returns the worker pointer (`0xBD6130–0xBD6173`).
+Before returning, `0xBD7710` passes its validation-status byte and
+`reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
+After the header-pointer push, the status DWORD is read from the shifted
+stack position; the helper tests only its low byte. Under its lock, nonzero
+copies 24 bytes to worker `+0x90` and sets `+0x8E`; zero sets `+0x8D`
+without that copy (`0xBD6A80–0xBD6AEC`).
+If a later `0xBD62F0` invocation reaches the `+0x8D` check with that byte
+nonzero, it conditionally calls context slot `+4` with zero, sets worker
+`+0x54`, and returns `AL=0` before the reader slot `+8` call
+(`0xBD63C5–0xBD63FE`). An earlier `+0x8E` path can invoke a different
+callback and return before this check; intervening state changes and live
+execution remain unknown.
 When at least two buffered input bytes begin
 `1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
 internal processor `0x129D090` through `0x129FA90`, which publishes its
