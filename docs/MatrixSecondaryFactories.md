@@ -468,6 +468,12 @@ slot `+4` with the selected state pointer and does not test the result
 (`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
 which accepts that pointer as a 24-byte write source on a conditional path.
 This is a candidate dispatch, not evidence of live vptr selection or I/O.
+The state constructor `0xBD6E10` directly sets its first five DWORDs:
+zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
+two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
+(`0xBD6E95–0xBD6EAD`). It does not directly store state `+0x14` in its
+body; allocator and intervening effects are not characterized. Thus the
+contents of the full 24-byte candidate write source remain unobserved.
 The `context+8` route to `0x81BB90` remains separate; its concrete
 `tfGameProtocolHandler` recipient and selector-`0x53` slot mapping below do
 not identify the fan-out recipient type or message namespace.
