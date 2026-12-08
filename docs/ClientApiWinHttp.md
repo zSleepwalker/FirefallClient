@@ -465,6 +465,14 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   headers through `WinHttpQueryHeaders` (`0x1AC4CE4`). The parsed header
   pairs are inserted into the response tree at `+0x10`, then the dispatcher
   calls `WinHttpQueryDataAvailable` (`0x1AC4CE8`).
+- For the numeric query at `0xBC2184`, zero return takes the error-helper
+  path; a nonzero return stores the output DWORD at response `+0x0C`.
+  The following raw-header query at `0xBC21C6` uses a null buffer and a
+  zero-initialized length local. Its return is overwritten without a test:
+  the subsequent branch tests that local instead. A nonzero local leads to
+  allocation and another header query at `0xBC21FD`, whose return is tested.
+  The probe's runtime error, output validity and loaded import target remain
+  unobserved.
 - Status `0x40000` reserves response-body capacity and starts
   `WinHttpReadData` (`0x1AC4CEC`). Status `0x80000` appends read bytes to
   response text at `+0x1C`, then requests more available data. A zero-byte
