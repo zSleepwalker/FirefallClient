@@ -858,6 +858,16 @@ returning `AL=0` when the unsigned comparison exceeds it
 the selected callback output length is loaded later. This preliminary
 comparison alone therefore does not establish a bound on transformed output
 or rule out wraparound; downstream writer checks remain separate.
+The later writer constructed by `0x12ED760` stores the supplied limit at
+`+0x18`. Its file-image growth slot selects `0x12ED9B0`, which, for a
+nonzero limit, compares the 32-bit sum of writer `+0x14` and requested
+growth against that limit and throws `pack_exception` if greater
+(`0x12ED9D5–0x12ED9EC`, `0x12EDA7D–0x12EDA8A`). Finalizer `0x12ED900`
+also compares cursor-minus-base against a nonzero limit, throwing if greater,
+after calling the underlying object's slot `+0x1C`
+(`0x12ED91A–0x12ED94C`). These checks are distinct from the preliminary
+comparison; indirect effects, overflow and actual exception handling remain
+unresolved.
 On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
 preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
 `AL=1` after the call without testing that result
