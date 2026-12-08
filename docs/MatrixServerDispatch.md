@@ -787,6 +787,13 @@ DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
 the caller invokes `0xBD5F50` and returns true
 (`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
 indirect effects, data contents and actual seek outcomes remain unknown.
+In this method a null primary reader returns false directly; a null
+selection, a failed index lookup, or a failed primary seek each have
+separate diagnostic paths before returning false
+(`0xBD7C2E–0xBD7C62`, `0xBD7CAD–0xBD7D40`). File-image diagnostic strings
+label the supplied argument as `playback time` and the computed index as
+`keyframe`; these labels do not establish units, file semantics or live
+outcomes.
 The 24-byte read into outer `+0x48` spans outer `+0x58` and `+0x5C`
 (relative offsets `+0x10` and `+0x14`); a full read supplies their bytes.
 Likewise, the earlier 24-byte read into outer `+0x18` spans `+0x28`.
