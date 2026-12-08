@@ -145,11 +145,17 @@ universal VA delta. No runtime execution or IDB write was performed.
   `+0x16C/+0x170/+0x174` and `0xFF7FFFFF` to `+0x178/+0x17C/+0x180`. If
   `+0x44` is null it calls an indirect assertion-like function pointer
   (`[0x1C15EA0]`) with a `0x7F` argument; the callee is unresolved.
-- Slot 0 (raw `0x9B6930`) stores the vtable back, pushes 1, and calls a helper
-  at raw `0x9B6968`, then unconditionally calls a second helper at
-  `0x9B6976`. Only afterward it tests `byte ptr [ebp+8] & 1` at `0x9B697B`;
-  when set, it calls a third helper at `0x9B6983`. The helpers' semantics and
-  any ownership implied for child `+0x44` remain unresolved.
+- Slot 0 (raw `0x9B6930`) stores the vtable back, pushes 1, and calls
+  `0xD7FBC0` at `0x9B6968`, then calls `0xD7F500` at `0x9B6976`. Only
+  afterward it tests `byte ptr [ebp+8] & 1` at `0x9B697B`; when set, it
+  calls `0x12C8D60` at `0x9B6983`. `0xD7FBC0` traverses a structure
+  rooted at receiver `+8`, calls receiver slot `+0x34` with each selected
+  item's `+0xC` value, adjusts links and calls `0x12C8D60` on the item.
+  The file-image slot selects `0x9B68F0`, whose further dispatch remains
+  indirect. `0xD7F500` conditionally calls slot 0 on the object at `+0x2C`
+  and clears that field if the call returns; it also checks `+0x30/+0x34`
+  and calls a helper on `+8`. No direct `+0x44` access appears in these
+  two helper bodies; indirect effects and ownership of `+0x44` remain unknown.
 - Slot 9 (`0x9B6730`) is a thunk: `jmp [vtable+0x20]`, i.e. slot 8.
 - Slot 10 returns false immediately when argument 2 has bit `0x2000` set.
 - Slot 13 (`0x9B68F0`) sign-extends a 24-bit argument, logs the string
