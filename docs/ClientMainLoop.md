@@ -40,6 +40,12 @@ identified 14 reads and five byte stores of 1:
   entries. The former also stores `ecx`, or 1 when `ecx` is zero, to the
   separate DWORD at VA `0x1E4B0B4`.
 
+For the entries at `0x12E1700` and `0x12E1730`, whole-file searches found no
+raw-offset, VA or RVA pointer literals, and a raw-relative `E8`/`E9` scan
+found no direct near references. Neither entry appears in the PE export table.
+This does not rule out computed references, indirect dispatch or relative
+tables; no runtime use or common owner is established.
+
 The literal scan does not cover aliases, computed addresses or indirect
 writes. Static dispatch and instruction decoding do not establish that any
 of these paths execute or that preceding calls return.
