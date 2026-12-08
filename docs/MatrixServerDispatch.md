@@ -672,6 +672,22 @@ before the decrement (`0xBD6713–0xBD6733`); callback replacement or
 refcount changes can affect that operation. Recipient identity, retention
 and runtime delivery remain unknown.
 
+The parser selects route 2 using the low byte of the key supplied to its
+constructor: table entries `0x13–0x19` reach `0x81EE63`, and the selected
+case passes that key to the base helper that stores it at message
+`+0x18/+0x1C` (`0x81CC80–0x81CCA6`, `0x81EF36–0x81EF3D`,
+`0xADBAA5–0xADBAB8`, `0xB07688–0xB07691`). For an unchanged key with low
+byte `0x18`, the keyed factory's `0x18` case constructs an
+`AreaVisualData::LootObjectView` candidate, whose file-image slot `+4`
+is raw `0xAEE3F0`. That body can pass the message to an optional observer
+at receiver `+0x10`, then, if `+0x2C` is non-null and the current message
+ID is `0x53`, to another slot `+4` (`0xAEE3FD–0xAEE45B`).
+Neither indirect target nor its ownership effects are established.
+The separate `0x35` factory case is not the ordinary unchanged-key
+candidate for this route: the parser maps `0x35` to route 6. Existing
+registry contents, key changes, creation gates and live identity remain
+unknown.
+
 On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
 input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
 header `+4` supplies the payload length, while header byte `+6` is a distinct

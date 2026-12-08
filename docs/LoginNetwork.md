@@ -109,8 +109,13 @@ result holders by table hash into that same object's tree at `+0x34`
 (`0x1311CA1–0x1311CC6`), which `0x1310670` searches. Thus, conditional on
 the initial callback table and a matching holder, that callback publishes the
 mapper's rows/count to the globals consumed by `0x6A6B00`. An alternate
-setter at `0x740450` also writes the primary triple; its callers and actual
-runtime use remain unresolved. The catalog entry's row initializer at
+setter at `0x740450` also writes the primary triple. Its body copies its
+three stack arguments directly to those globals and returns without sorting
+or inspecting rows (`0x740453–0x74046C`). A byte-pattern scan for `E8/E9`
+relative targets within `.text` found no candidate targeting the setter,
+and a whole-file search found no literal for its PE VA `0xB41050`. These
+bounded searches do not exclude indirect or computed callers; its inputs,
+callers and actual runtime use remain unresolved. The catalog entry's row initializer at
 `0x7403F0` zeros fields through `+0x14`, not the key at `+0x18`; its
 postprocessor and teardown slots are zero. None of this establishes runtime
 contents or key ordering.
