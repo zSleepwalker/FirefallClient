@@ -68,6 +68,19 @@ seeds `rand()` once, selects a background entry from a 0x68-stride table at
 VA `0x1DFAEF0`, and references
 `gui/components/LoginUI/LoginBackground/title%02i.dds` and `fade`. The table
 entry semantics and exact candidate-key behavior remain unresolved.
+At raw `0x6398A5..0x639912`, the picker first calls `0x6395F0` with the
+DWORD at `[global_1E5CA34+0x3C]` and a zero-initialized vector. If the
+vector's end-minus-begin has no bits set under mask `0xFFFFFFFC`, it calls
+the helper again with `0x1C0`; the same test then gates a third call with
+`0x494`. Thus these are sequential fallbacks based on the observed vector
+extent, not necessarily proof of a particular configuration key's value.
+The helper passes its selector into a path-related call and tests AL from
+`0x12B78F0`; zero skips its table loop. Otherwise, raw
+`0x639700..0x639720` compares the selector against the first DWORD of each
+of 33 table entries and calls `0x440020` with the matching index. That
+helper advances the vector end by four and, when its destination is nonnull,
+stores the index there; allocation and other helper effects remain separate
+unknowns. These static gates do not establish which entries exist at runtime.
 If the candidate count is zero, the picker calls a diagnostic and then, if it
 returns normally, reaches `div esi` with a zero divisor at raw `0x63996B`;
 it does not explicitly return false for that condition. Whether the diagnostic
