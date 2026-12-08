@@ -626,6 +626,14 @@ latter copies the header at `0xBDFE88–0xBDFE8F` and reads its length at
 `0xBDFEBF`. The parsed object's discriminator at `+0x10`, including `0x75`,
 is a different field. These observations do not exclude an upstream
 convention correlating them, and do not establish all callers' header sources.
+Another caller, `0xBD7B00`, requests eight bytes into a stack buffer from the
+reader at `this+0x10` (`0xBD7B10–0xBD7B19`) and proceeds only when eight are
+returned. It reads a payload using the WORD at buffer `+4`, then passes that
+same header buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
+reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
+destination and advances the reader. Header byte `+6` is therefore supplied
+by the read, not assembled by a visible direct store in this caller; its
+ultimate source and any indirect effects remain unknown.
 
 The ReplayReader context type and primary vtable are now identified from the
 registration path. At `0x65DB3F`, `ReplayReader_Initialize` calls constructor
