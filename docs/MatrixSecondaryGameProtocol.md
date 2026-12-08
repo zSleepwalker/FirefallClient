@@ -31,6 +31,12 @@ Reader `0x5EF090` has the same observed field-access pattern as `0x5EF1F0`:
 DWORDs at `+0x28` and `+0x2C` through `0x3370A0`, then, if bytes remain,
 a virtual slot `+0x10` call on `+0x30` using the entire remaining stream length
 and advancing past it. No separate blob-length prefix is read in this reader.
+If allocation returns null, `0x81D6C4` clears the message pointer but still
+calls this reader. The first DWORD reader attempts its output store through
+address `0x28` if its preceding stream operations return; the later blob
+vtable load would use address `0x30` only if control reaches it with bytes
+remaining. Allocation failure, intervening effects and runtime outcomes are
+not observed.
 That slot resolves to the
 shared `slBlob` reader, which resizes and copies the remaining bytes only if
 its storage pointer at `+4` is non-null. Shared layout and reader shape do not
