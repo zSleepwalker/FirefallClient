@@ -839,6 +839,13 @@ callback result skips those explicit writes. A zero result calls
 `[EBP+0x10]` is appended with length `[EBP+0x14]`
 (`0xBCA201–0xBCA20D`, helper `0x336CA0`). Callback output, source ownership
 and exception delivery remain unknown.
+Before invoking its optional transform, `0xBC9E90` compares the 32-bit sum
+of a virtual-call result, 2, and the original input length against its limit,
+returning `AL=0` when the unsigned comparison exceeds it
+(`0xBC9EC0–0xBC9EEB`). The additions have no visible overflow check and
+the selected callback output length is loaded later. This preliminary
+comparison alone therefore does not establish a bound on transformed output
+or rule out wraparound; downstream writer checks remain separate.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
