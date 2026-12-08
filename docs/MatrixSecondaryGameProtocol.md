@@ -207,7 +207,14 @@ effects remain unknown.
   documented `+0x30` field and its vtable entry are unchanged, the two
   compared VAs differ and control enters the second loop. The first
   traversal may not return or may affect those values; no runtime
-  reachability or outcome follows. Source/destination field meanings remain
+  reachability or outcome follows. On the first iteration, `0x909CC0`
+  derives the lookup key address as `ESI+0x10`, and `0x909D47–0x909D4A`
+  copies `ESI+0x14` to the selected record if control reaches that store.
+  For the unchanged file-image entry above, `ESI+0x14` corresponds to raw
+  `0x12C57B4`, whose bytes are `CC CC CC CC`. The preceding calls, lookup,
+  optional insertion and memory contents at the store remain conditional;
+  this is not evidence that the value is copied at runtime.
+  Source/destination field meanings remain
   unknown. No direct `uiManager` dispatch call is visible in this helper body.
 
 Focused December 4 cross-check evidence: Ghidra address mapping
