@@ -652,7 +652,11 @@ branches directly to the shared epilogue at `0xBD7C07`, sets `AL=1`, and
 skips the current header's length read, payload read and dispatch. Earlier
 loop iterations may already have dispatched; the caller's interpretation of
 `AL` and runtime reasons for a short read remain unknown. A complete header
-with a zero payload length is a different case. On an eight-byte read, it
+with a zero payload length is a different case: if the intervening virtual
+calls return and the reader passes `0x129FD10`'s validation, the zero-size
+read returns zero without entering its copy/refill loop. The comparison at
+`0xBD7B5C` accepts it and control reaches `0xBD6B40`; its own callback and
+queue gates still apply. On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
 buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
