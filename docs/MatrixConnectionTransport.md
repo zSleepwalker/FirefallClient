@@ -398,6 +398,12 @@ before registration, and the setup's open call follows registration
 slot `+0x10` target runs, its state check exits before the queue consumer
 and later state dispatch (`0xBD4C32–0xBD4C4B`). State 9 also takes that
 exit. This does not rule out intervening or indirect state changes.
+On the later socket-open path, `0xBD1023` writes state 1 before the network
+association call at `0xBD1054` and before the first receive submission.
+The `+8` backpointer check immediately before the store only gates a
+diagnostic; if that returns, the pointer is reloaded and dereferenced
+(`0xBD100F–0xBD1054`). This ordering does not establish that a maintenance
+thread observes state 1 or a missing backpointer.
 On an active path reaching `0xBD2430`, that helper checks socket `+8`,
 but a zero value leads to a diagnostic, not a local return; if the
 diagnostic returns, it reloads `+8` and calls through its vtable
