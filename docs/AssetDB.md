@@ -318,6 +318,15 @@ false return advances the search. Another conditional branch at
 `0x131914A–0x131915B` can accept without calling the status helper. This
 observation is a status check, not evidence that the selected file is opened.
 
+On ordinary-search acceptance, the resolver writes the selected vector
+index through its optional out-pointer (`0x1319187–0x1319194`); this is not
+a file handle. The caller at `0xED92B4` reads that index at `0xED92C4`. A
+nonzero index first triggers `0x1319290`, which lazily applies the same status
+gate when result field `+8` is zero and returns whether that field is 2. A
+passing index 1 takes a separate call to `0xED8D60`; other passing indices
+take the result-copy path. No-match initialization, indirect callees and
+downstream opening are not established by this trace.
+
 The selector optionally skips a leading `$` or `@`, requires at least
 `0x11` remaining characters, a separator at index 8, matching bytes at
 indices 0–4 and 9–13, and `000` at indices 5–7. Its meaning and runtime
