@@ -386,6 +386,11 @@ range and that pointer to `0xEDEA10`, conditionally calls `0xEDE150` and
 `0x12C8D60` for the old `+0` pointer, and updates receiver `+0/+4/+8`
 (`0xEDAD23–0xEDAD7C`). The invoked helpers' effects, allocation
 outcomes and actual relocation are not established.
+`0xEDE150` traverses the old range in `0x54`-byte steps. When an
+element's `+8` DWORD is nonzero, it calls `0x12C8D60` with that value
+and, if the call returns, clears element `+8/+0xC/+0x10`
+(`0xEDE150–0xEDE18B`). Null element `+8` skips the clear and call.
+Range validity, aliasing and runtime release outcomes are unknown.
 `0xEDEA10` loops from its `ECX` source toward `EDX` in `0x54`-byte
 steps, conditionally calling `0xEDE900` with the current source and stack
 destination, then advances the destination by `0x54` as well

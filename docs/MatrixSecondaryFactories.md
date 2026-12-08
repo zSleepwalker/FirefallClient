@@ -674,7 +674,13 @@ The file-image vtable at VA `0x1C73D78` selects `0xBED590` at slot
 `+0x1C` and `0xBEDAA0` at slot `+0x14` (raw slot addresses `0x1872994`
 and `0x187298C`). This is a candidate producer/pump association; live
 vptr selection, publication and consumption of the token remain unknown.
-Both methods pass their receiver `+8` to their respective queue helpers.
+The same file-image vtable's slot `+0x20` selects `0xBED5F0`
+(raw slot `0x1872998`). That routine branches around additional calls
+when its argument is zero; if the calls on the nonzero branch return,
+both paths call `0x12CE310` with value 2 and receiver `+8`
+(`0xBED619–0xBED66D`). The pump's value-2 branch calls `0xBED0F0`.
+Same-instance dispatch and token delivery remain conditional.
+The token producers and pump pass receiver `+8` to their queue helpers.
 In `0x12CE310`, the count increment and tail-pair CAS precede stores of
 the argument and new-node pointer to the old tail (`0x12CE327–0x12CE32A`,
 `0x12CE3A5–0x12CE3ED`). In `0x12CE400`, a stable null link returns
