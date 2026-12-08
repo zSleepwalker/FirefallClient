@@ -356,8 +356,16 @@ meanings remain unknown.
 `0x659660` clears receiver `+0/+4/+8`, computes a value from the first two
 source DWORDs, and calls `0x659390`. If its `AL` is nonzero, the helper
 calls `0x659530` using source-derived values and stores the result at
-receiver `+4` (`0x65968B–0x6596E4`). The two callees' effects, source
-contents and ownership are not established.
+receiver `+4` (`0x65968B–0x6596E4`). Source contents and ownership are
+not established.
+`0x659390` clears the same three receiver fields and returns `AL=0` for
+zero input. For input above unsigned `0x35E50D7` it calls an indirect
+target; if that returns, it multiplies the then-current `EAX` by `0x4C`
+and passes the low DWORD to `0x12B7FB0`. A non-null result is stored at
+receiver `+0/+4`, with result plus the product at `+8`, and returns
+`AL=1`; a null result calls another indirect target followed by `int3`
+(`0x659393–0x6593F3`). Indirect effects, allocation outcomes and runtime
+execution remain unknown.
 `0x659530` copies `0x4C` bytes per iteration and advances source and
 destination by `0x4C` until the source equals the end pointer
 (`0x659530–0x659586`). A zero destination skips the current copy, but
