@@ -410,3 +410,11 @@ argument in EDX and mode 4 in ECX (`0xC29F09–0xC29FEB`). Intervening helper
 and diagnostic calls can affect state; the walker rereads `+0x10`, so this
 does not establish an unchanged head. This caller does not by itself
 identify the frame producer or the link's ownership.
+
+Another caller, `0xC293D0`, conditionally writes a tagged value at the
+address held in context `+8` and advances that field by `0x10`
+(`0xC293D9–0xC29429`). The branch bypasses this update when its aligned
+signed comparison permits the tag check and the prior value's low nibble
+is 3 or 4. After further processing it calls the walker with the same
+context and mode 5 (`0xC29484–0xC2948B`). This slot is not established
+as one of the linked frames, and its ownership and removal remain unknown.

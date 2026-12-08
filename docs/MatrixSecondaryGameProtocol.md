@@ -265,6 +265,13 @@ verification. A subsequent bounded callback-route check is documented in
   the object at `+0x18`. The helper obtains a data pointer and length through
   that object's storage object and virtual `+0x0C` method, then switches on
   byte `+0x12`; the 19 case targets and selected outputs are documented below.
+  Both branches use `0x6F4540` and skip their downstream call on a null
+  result (`0x6E25BE–0x6E25FD`, `0x6E265E–0x6E2678`). That accessor selects
+  mode-object fields `+0x14`, `+0x28E8`, or `+0x68` for app modes 1, 2, or 3,
+  respectively, and returns zero for other modes. In recognized modes a
+  null mode-object pointer triggers a diagnostic-shaped call, then is
+  reloaded and dereferenced if that call returns (`0x6F4540–0x6F4607`);
+  null is not guaranteed to produce a safe zero return.
   These traces establish consumer behavior, not record semantics or cooldown
   timing. Separately, the parser/receiver state mismatch above remains
   unresolved.
