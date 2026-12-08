@@ -687,6 +687,11 @@ owner's constructor initializes its reader pointer at `+0x10` to zero;
 this trace does not identify its later source or the buffer producer. Header
 byte `+6` is supplied by the read, not assembled by a visible direct store
 in this caller; its ultimate source and any indirect effects remain unknown.
+The file-image `DefaultReplayReader` vtable slot `+8` at raw `0x18726C4`
+contains VA `0xFD8700`, selecting `0xBD7B00`. A separate wrapper invokes
+slot `+4` at `0xBD6130–0xBD6135`; that is not evidence of a slot `+8`
+caller. The latter's stack-argument source and external return handling
+remain unresolved.
 
 The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
 assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
