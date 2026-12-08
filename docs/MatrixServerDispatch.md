@@ -797,6 +797,13 @@ and reader-consumed byte count (`0xBCA88B–0xBCA8B5`,
 `0xBCA9AD–0xBCA9BE`). The outer equality test does not itself enforce the
 remaining extent. Indirect reads and failure paths may affect actual behavior,
 so no runtime overshoot or termination outcome is asserted.
+Static C++ exception metadata for `0xBCA850` associates states 0–9 with a
+typed `sl::serialize::unpack_exception` handler at raw `0xBCACE7`, not a
+catch-all. If this handler runs, it writes the wrapped endpoint to the cursor
+only when the cursor pointer is non-null and its WORD still equals the initial
+cursor; otherwise it leaves the cursor unchanged (`0xBCAD04–0xBCAD1F`).
+The handler returns continuation raw `0xBCAD28`. Matching throws, indirect
+effects and actual exception delivery are unobserved.
 If child header bit `0x40` is set, `0xBCA850` calls `0x800C40`; on a
 nonzero return it selects that helper's output reader, and on zero it retains
 the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
