@@ -463,7 +463,7 @@ helper calls against the original binary before committing and pushing.
   meanings or recipient ownership. BaseController callback ID `0x79` is a
   separate namespace from Matrix nested selector `0x79` and does not imply
   `PrivateDialog` semantics for a keyed object. The
-  selector-`0x03` MandMController path remains conditional; no NPC runtime
+  local byte-`0x04` MandMController path remains conditional; no NPC runtime
   binding was inferred, and this work is separate from `tfGameProtocolHandler`.
 - The `tfGenericCharacter` insertion requests `0x5AE0` bytes, initializes the
   key at `+0x08/+0x0C` with a gate byte of `1`, and installs vtable VA
@@ -645,11 +645,12 @@ helper calls against the original binary before committing and pushing.
   message-pointer argument pushed by the dispatcher. The earlier
   `tfGenericCharacter` callback-vtable claim and associated `0x420720/0x420780`
   `ret 8` mismatch are withdrawn.
-  The selector-`0x03` code in `0x4A17C0` can construct a `0xB0`-byte
+  The local byte-`0x04` code in `0x4A17C0` can construct a `0xB0`-byte
   `MandMController` (`0x4C6360`, vtable VA `0x1C64640`) and its updater
   `0x4C6490` writes the adapter to receiver `+0x2C` at `0x4C64A1`. But
-  `0x4A17C0` has only the traced caller `0x426840`, while the keyed state
-  factory rejects selector `0x03`; this does not prove an NPCController
+  `0x4A17C0` has only the traced caller `0x426840`. The keyed state
+  factory rejects its selector `0x03`, but its relationship to the local
+  switch byte is unestablished; this does not prove an NPCController
   binding. The separate `0x4A2F07` child `+0x2C` store likewise has no
   proven alias to either controller.
   The optional nested receiver at controller `+0x10` is distinct: shared

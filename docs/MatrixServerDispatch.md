@@ -457,9 +457,9 @@ The keyed map is heterogeneous and lookup-key-dependent: the `tfGenericCharacter
 producer traced below proves one concrete entry path, not the type of every
 recipient. This BaseController callback ID `0x79` is a separate dispatch
 namespace from Matrix nested selector `0x79`; it does not establish
-`PrivateDialog` message semantics for a keyed object. The selector-`0x03`
-MandMController code remains conditional, and the `tfGameProtocolHandler`
-findings elsewhere in this document concern a different ReplayReader path.
+`PrivateDialog` message semantics for a keyed object. The MandMController
+code below remains conditional; the `tfGameProtocolHandler` findings elsewhere
+in this document concern a different ReplayReader path.
 
 ### Concrete keyed-registry recipient
 
@@ -516,9 +516,9 @@ callback adapter at receiver `+0x2C`; its primary vtable also has setup slot
 assignment remains withdrawn: the actual BaseController `+0x18` callback is
 `0x4C9B80`, which returns with `ret 4`.
 
-### Conditional selector-`0x03` adapter code, not an NPC runtime binding
+### Conditional byte-`0x04` adapter code, not an NPC runtime binding
 
-`0x4A17C0` also contains selector-`0x03` code that allocates `0xB0` bytes at
+`0x4A17C0` also contains code that allocates `0xB0` bytes at
 `0x4A190F` and constructs a `tfLocalCharacter::MandMController` at
 `0x4C6360`. Its vtable VA is `0x1C64640` (raw `.rdata` `0x1863240`, RTTI
 `.?AVMandMController@tfLocalCharacter@@`); its constructor stores context at
@@ -528,12 +528,22 @@ unadjusted `this` pointer to the receiver's `+0x2C` at `0x4C64A1`. If
 installed, the adapter's vtable slots `+0x14/+0x18` point to
 `0x4C7C50/0x4C82E0`.
 
+The switch at `0x4A17F0–0x4A1805` uses the low byte of its argument's
+`+0x18` field, subtracts 2, and bounds the result at 5. The table at VA
+`0x8A2774` (raw `0x4A1B74`) sends byte `0x04` to `0x4A18EF`, which
+leads to that allocation; byte `0x03` instead targets `0x4A1B43`. This
+corrects the earlier `0x03` label for this local switch. A nonzero
+context `+0x1C` invokes a diagnostic before allocation; if it returns,
+allocation still proceeds. A null allocation skips the constructor and passes
+zero to `0x4DB2A0` (`0x4A18EF–0x4A1942`).
+
 This is conditional code, not evidence that an NPCController receives this
 adapter through the traced registration path. `0x4A17C0` has only the direct
 caller `0x426840`; the keyed state factory at `0xAC9350` creates
-`tfGenericCharacter` for selector `0x02` and takes selector `0x03` to its
-unsupported-ID path. Thus the available path establishes the BaseController
-binding but does not establish an NPCController `+0x2C` writer or runtime
+`tfGenericCharacter` for selector `0x02` and takes its selector `0x03` to
+an unsupported-ID path. The relationship between that factory's selector
+and this switch's byte is not established. The available path establishes
+the BaseController binding but not an NPCController `+0x2C` writer or runtime
 adapter identity.
 
 The separate indirect store at raw `0x4A2F07` is still not a controller

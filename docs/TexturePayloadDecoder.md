@@ -41,6 +41,10 @@ alongside the entry ECX value and its `+9` address (`0xE985D5`, `0xE9861C–
 0xE9862E`, `0xE98911–0xE98923`). The observed caller loads EDX from
 `[ebp-0x64]` at `0xEA01D8`. This establishes argument dataflow, not the
 value's meaning, validity, downstream checks, or runtime feasibility.
+In that caller, raw `0xEA01C9–0xEA01D2` calls `0xE97E10` and tests
+its low-byte result; zero skips the decoder call at `0xEA01E3` and reaches
+`0xEA0404`, which sets `[EDI+0x26]` to one before another helper call and
+return. The helper's semantic condition and runtime outcomes are unknown.
 
 Mode 0 selects raw `0xE985F2` through the two dispatch tables. After
 `0x12ABBD0` returns zero at `0xE9862E–0xE98635`, its separate record and
