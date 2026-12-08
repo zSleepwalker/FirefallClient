@@ -20,6 +20,18 @@ import and normal calls, the source span ends exclusively at `input+0xC009`.
 The branch contains no per-copy extent comparison; valid buffers, live import
 binding and runtime reachability remain unknown.
 
+For modes 1 and 15, the common decode path calls `0x12ABBD0` and, on a
+zero status, calls file-image `memcpy` three times for `0x4000` bytes from
+scratch offsets `0`, `0x4000`, and `0x8000` (`0xE98923–0xE9896B`).
+The decoder accepts declared extents below `0xC000` and, when allocating
+scratch rather than reusing a supplied buffer, requests that declared extent
+at `0xE98569–0xE9856B`. The observed call at `0xEA01E3` supplies null
+scratch and zero capacity. Thus, if such an extent is allocated and the
+decode succeeds, the fixed copies read through scratch offset `0xBFFF`
+without a further size or produced-length comparison. This can exceed the
+requested extent by up to `0x47FF` bytes; allocation slack, codec success,
+buffer validity and runtime outcomes are not established.
+
 The successful mode-16 path reconstructs 1024 records of 16 bytes each.
 Scratch ranges are inclusive and relative to `S`:
 

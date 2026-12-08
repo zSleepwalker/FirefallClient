@@ -737,6 +737,12 @@ reach state `+8/+0xC`; the pair copied to state `+0x18/+0x1C` instead
 comes from the receiver's `+0xC/+0x10`
 (`0x7FE561–0x7FE56F`, `0x7FE217–0x7FE227`, `0xBD6E38–0xBD6E52`).
 Existing-state reuse, intervening calls and live values remain unknown.
+If `+0x910` is zero, the caller diagnoses it but reloads the receiver and
+still calls `0x7FE360` if the diagnostic returns. The arguments were loaded
+before the diagnostic; the receiver is loaded afterward. The callee reads
+`[receiver+4]` at `0x7FE390`, so an unchanged zero receiver reaches a read
+at address 4. Diagnostic effects, memory accessibility and runtime outcome
+are unknown.
 The `context+8` route to `0x81BB90` remains separate; its concrete
 `tfGameProtocolHandler` recipient and selector-`0x53` slot mapping below do
 not identify the fan-out recipient type or message namespace.
