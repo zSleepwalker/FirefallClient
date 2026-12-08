@@ -682,6 +682,11 @@ byte `0x18`, the keyed factory's `0x18` case constructs an
 is raw `0xAEE3F0`. That body can pass the message to an optional observer
 at receiver `+0x10`, then, if `+0x2C` is non-null and the current message
 ID is `0x53`, to another slot `+4` (`0xAEE3FD–0xAEE45B`).
+On the valid-ID path, nonzero receiver `+0x30` additionally calls
+`0x322820`, which checks its argument's signed `+0x10` against 2 before
+conditionally calling `0x12C2030` (`0xAEE43B–0xAEE452`,
+`0x32282D–0x32283D`). The recipient pointer is reloaded afterward;
+intervening effects and its live value remain unknown.
 The candidate constructor calls base helper `0xBCAD70`, which writes zero
 at receiver `+0x10`, then writes zero at `+0x2C` itself
 (`0xBCAD91`, `0xAEE274–0xAEE2A2`). Later calls and writes can change
