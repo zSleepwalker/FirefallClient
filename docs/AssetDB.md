@@ -452,6 +452,15 @@ The latter calls `0x131C3C0`, and conditionally calls `0x131A5C0`
 not proof of an open or of the live receiver. Downstream indirect calls and
 filesystem effects remain unresolved.
 
+After `0x131C3C0`, `0x131B380` tests the returned flag byte: zero takes
+the enqueue-and-return path, while nonzero reaches `0x131A5C0`. Its first
+return of 0 or 1 exits; 2 or 3 trigger an indirect slot `+0xC` call before
+another `0x131A5C0` call, and other values also repeat the call
+(`0x131B3E4–0x131B488`). Within `0x131A5C0`, the instruction at
+`0x131A8E9` calls slot `+4` of the receiver loaded from the record's first
+DWORD, with record `+0x1C` and two local addresses. That target and its
+effects are unknown; this trace does not establish a file open or read.
+
 Before those indirect calls, `0xED8DE5–0xED8DF6` selects either the
 nonzero pointer read from the text-wrapper result or a constant fallback,
 passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
