@@ -258,6 +258,17 @@ flags1 (`EXCEPTION_NONCONTINUABLE`) at `0x12C3524`. This scope is evidence of
 local exception handling, not proof that arbitrary callbacks or exceptions
 will safely return.
 
+For the continuable scope, the file-image SEH table at VA `0x1DAE798` / raw
+`0x19AD398` identifies filter VA `0x16C410B` / raw `0x12C350B` and handler
+VA `0x16C410F` / raw `0x12C350F`. The filter returns -1, the Windows SEH
+continue-execution disposition, rather than requesting that handler. The
+registered wrapper reaches the file-image `_except_handler4_common` import
+at IAT VA `0x1AC4790`. If `RaiseException` returns normally, execution goes
+through `0x12C3502` to the helper's epilogue and, in the assertion caller,
+the cleanup at `0x12C36E7`. This static evidence does not establish whether a
+debugger intercepts the exception, the loaded import target, or where an
+exception context actually resumes.
+
 Fatal raw `0x12C3550` checks IsDebuggerPresent before raising code500
 at `0x12C35CF` with continuation byte0. Its source is the fatal name and its
 message is the fatal message. Assert raw `0x12C3650` checks the same import
