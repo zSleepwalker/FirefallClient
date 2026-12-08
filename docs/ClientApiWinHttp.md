@@ -106,6 +106,11 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   indirect target and then continues to writes if that call returns
   (`0x31E260–0x31E293`). The request alone does not establish a successful
   allocation, distinctness from an existing node, or the failure outcome.
+  REA's PE import evidence
+  `ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`
+  identifies the file-image IAT entry at VA `0x1AC4424` as
+  `MSVCP120.dll!?_Xbad_alloc@std@@YAXXZ`; the loaded target and outcome
+  are not observed.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
