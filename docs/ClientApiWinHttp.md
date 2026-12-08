@@ -939,6 +939,15 @@ Submission `0xBC43C0` rejects disabled manager `+0x21`, active drain
 `0xBC1380 -> 0xBCDF20` requires nonempty host, signed port 1..65535,
 nonempty slash-prefixed path, and matching emptiness of content-type text
 and body logical length. It does not check method, scheme, or a MIME literal.
+
+An apparent `+8 = 2` store at raw `0xBC13FE` is not established as a
+response-kind producer: `0xBC13F0` operates on its first argument's
+`+0x28/+0x2C` and makes formatting calls, while the documented request reset
+and validation routines use those same offsets (`0xBC1280`, `0xBC1380`).
+This is consistent with a request-shaped object but does not prove its
+identity. An IDA xref query for raw `0xBC13F0` returned no references;
+computed and indirect calls are not excluded. Response-kind 2's producer
+remains unresolved.
 Manager initialization enables `+0x21` only after successful WinHttpOpen;
 normal application startup does not continue to mode creation if that
 initialization fails. Conditional rejected-submission traces therefore do

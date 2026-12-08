@@ -435,6 +435,23 @@ Indirect side effects can affect the latter test; the three accessor calls
 are not proven to return the same receiver. IDA instructions and matching
 sample bytes support these conditions, not their live outcomes.
 
+The file-image vptr at global VA `0x1DFE970` is `0x1C7870C`; its slot
+`+0x44` holds VA `0x1296F60` (raw `0xE96360`), whose body returns the
+DWORD at VA `0x1DE0604`. That cell initially holds VA `0x1E73230`, whose
+virtual-only object is initialized with vptr `0x1C7927C` at raw `0xED0BD5`.
+Separately, the code at `0xED1825–0xED1840` can store a constructed
+receiver with vptr `0x1C7A618` at that cell. These are candidate states,
+not proof that any of the accessor calls above uses either one.
+
+The first candidate table's slot `+0x1C` points to raw `0xED0F70`, which
+returns false. The second points to `0xF60820`: after checks on its
+receiver and lookup result, and checks excluding leading `$` and `@`, this
+body calls the path resolver at `0xF608E6` and `0x131B380` at `0xF60962`.
+The latter calls `0x131C3C0`, and conditionally calls `0x131A5C0`
+(`0x131B3E4–0x131B480`). This is a candidate route into provider processing,
+not proof of an open or of the live receiver. Downstream indirect calls and
+filesystem effects remain unresolved.
+
 Before those indirect calls, `0xED8DE5–0xED8DF6` selects either the
 nonzero pointer read from the text-wrapper result or a constant fallback,
 passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
