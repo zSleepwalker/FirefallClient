@@ -178,13 +178,13 @@ contents or key ordering.
 ## Observed
 - `0x4956C0` is chunked (IDA decompile fails; disasm of the first chunk was followed via call targets, jumps into other chunks were not all followed). Calls: JSON accessors for `matrix_url`/`ticket`/`datacenter`/`operator_override`/`session_id`/`hostname`; for the ticket text it builds a stream object (vtable VA 0x1C80CC4) and calls `0x12CEB00` (decompiled): a standard-alphabet **Base64 decoder** (A-Z a-z 0-9 + /, `=` padding) that writes 3-byte groups through stream vtable+0x18. It then checks the decoded buffer: length > 2 and bytes `'R'`(0x52) `'5'`(0x35) at 0x4959CE; on mismatch the `Invalid decrypted oracle login ticket` / `Decode: invalid oracle login ticket` paths are used. After the prefix check it stores two strings into App+0xA34 and a second App field (matrix_url / hostname-derived, exact roles not proven), then calls `0x495F20 MatrixConnection_OpenTransport(...)` (4 args) at 0x495A43; success logs `Matrix connection initiated to %s (%s)`, failure `Could not initiate Matrix connection ...`. Cleanup path sets this+0x0C = 1 (state 1) and clears this+0x820 (`0xFD2C90` release).
 - `0x636550` is a thin wrapper around the ClientApi header builder `0x635E90`; callers: `0x3813A0` (replay-related), `0x388BD0` (hotfix downloader), `0x48E8B0`, `MatrixConnection_QueueOracleTicket` (0x495327), `0x4A4A70`, `0x4A4D50`, `Login_QueueLoginRequest` (0x63B65C), `Login_QueueCharacterRefreshRequest` (0x63EDC5), `0x7E3510`. Another wrapper at 0x3E05B0 has no code callers.
-- `0x381A10` is a replay/chunk source constructor (this+0 text, +4 arg, +8 type, +12 stripped path, +0x18 sub-object `0x380DF0`; log `unk_1B45258`), then runs the classifier `0x3820E0` and `0x3823F0`. Callers: `LookingGlass_CreateReplayReader` (0x65D7BF), `0x3D60A0`, `0x6AE3E0`, `0x6AF120`. `0x3823F0` switches on type with `cmp eax,4; ja default` (0x382423) and a 5-entry jump table at VA 0x783348 (types 0,1 -> 0x382433, 2 -> 0x38249E, 3 -> 0x382545, 4 -> 0x3825DE).
+- `0x381A10` is a replay/chunk source constructor (this+0 text, +4 arg, +8 type, +12 stripped path, +0x18 sub-object `0x380DF0`; log `unk_1B45258`), then runs the classifier `0x3820E0` and `0x3823F0`. Callers: `LookingGlass_CreateReplayReader` (0x65D7BF), `0x3D60A0`, `0x6AE3E0`, `0x6AF120`. At raw `0x38241F..0x38242C`, `0x3823F0` decrements the type before an unsigned comparison with 4. Its five-entry table at VA `0x783348` / raw `0x382748` maps source types 1 and 2 to `0x382433`, 3 to `0x38249E`, 4 to `0x382545`, and 5 to `0x3825DE`.
 
 ## Interpreted
-- The oracle ticket is Base64 text whose decoded payload starts with `R5`; `Decode`/`decrypted` wording suggests further decryption, but no cipher call was identified in the chunk read. `sock://` (type 5) is therefore not handled by a case in the `0x3823F0` switch (goes to its default); `sock://` is a replay/LookingGlass stream source, consistent with `0x306050` queueing it as a looking-glass request.
+- The oracle ticket is Base64 text whose decoded payload starts with `R5`; `Decode`/`decrypted` wording suggests further decryption, but no cipher call was identified in the chunk read. `sock://` is classified as type 5 and has its own switch arm; its downstream effects remain unverified. It is a replay/LookingGlass stream source, consistent with `0x306050` queueing it as a looking-glass request.
 
 ## Unresolved
-- Cipher/key for the ticket (if any), exact meaning of the two stored strings, the `0x495F20` argument roles and UDP host:port parse, the default-case handler of `0x3823F0` and whether type 5 is consumed elsewhere; the request struct/queue layout (`0x3233B0` 0x78 bytes) was not decoded.
+- Cipher/key for the ticket (if any), exact meaning of the two stored strings, the `0x495F20` argument roles and UDP host:port parse, and downstream type-5 effects; the request struct/queue layout (`0x3233B0` 0x78 bytes) was not decoded.
 
 # Round 17: MatrixConnection_OpenTransport, ClientApi request wrapper, 0x3823F0 default
 
@@ -207,13 +207,14 @@ contents or key ordering.
   identifies these imports, not loaded targets. Runtime effects and wrapper
   reachability remain unknown.
 - Request timing fields use the imported `timeGetTime` at four observed points: reset (`ClientApiRequest_Reset`, `0xBC1280`) stores the tick at request `+0x68` and tick-minus-one at `+0x6C/+0x70/+0x74`; request tracking (`0xBC43C0`) stores a fresh tick at `+0x6C` after linking the request; `ClientApi_PumpRequestWorker` (`0xBC2B30`) stores a tick at `+0x70` after its WinHTTP-open-request branch; and its response-completion path stores a tick at `+0x74` immediately before callback acquisition/dispatch. These are millisecond tick samples, distinct from the `_time64` seconds timestamp used for the `tc` query field. The meanings of the four marks beyond their observed lifecycle positions remain unproven.
-- `0x3823F0` default (type > 4, incl. type 5 `sock://`): VA 0x78331A jumps to an assertion call `dword_1C15EA0` with line 0x15C (348) then returns - no handler.
+- `0x3823F0` default at raw `0x38271A` calls diagnostic cell `dword_1C15EA0` with line `0x15C`, then reaches the return path if the call returns. It applies when unsigned `(type - 1)` exceeds 4, not to type 5.
+- The type-5 arm at `0x3825DE` calls `0x2FCD00` on the source text; a nonzero AL skips construction and reaches the `+0x1A0` pointer check at `0x382686`. Otherwise it calls `0xBCBF90`, requests `0x18` and `0xE0` bytes, conditionally invokes `0xBE1040` and `0xBDFBC0`, and passes their results or zero to helpers on `this+0x1A4` and `this+0x1A0`, respectively. A null `+0x1A0` skips the later wrapper construction. Allocation outcomes, helper effects and runtime behavior remain unknown.
 
 ## Interpreted
-- `sock://` is not consumed by the replay-source switch; it is rejected by assert there. Handshake first packet is type 17 `MatrixInitialPacket` carrying ticket text, flags, and client identity blobs, sent over UDP (consistent with docs\MatrixConnection.md).
+- Handshake first packet is type 17 `MatrixInitialPacket` carrying ticket text, flags, and client identity blobs, sent over UDP (consistent with docs\MatrixConnection.md).
 
 ## Unresolved
-- Wire layout of the encoded packet (`0x4980A0`), meanings of this+2120/2408 blobs, 1962 constant, request-struct field map and queue storage inside `0xBC2B30`, and where type 5 is consumed outside this switch.
+- Wire layout of the encoded packet (`0x4980A0`), meanings of this+2120/2408 blobs, 1962 constant, request-struct field map and queue storage inside `0xBC2B30`, and downstream effects of the type-5 switch arm.
 
 # Round 18: UDP open, initial-packet emission, existing-code mapping
 
