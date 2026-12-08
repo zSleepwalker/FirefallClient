@@ -431,6 +431,14 @@ Thus no local state gate prevents that association call under those stated
 conditions; an execution path from the ignored failure to the later Matrix
 setup, intervening state changes, and the API's actual result are unverified.
 
+The association helper maps a zero API result to `AL=0` after its error
+handling returns, and a nonzero result to `AL=1` (`0xBBD8BD–0xBBD91E`).
+Socket open tests that byte at `0xBD1056`; on zero, its error path sets
+socket `+0x108` to 7, then returns `AL=0` (`0xBD1134–0xBD113E`,
+`0xBD12FA`). The setup caller tests `AL` at `0x4961B2` and follows its
+failure-side path on zero. A nonzero association result only advances to
+receive setup; it does not establish a successful connection.
+
 At the second caller, `0xE9BDF5–0xE9BE0F` skips initialization when
 Network `+8` is any nonzero unsigned DWORD; otherwise it calls
 `0xBBD110` and, on return, writes 1 to byte VA `0x1E49B7D` without testing

@@ -207,7 +207,15 @@ effects remain unknown.
   documented `+0x30` field and its vtable entry are unchanged, the two
   compared VAs differ and control enters the second loop. The first
   traversal may not return or may affect those values; no runtime
-  reachability or outcome follows. On the first iteration, `0x909CC0`
+  reachability or outcome follows. In a nonempty first traversal, its clone
+  helper loads a source-node `+0x10` pointer `P` and, if nonzero, attempts a
+  locked increment at `P-4` (`0x90C594–0x90C59A`,
+  `0x82C33C–0x82C353`). Its copied 16-byte range similarly attempts an
+  increment at `Q-4` for each nonzero element `+8` pointer `Q`
+  (`0x82CED9–0x82CEEB`). Source values and aliasing are unknown; neither
+  operation proves the second-pass field or vtable entry remains unchanged,
+  nor that an attempted write succeeds.
+  On the first iteration of the second traversal, `0x909CC0`
   derives the lookup key address as `ESI+0x10`, and `0x909D47–0x909D4A`
   copies `ESI+0x14` to the selected record if control reaches that store.
   For the unchanged file-image entry above, `ESI+0x14` corresponds to raw
