@@ -656,7 +656,12 @@ with a zero payload length is a different case: if the intervening virtual
 calls return and the reader passes `0x129FD10`'s validation, the zero-size
 read returns zero without entering its copy/refill loop. The comparison at
 `0xBD7B5C` accepts it and control reaches `0xBD6B40`; its own callback and
-queue gates still apply. On an eight-byte read, the caller
+queue gates still apply. If the compact-type gate reaches the registered
+ReplayReader parser at raw `0x821BA0` with length zero and the supplied null
+fourth argument, `0x821BCB–0x821BD8` returns null before that parser's view
+checks or reads. The dispatcher then skips queue insertion
+(`0xBD6D4A–0xBD6D6B`). The dispatcher has already read its compact type;
+this is not a claim that the entire path reads no bytes. On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
 buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
