@@ -669,6 +669,12 @@ internal processor `0x129D090` through `0x129FA90`, which publishes its
 output count and cursor at `0x129FB06–0x129FB13`. This supports a
 gzip-aware decoding path, but its full format and runtime success are not
 established; the header need not equal raw resource bytes.
+In that decoder, a matched `0x8B1F` header enters a path that rejects
+compression method other than 8 and reserved flag bits
+(`0x129D2ED–0x129D30E`). Later comparisons at `0x129E5BC` and `0x129E62A`
+set error state on mismatches labelled `incorrect data check` and `incorrect
+length check`. These checks are consistent with a gzip trailer, but do not
+establish complete format conformance or a successful decode.
 
 The ReplayReader context type and primary vtable are now identified from the
 registration path. At `0x65DB3F`, `ReplayReader_Initialize` calls constructor
