@@ -341,6 +341,17 @@ and conditionally store results at an address derived from that
 not identify the live indirect targets, establish a file open or format,
 or demonstrate allocation failure at runtime.
 
+Before those indirect calls, `0xED8DE5–0xED8DF6` selects either the
+nonzero pointer read from the text-wrapper result or a constant fallback,
+passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
+scans the NUL-terminated input and searches backward for a dot, excluding
+the first character. If found, its offset is used; otherwise the full
+length is used (`0xDD87B5–0xDD8809`). It passes that count, input pointer,
+and a stack buffer to an indirect call, writes a zero at buffer plus count,
+and passes the buffer and a constant address to `0xDD89B0`
+(`0xDD880A–0xDD8830`). This body does not establish a file open, the
+indirect call's identity, a bound on the input length, or the live outcome.
+
 The called `0xEDA860` compares its argument against the range described by
 receiver `+0/+4`, and calls `0xEDAA90` if receiver `+4` equals `+8`.
 After reloading `+4`, it conditionally calls `0xEDE900` with either the
