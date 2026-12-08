@@ -60,6 +60,16 @@ continues via `0x12A9D70`, `0x12A9900`, and `0x12A94D0`, which selects
 processing calls `0x12AE070` or `0x12AC170`. This does not establish a
 link to the residual writer.
 
+On that path, `0x12A9E30` calls prefix helper `0x12A9CD0` only after its
+preceding processing step returns zero, and calls `0x12A9D70` only if the
+prefix helper also returns zero. The helper returns 5 without writing when
+the supplied capacity is below five; otherwise it writes a property byte and
+four bytes derived from its state. After the wrapper returns, nonzero results
+reach a diagnostic call; if that call returns, both branches reach
+`0x15A1DB2`, which stores `0x0100C000` at output `+5`, and `0x15A1DB9`,
+which adds nine to the output count. These are control-flow observations,
+not proof that compression succeeded or that the diagnostic returns.
+
 A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
 byte-pattern candidate targeting `0x1308970`; whole-file searches found no
 DWORD literal equal to its raw offset or VA. Neither scan rules out indirect
