@@ -123,7 +123,11 @@ were checked in the requested original. `.text` code addresses map to raw file
 offsets by subtracting `0x400C00`; the receiver vtable resides in `.rdata` and
 is translated by the parsed PE section table.
 
-Dispatcher `0x81BB90` subtracts `0x20` and bounds the discriminator at `0x7A`.
+Dispatcher `0x81BB90` subtracts `0x20` and rejects an unsigned adjusted index
+above `0x5A`, giving an admitted discriminator range of `0x20..0x7A`.
+Its null-message check calls a diagnostic but rejoins the discriminator load
+if that diagnostic returns (`0x81BB9A–0x81BBB7`); runtime consequences are
+unknown.
 Its jump table at VA `0xC1D6DC` / raw `0x81CADC` reaches these methods and
 issues the recorded virtual calls:
 
@@ -133,6 +137,11 @@ issues the recorded virtual calls:
 | `0x75` | `0xC1D5B7` / `0x81C9B7` | `+0x158` | `0xECE9E0` / `0xACDDE0` |
 | `0x76` | `0xC1D5E2` / `0x81C9E2` | `+0x15C` | `0xECEE10` / `0xACE210` |
 | `0x77` | `0xC1D60D` / `0x81CA0D` | `+0x160` | `0xECEEA0` / `0xACE2A0` |
+
+In each of these four cases, a null receiver `+4` skips a diagnostic helper
+but rejoins before the virtual call (`0x81C98C–0x81CA2C`). This is not a
+guard that suppresses the call; receiver validity and actual targets remain
+unobserved.
 
 The slots agree with `4 + 4*(selector - 0x20)` and with the neighbouring
 dialog slots already verified at `0x78`–`0x7A`.
