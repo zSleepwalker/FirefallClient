@@ -75,8 +75,13 @@ The reset is reached indirectly through table raw `0x186097C`, slot `+8`
 raw `0x1312065` calls that slot. Success callback `0x32C070` later rebinds the
 triples. Exception and concurrent-reader behavior remain unestablished.
 Helper `0x6AA040` assumes primary rows sorted by unsigned key `+0x18` with
-stride `0x1C`; it neither sorts nor validates them. Row construction and the
-ordering contract remain unresolved.
+stride `0x1C`; it performs a lower-bound search and neither sorts nor validates
+them. The caller rejects the end pointer and otherwise accepts only when its
+unsigned requested key is at least the candidate key; with sorted rows that
+means equality. Binding at `0x32C457–0x32C481` obtains the rows and count via
+metadata key `0x97DFAFF9` and helper `0x1310670`, which looks up a holder and
+returns its payload pointer and count, not a row ordering check. Row
+construction and the ordering contract remain unresolved.
 
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
