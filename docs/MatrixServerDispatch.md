@@ -743,7 +743,11 @@ assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
 branch calls the import slot for `MSVCR120!_open` and stores its result in
 reader `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
 slot with that value. These are static import identities, not observed live
-targets or filesystem results. After a successful open, `0xBD7710` requires
+targets or filesystem results. A non-null primary open skips the `.nsr`
+open; later validation failure does not retry it. A separate conditional
+path may instead open formatted `"%s.index"` and then `"%si"` names into
+reader `+0x14` (`0xBD798A–0xBD7A46`); those opens do not change the
+failed validation status. After a successful open, `0xBD7710` requires
 two 24-byte reads, the first beginning with `NSRD` and a DWORD value 5 at
 object `+0x34`; additional conditional reads and a seek-result check also
 affect the returned `AL` (`0xBD7837–0xBD790C`). On the validation-failure
@@ -795,6 +799,18 @@ and then returns 0 (`0x65E896–0x65E92E`). That helper clears the owner
 field `+0x1334` and, if its prior value was non-null, calls `0x381C80`
 and `0x12C8D60` (`0x65E4B9–0x65E4D7`). Intervening cleanup effects and
 live callback selection remain unresolved.
+After construction, the source stores the returned worker at `+0x18C`
+before the LookingGlass caller publishes that source at owner `+0x1334`
+(`0x3826B5–0x3826F0`, `0x65D7BF–0x65D7FA`). Source cleanup `0x381C80`
+first calls `0x382760`, which clears source `+0x18C` and, if non-null,
+calls worker teardown `0xBD6180` and release helper `0x12C8D60`
+(`0x381CB3`, `0x382764–0x382781`). Therefore, if the callback candidate
+is selected and owner `+0x1334` and source `+0x18C` still identify the
+source and executing worker, cleanup can reach that worker before the
+callback returns to `0xBD62F0`; if the calls return normally, it then
+writes worker `+0x54`.
+Actual aliasing, intervening calls, reclamation and runtime reachability
+are unobserved; this is not a demonstrated runtime defect.
 When at least two buffered input bytes begin
 `1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
 internal processor `0x129D090` through `0x129FA90`, which publishes its
