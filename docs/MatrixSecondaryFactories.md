@@ -512,6 +512,13 @@ argument, without checking return values, then returns `AL=1` if all calls
 return normally (`0xBD7006–0xBD7041`). The writer file-image slot
 `+0x10` selects raw `0xBD8470`, a `ret 4` stub (slot raw `0x18726EC`);
 live dispatch and any callback effects on the vector remain unknown.
+Another direct registration caller, `0x7FE670`, constructs an object with
+`0xBE0340`, stores it at receiver `+0xB8`, then passes that field as the
+recipient to `0x7FE1C0` (`0x7FE7F9–0x7FE889`, `0x7FE915–0x7FE923`).
+That constructor installs vtable VA `0x1C73CE0` (`0xBE0384`); file-image
+slots `+8` and `+0x10` select raw `0xBE0600` and `0xBE0A80`
+(table raw `0x18728E0`). The state used by `0x7FF3C0`, recipient lifetime,
+and live vptr selection are not established by this registration alone.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`

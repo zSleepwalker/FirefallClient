@@ -792,6 +792,12 @@ origin 1 (`0x129F39F–0x129F3BD`); other helper paths do not establish an
 OS seek. The second 24-byte block is stored at
 reader `+0x18` and passed to the worker helper below. Apart from these
 uses, the fields' format meanings and actual data remain unknown.
+Reader teardown `0xBD75C0` independently tests outer `+0x10` then `+0x14`,
+calling `0x12A0100` for a child marker `+0x10 == 0x1C4F` and `0x12A0A60`
+otherwise (`0xBD75FA–0xBD762D`). It does not compare the two outer pointers
+or clear them in that sequence. If they alias, effects of the first call
+may affect the second; actual aliasing, lifetime and helper effects remain
+unproved, so this is not evidence of a repeated-close defect.
 Helper `0xBD7E10` selects outer `+0x14` if non-null; otherwise it selects
 outer `+0x10` only when outer `+0x40` is nonzero
 (`0xBD7E1C–0xBD7E2D`). It requests a seek to zero for a distinct auxiliary
