@@ -371,6 +371,13 @@ destination by `0x4C` until the source equals the end pointer
 (`0x659530–0x659586`). A zero destination skips the current copy, but
 the pointer is still advanced before a possible next iteration. Range
 validity, termination and element semantics are unobserved.
+`0xEDAA90` calculates from receiver `+0/+4/+8`; if the calculated
+available count is below one, it computes a candidate count and calls
+`0xEDACC0` on one of two arithmetic branches
+(`0xEDAA91–0xEDAB1F`). A bounds-related branch calls an indirect target
+before continuing, if that target returns (`0xEDAACD–0xEDAADF`).
+Allocation, relocation and the indirect target's effects remain to be
+established in the callees.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
