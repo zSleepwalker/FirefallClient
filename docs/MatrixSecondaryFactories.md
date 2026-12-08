@@ -568,6 +568,13 @@ and passes the constructed pointer to `0x12CE310` with receiver `+0x20`
 as `ECX` (`0xBED341–0xBED408`). If allocation returns null, subsequent
 instructions still address through that null-derived pointer; diagnostic,
 allocator and live execution effects are unobserved.
+After storing nested `+0xC`, `0xBE1620` checks a non-null core's `+0x54`;
+nonzero invokes a diagnostic and, if it returns, the core receives the
+address of nested `+8` at core `+0x40`. The method then reloads nested
+`+0xC`, passes its own argument twice to `0xBEC830` when non-null, and
+logs on a null core or an `AL=0` result. If calls return, it returns the
+nested receiver either way (`0xBE16B3–0xBE1718`). Diagnostic effects,
+actual state and success are not established.
 `0xBEC2E0` initializes its `+0x20` subobject via `0x12CE210` and sets
 `+0x54` to zero (`0xBEC321–0xBEC365`); later calls can affect that state,
 so initialization does not establish its value at the forwarding gate.
@@ -590,6 +597,17 @@ return. In `0x12CDE60`, a nonzero pop is followed by atomic increment of
 receiver `+0x10` and unsigned division by receiver `+0x18`, without a
 local zero-divisor check (`0x12CDE84–0x12CDE99`); actual divisor values
 and effects of other calls are unobserved.
+Refill routine `0x12CE0F0` computes a wrapped 32-bit request from
+`(receiver[+0x14] + receiver[+0x1C]) * receiver[+0x20] +
+receiver[+0x18] + 3` and calls `0x12C8A20` (`0x12CE105–0x12CE119`).
+If that call returns zero, a diagnostic path precedes the common call to
+`0x12CDA60` with receiver `+8` and the allocation result, including zero
+(`0x12CE11E–0x12CE165`). If those calls return, the routine divides an
+address derived from the result by `+0x18` and iterates up to `+0x20`,
+passing derived entries to `0x12CDA60` (`0x12CE16A–0x12CE1F3`).
+The caller ignores the refill return and retries its pop. Allocation,
+diagnostic and push-helper effects, divisor values and live outcomes are
+unknown.
 `0xBEC830` compares core `+0x54` with zero and takes a diagnostic path
 for a nonzero value, not an immediate return (`0xBEC880–0xBEC89A`).
 On reaching its common setup continuation it writes `1` to `+0x54`; a
