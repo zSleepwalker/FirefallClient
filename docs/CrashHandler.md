@@ -267,6 +267,13 @@ Each reader independently accepts byte counts0..1024, attempts ReadProcessMemory
 with a null bytes-read pointer, and checks BOOL. Message fallback strings are
 `RED5_HALT <<NOMSG>>`, `RED5_HALT <<MSGTOOLONG>>`, and `RED5_HALT <<BADMEM>>`.
 
+The formatted-assert path supplies capacity `0xFFF` to `sprintf_s` at raw
+`0x12C3939/0x12C3950` and does not test its return before passing the buffer
+to the exception helper. If formatting succeeds with 1,025–4,094 message bytes,
+the helper's length excludes the NUL and exceeds RedHanded's 1,024-byte
+limit; its message decoder selects `<<MSGTOOLONG>>` if that record reaches
+the decoder. Formatting failures, exception delivery and capture are unobserved.
+
 Consequently, a code502 assertion snapshot can carry its formatted message
 while source stream `0x10006` contains `EXCEPTION`, not `ASSERT`.
 The code502 debug-event path enters snapshot state1 when the previous state
