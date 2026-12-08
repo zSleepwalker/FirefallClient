@@ -657,6 +657,15 @@ this trace does not identify its later source or the buffer producer. Header
 byte `+6` is supplied by the read, not assembled by a visible direct store
 in this caller; its ultimate source and any indirect effects remain unknown.
 
+The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
+assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
+`"rb"`, then, on a null result, a `"%s.nsr"` fallback. The opener's selected
+branch calls the import slot for `MSVCR120!_open` and stores its result in
+reader `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
+slot with that value. These are static import identities, not observed live
+targets or filesystem results. A conditional `1F 8B` handling path remains
+untraced, so the header need not be assumed identical to raw resource bytes.
+
 The ReplayReader context type and primary vtable are now identified from the
 registration path. At `0x65DB3F`, `ReplayReader_Initialize` calls constructor
 `0x7FD670`; the return in EAX is copied to ESI and stored directly at
