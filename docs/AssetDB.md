@@ -341,6 +341,14 @@ and conditionally store results at an address derived from that
 not identify the live indirect targets, establish a file open or format,
 or demonstrate allocation failure at runtime.
 
+The called `0xEDA860` compares its argument against the range described by
+receiver `+0/+4`, and calls `0xEDAA90` if receiver `+4` equals `+8`.
+After reloading `+4`, it conditionally calls `0xEDE900` with either the
+original argument or an address derived from the receiver's current
+`+0` and a `0x54`-byte stride. It then adds `0x54` to receiver `+4`
+(`0xEDA885–0xEDA8FA`). The helper's direct body has no file-open call;
+its callees and the meaning of the elements remain unresolved.
+
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
 `0x393B30`. For each of its first two differing fields the helper releases
