@@ -43,6 +43,14 @@ its storage pointer at `+4` is non-null. Shared layout and reader shape do not
 establish matching event semantics. The blob's semantic meaning and
 allocation-failure consequences remain unresolved.
 
+For a nonzero remaining length, `0x5EF0B3–0x5EF0E8` saves that length,
+calls slot `+0x10`, advances the input pointer by the saved value, and
+compares the current remaining length with it. An unsigned smaller value
+takes a diagnostic path, but, if the diagnostic returns, execution still
+subtracts the saved value. If the remaining length is still smaller at the
+subtraction, the 32-bit result wraps. The indirect call's effects, diagnostic
+effects, and whether such a mismatch occurs at runtime are unobserved.
+
 ### Selector 0x76: `AbilityCooldowns`
 
 Entry35 maps selector `0x76` to VA `0xC1E2EB` / raw case `0x81D6EB`. It
