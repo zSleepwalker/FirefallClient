@@ -792,6 +792,11 @@ outer `+0x48`, `NSRI`, and DWORD 5 (`0xBD7E2F–0xBD7E7B`). Failure goes
 through a logging call, and on normal return the helper still returns the
 selected pointer, not a validation boolean (`0xBD7E7D–0xBD7E97`). This
 does not establish a successful runtime read or additional format semantics.
+The requested block spans outer `+0x48` through `+0x5F`, including the
+DWORDs at `+0x58` and `+0x5C`; a failed seek skips the read entirely, while
+a short read does not establish complete new values for those DWORDs
+(`0xBD7E4D–0xBD7E6C`). The subsequent caller can nevertheless use them
+after the helper returns its selected pointer.
 Caller `0xBD7C20` requires outer `+0x10` and a non-null selected pointer,
 but does not receive a separate validation status. It derives a bounded
 index using its argument and outer `+0x28` and `+0x58`, then requests a
