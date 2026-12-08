@@ -53,6 +53,12 @@ be set to the requested count and can reach the success return. A failed
 first attempt reaches a setup helper before the second attempt; a zero setup
 result reaches failure (`0xE97EC7–0xE98017`). This is static control flow,
 not proof that an asynchronous read completed or that decoded bytes are valid.
+After the decoder call at `0xEA01E3`, the caller tests AL; zero branches
+to `0xEA036B` and skips the three table-based byte-processing loops, while
+nonzero reaches them (`0xEA01EB–0xEA01F9`). Each loop has `0x1000`
+iterations over four bytes (`0xEA0200–0xEA025C`, `0xEA0270–0xEA02CC`,
+`0xEA02E0–0xEA033B`). The zero path has a separate conditional diagnostic;
+no runtime result is established.
 
 Mode 0 selects raw `0xE985F2` through the two dispatch tables. After
 `0x12ABBD0` returns zero at `0xE9862E–0xE98635`, its separate record and
