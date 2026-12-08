@@ -131,6 +131,25 @@ the meaning of an individual factory selector. The mapped construction cases
 are recorded below using their constructors, installed primary vtables, RTTI,
 and subsequent receiver call path.
 
+For a first-tree miss, the creation gate can be narrowed further. At raw
+`0x8000CD..0x800103`, `0x800070` passes the low key byte to `0x80A030` and
+the separate first argument DWORD to `0x800BF0`. The latter's file-image jump
+table at raw `0x800C28` sends values 3 or 4 to a path that writes 1 to the
+caller's output byte and returns AL=1; values 5 through 7 write 0 and return
+AL=0; all other DWORDs write 0 and return AL=1. Thus 3 or 4 reach the
+factory path at `0x800108`; 5 through 7 go directly to `0x8002C1`. For the
+remaining values, the caller goes to `0x8002C1` if `0x80A030` returned
+nonzero, and otherwise searches the second tree at `0x800197`. The latter
+helper returns nonzero for low-byte values `0x02..0x07`, `0x1B..0x1C`, or
+`0x27`, and zero otherwise. The first argument and low key byte are separate
+inputs; their semantics and actual runtime values are not established here.
+
+On the factory path, a null context `+0x14` causes a diagnostic, but the
+listing then reloads and calls that slot if the diagnostic returns. A null
+factory result proceeds to the second-tree search; a nonnull result reaches
+the first-tree insertion calls and sets the output flag. Diagnostic and
+factory side effects and non-returning paths remain unknown.
+
 ### QWORD-keyed receiver factory: selectors 0x02..0x35
 
 Factory `0x81B1B0` receives the key used by the `0x800070` registry-miss path.
