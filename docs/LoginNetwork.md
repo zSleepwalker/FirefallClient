@@ -80,8 +80,8 @@ them. The caller rejects the end pointer and otherwise accepts only when its
 unsigned requested key is at least the candidate key; with sorted rows that
 means equality. Binding at `0x32C457–0x32C481` obtains the rows and count via
 metadata key `0x97DFAFF9` and helper `0x1310670`, which looks up a holder and
-returns its payload pointer and count, not a row ordering check. Row
-construction and the ordering contract remain unresolved.
+returns its payload pointer and count, not a row ordering check. The ordering
+contract remains unresolved.
 
 For table hash `0x97DFAFF9`, the pinned compiled catalog entry at VA
 `0x1DDDC5C` (raw `0x19DC05C`) specifies stride `0x1C`, seven field
@@ -97,8 +97,20 @@ unverified.
 The upstream decoded-block parser compares a table offset against the prior
 offset at `0x1310D4E–0x1310D51`; a lower offset calls a helper before control
 continues if that call returns. This compares table offsets, not row keys at
-`+0x18`, and does not establish a sorted localization table. The precise
-runtime source of the bound holder remains unverified.
+`+0x18`, and does not establish a sorted localization table.
+
+On the successful decoded-block load path, `0x131046F` parses using the
+loader object and `0x13104B7–0x13104BB` invokes its slot `+4`. The documented
+localization object's initial table selects `0x32C070`; the mapper inserts
+result holders by table hash into that same object's tree at `+0x34`
+(`0x1311CA1–0x1311CC6`), which `0x1310670` searches. Thus, conditional on
+the initial callback table and a matching holder, that callback publishes the
+mapper's rows/count to the globals consumed by `0x6A6B00`. An alternate
+setter at `0x740450` also writes the primary triple; its callers and actual
+runtime use remain unresolved. The catalog entry's row initializer at
+`0x7403F0` zeros fields through `+0x14`, not the key at `+0x18`; its
+postprocessor and teardown slots are zero. None of this establishes runtime
+contents or key ordering.
 
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
