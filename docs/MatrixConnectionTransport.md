@@ -78,7 +78,10 @@ updates the retry-delay DWORD at `+0x18` using
 `next = min(300, current + 2 + (current + 1) / 2)`, logs
 `Failed response from oracle. Will try again in %d sec`, emits message 383
 through the shared runtime message endpoint, and requests another oracle
-ticket. The request builder uses that positive delay with `_time64` to set
+ticket. After that endpoint call, a second state-2 check only gates a
+diagnostic; if the diagnostic returns, both branches call the ticket-queue
+routine (`0x495523–0x49554B`). Runtime state changes and diagnostic effects
+are unknown. The request builder uses that positive delay with `_time64` to set
 request due time `+0x48/+0x4C`; this is a scheduled retry, not an immediate
 sleep. The reconstructed helper covers the observed nonnegative 0..300
 range and explicitly rejects other inputs.

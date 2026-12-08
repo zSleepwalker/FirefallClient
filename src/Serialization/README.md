@@ -19,6 +19,9 @@ zero before a cleanup call. A zero result reaches a diagnostic and returns
 false if it returns; nonzero proceeds to `0x1310060`
 (`0x130FFA9–0x130FFF8`). The helper's success semantics and runtime results
 remain unknown.
+Before source setup, `0x130FF0A–0x130FF10` calls reset `0x1312030` only
+when the incoming object's byte `+9` is nonzero. Its exact state meaning
+and runtime value remain unknown.
 
 All multibyte values are little-endian. File header is two `u32`s; each block starts `u32 payloadLength`, `u32 flags`, two presently unidentified `u32`s, a NUL-terminated single-byte build identifier, padding to the next `0x80`-byte file boundary, then payload. The loader compares that identifier to `prod-1962` at PE VA `0x1C15EAC` (raw `0x1814AAC`); the adjacent binary string says `Firefall (v1.5.1962)`. Decoded records start with `u32 1002`, `u16 tableCount`; native parsing first reads every table header (`u32 nameHash`, `u16 rowStride`, `u16 fieldCount`, `u16 nullBitmapOffset`, `u8 unknownC`; reads at raw `0x13108E5`–`0x1310A83` have widths 4, 2, 2, 2, 1), then reads each table's field descriptors together in table order (`u32 nameHash`, `u16 valueOffset`, `u8 nullBit`, `u8 type`; assignments at raw `0x1310B37`–`0x1310C6D` have widths 4, 2, 1, 1). An array of `u32 rowOffset, u32 rowCount` pairs follows, then a `u32` trailing-data offset. The table and field offset names are supported by parser assignments at raw `0x13107xx`–`0x1310Axx` and row mapper accesses at `0x1311C23`, `0x1311E65` and `0x1311E71`; the meaning of `unknownC` and the two envelope words remains unresolved.
 
