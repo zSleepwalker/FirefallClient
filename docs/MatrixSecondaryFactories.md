@@ -528,12 +528,26 @@ original argument and the address of recipient `+0xEC`; after preparing a
 local output object, it calls recipient `+4`'s slot `+0xC`, then `0xBE0FF0`,
 and normally returns `AL=1` (`0xBE06DB–0xBE06E8`, `0xBE0812–0xBE089B`).
 Indirect effects, acceptance and delivery are not established.
+`0xBE0FF0` first requires recipient `+4` and a nonzero return from its
+argument's slot `+0xC`. It then snapshots recipient `+0xE0/+0xE4` and
+calls recipient `+4`'s slot `+0x10` with that argument and each
+40-byte-spaced entry until pointer equality (`0xBE0FF6–0xBE1037`).
+The helper does not itself write recipient fields; callback effects and
+termination with live bounds remain unknown.
 At `0xBE0A80`, the slot-`+0x10` candidate compares the wrapped difference
 between a `0x1AC4D24` call's result and recipient `+0xAC` against `+0xA8`.
 On the qualifying path it processes entries between `+8/+0xC` in 16-byte
 steps, conditionally iterates `+0xE0/+0xE4` in 40-byte steps, invokes
 indirect callbacks, then sets `+0xC` to `+8` (`0xBE0AAD–0xBE0B72`).
 Callback behavior, field semantics and live execution remain unknown.
+In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
+nonzero and compares the wrapped difference between a captured
+`0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
+using an unsigned `jbe` (`0xBE0B75–0xBE0BCE`). When the comparison permits
+removal, it copies selected fields from the final entry into the current
+entry and subtracts `0x28` from the end pointer before rechecking the
+current index (`0xBE0C60–0xBE0CE6`). The field meanings and actual
+reachable values are unknown.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
