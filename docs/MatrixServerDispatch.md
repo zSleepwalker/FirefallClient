@@ -702,15 +702,33 @@ in this caller; its ultimate source and any indirect effects remain unknown.
 The file-image `DefaultReplayReader` vtable slot `+8` at raw `0x18726C4`
 contains VA `0xFD8700`, selecting `0xBD7B00`. A separate wrapper invokes
 slot `+4` at `0xBD6130–0xBD6135`; that is not evidence of a slot `+8`
-caller. The latter's stack-argument source and external return handling
-remain unresolved.
+caller.
+Constructor `0xBD74E0` stores vtable VA `0x1C73ABC` at object `+0`
+(`0xBD751D`). In the `0x3823F0` switch, selector values 1 and 2 reach
+`0x382433`; when its string check permits construction and allocation
+succeeds, `0x382477` calls that constructor. Its returned pointer is passed
+to `0x382970` for storage at the enclosing object's `+0x190`
+(`0x382480–0x38248E`, `0x382999–0x38299B`). The same branch loads that
+field into `EDI`, jumps to the shared worker construction, and passes `EDI`
+as the first argument to `0xBD6060` (`0x382493–0x382499`,
+`0x38268C–0x3826B5`); the worker stores it at `+0x24`
+(`0xBD6099–0xBD609C`). Thus, if this path constructs a reader and its
+pointer and vptr remain unchanged until the conditional call at `0xBD64E5`,
+the file-image slot selects `0xBD7B00`. Runtime reachability and intervening
+indirect effects remain unknown.
 Another worker invokes slot `+8` at `0xBD64E5` when its `+0xB0` byte is zero,
 passing the low DWORD returned by unsigned division of
 `[worker+0x44]:[worker+0x40]` by 1000 (`0xBD64BC–0xBD64E5`).
 On one construction path the worker is supplied a `0xBDFBC0` wrapper whose
 file-image vtable slot `+8` selects `0xBDFDA0`, not `0xBD7B00`
 (`0x382662–0x3826B5`, `0xBD6099–0xBD609C`). This conditional path does
-not identify a DefaultReplayReader slot-`+8` caller; live vptr selection and
+not supply the `+0x190` reader directly. The wrapper's own slot `+8` eventually
+loads its `+8` pointer and calls that object's slot `+8` at
+`0xBE0087–0xBE008F`; the particular wrapper construction passes the enclosing
+object's `+0x1A4`, not `+0x190` (`0x382662–0x38266A`). This does not
+establish that those fields hold distinct objects at runtime, or prove any
+forwarded target. No explicit argument push immediately precedes this indirect
+call; the callee's effective argument is unresolved. Live vptr selection and
 other callers remain unknown.
 
 The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
