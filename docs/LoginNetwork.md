@@ -510,6 +510,15 @@ contents or key ordering.
   overwrites that timestamp on the observed path at `0xBC2C0F`.
   CompanionTools checks the original sample bytes for the active-completion
   gate, 64-bit timeout comparison, constructor seed, and pump-path store.
+- On the pinned sample, IDA and bytes `0xBC2B92–0xBC2C12` show that this
+  store is not unconditional. A zero owner `+0x10`, nonzero worker `+0x1C`,
+  or null `0x12CE400` result bypasses this processing path. For a nonnull
+  result, two DWORDs at `+0x48/+0x4C` are compared against the captured
+  time: zero or a value not later than the snapshot reaches the clock and
+  store, using signed high-word and unsigned low-word comparisons. A later
+  value calls `0x12CE310` and skips the store for that iteration; the
+  `0xBC3285` loop can revisit another candidate in the same pump. Calls,
+  live values and other timestamp writers remain unverified.
 
 ## Interpreted
 - The route loop's timeout arithmetic is unsigned 64-bit, and the threshold
@@ -519,8 +528,7 @@ contents or key ordering.
   timeout check.
 
 ## Unresolved
-- The pump-path timestamp rewrite is branch-dependent; its precise renewal
-  cadence is not established.
+- Runtime pump cadence and all timestamp writers are not established.
 - The teardown helper's completion-context cleanup behavior is observed, but
   cancellation guarantees for an in-flight WinHTTP operation are not proven.
 
