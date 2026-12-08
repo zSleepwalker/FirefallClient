@@ -1276,6 +1276,11 @@ numeric cases.
 The other direct call, `0xBD7060`, is separately gated by a zero return from
 `0x80A030(message[+0x18])` and non-null context field `+0xB0`. Its selector
 argument is `3` when the callback-supplied argument is zero, otherwise `2`.
+The helper's file-image byte and target tables at raw `0x80A058` and
+`0x80A050` return one for low-byte values `0x02–0x07`, `0x1B–0x1C`, and
+`0x27`, and zero for the other byte values. The caller saves the zero-result
+predicate before its later route and applies it with the context check at
+`0x7FDD5E–0x7FDD6B`; reaching that gate and runtime state remain unobserved.
 `0xBD7460` passes an eight-byte local header to each recipient's vtable slot
 `+0x0C`, separately from the output-buffer pointer. The header contains
 `owner[+0x20]` as a DWORD, output length as a WORD, the selector byte, and a
