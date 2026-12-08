@@ -560,6 +560,15 @@ and passes the constructed pointer to `0x12CE310` with receiver `+0x20`
 as `ECX` (`0xBED341–0xBED408`). If allocation returns null, subsequent
 instructions still address through that null-derived pointer; diagnostic,
 allocator and live execution effects are unobserved.
+`0xBEC2E0` initializes its `+0x20` subobject via `0x12CE210` and sets
+`+0x54` to zero (`0xBEC321–0xBEC365`); later calls can affect that state,
+so initialization does not establish its value at the forwarding gate.
+The called `0x12CE310` atomically increments destination `+0x10`, calls
+`0x12CDE60`, and uses a `lock cmpxchg8b` retry on destination `+8`
+before storing the supplied pointer into a selected node
+(`0x12CE327–0x12CE3E5`). A null helper result reaches stores through zero
+(`0x12CE339–0x12CE359`); allocation behavior, concurrent effects and
+live reachability are unknown.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
