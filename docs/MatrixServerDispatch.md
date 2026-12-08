@@ -831,6 +831,14 @@ original input is used. Values above `0x1FFF` enter a diagnostic path that
 continues if it returns. Matching encoding is static evidence, not proof
 that a particular child was produced by this writer or that callback output
 is valid gzip data.
+Caller `0xBCA0F0` builds a temporary input for `0xBC9E90`. With its separate
+callback absent, it writes an eight-byte value and compact code; a nonzero
+callback result skips those explicit writes. A zero result calls
+`_CxxThrowException`, rather than taking an ordinary fallback
+(`0xBCA1B3–0xBCA1F9`). On either normal path, a non-null source at
+`[EBP+0x10]` is appended with length `[EBP+0x14]`
+(`0xBCA201–0xBCA20D`, helper `0x336CA0`). Callback output, source ownership
+and exception delivery remain unknown.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
