@@ -672,7 +672,12 @@ typed handler covers states 2–5 and matches the thrown type descriptor
 `sl::serialize::unpack_exception` at VA `0x1E033E4`. The catch funclet at
 raw `0xBD6D9C` returns the continuation VA for raw `0xBD6D6B`, after queue
 insertion. This supports a catch-and-cleanup path for that throw, not observed
-exception delivery or behavior for other exceptions. On an eight-byte read, the caller
+exception delivery or behavior for other exceptions. The continuation
+decrements `[this+0x88]` and calls the `LeaveCriticalSection` import on
+`this+0x58`. If it returns normally to `0xBD7B00`, the caller ignores the
+dispatcher return, loops only when bit 31 of the wrapped subtraction
+`headerDWORD - callerArgument` is set, and otherwise returns with `AL=1`.
+On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
 buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied

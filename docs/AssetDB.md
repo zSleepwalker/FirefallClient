@@ -336,6 +336,14 @@ branches to this copy without that status check, but its result initialization
 is unresolved. Neither the record's field meanings nor a later file open are
 established.
 
+On a separate case path in that method, `0xED9540–0xED954A` passes the same
+object member `+0x1C` to `0x1319290`. When record `+8` is zero, the helper
+uses record `+4` (or a fallback) as the status-check name and caches 1 or 2
+at `+8`; it returns true only for 2. A true result takes the output
+`+0x0C = 3` path and false takes `+0x0C = 4`, subject to intervening
+diagnostic calls returning. The copy and read are separate cases, not proven
+sequential invocations, and the status check does not establish a file open.
+
 The selector optionally skips a leading `$` or `@`, requires at least
 `0x11` remaining characters, a separator at index 8, matching bytes at
 indices 0–4 and 9–13, and `000` at indices 5–7. Its meaning and runtime
