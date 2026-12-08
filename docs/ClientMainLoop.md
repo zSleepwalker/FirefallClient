@@ -32,7 +32,10 @@ identified 14 reads and five byte stores of 1:
 - `0x30C123`, after the clear-byte gate and returning call described above.
 - `0xBF1FCD`, in a dispatch case gated by key-state tests and a bit in
   `[ebx+6]`: a null `[edi]` reaches the store; a non-null value is called
-  instead.
+  instead. The file-image switch maps selector 115 to this case; selector 13
+  maps elsewhere. The preceding `GetAsyncKeyState` calls require the high
+  bit for key `0x12` set and that for key `0x11` clear. Actual key states,
+  selector meaning and runtime execution remain unobserved.
 - `0x12BD0BB`, selected by dispatcher `0x12BD080` for indices 0, 1, 2, 5
   and 6. The comparison at `0x12BD099` gates a diagnostic call, not the
   store; the selected path calls `Sleep(30000)` afterwards.
