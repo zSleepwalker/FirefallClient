@@ -803,6 +803,15 @@ the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
 which includes conditional `0x8B1F` signature checks; this establishes a
 gzip-related code path, not successful decoding or the encoding of every
 flagged child. The cursor update precedes this helper.
+The writer at `0xBC9E90` emits the same bounded header shape: lengths up
+to `0x1F` use one byte; lengths through `0x1FFF` use a first byte with
+bit `0x80` and high length bits followed by the low byte. With a non-null
+optional callback and nonzero input length, a nonzero callback result selects
+its output blob and sets bit `0x40` (`0xBC9F69–0xBC9FA8`); otherwise the
+original input is used. Values above `0x1FFF` enter a diagnostic path that
+continues if it returns. Matching encoding is static evidence, not proof
+that a particular child was produced by this writer or that callback output
+is valid gzip data.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
