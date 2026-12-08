@@ -22,6 +22,15 @@ import and normal calls, the source span ends exclusively at `input+0xC009`.
 The branch contains no per-copy extent comparison; valid buffers, live import
 binding and runtime reachability remain unknown.
 
+For modes 0, 1, 15 and 16 after the extent gate, `0xE98558–0xE98567`
+reuses the supplied scratch pointer only if it is nonnull and the declared
+extent is unsigned-less-than-or-equal to the supplied capacity. Otherwise
+`0xE98569–0xE9856B` requests the declared extent from `0x12C8A20`; a null
+result enters the failure path after the diagnostic if it returns normally.
+At cleanup, `0xE988BD–0xE988CB` passes a nonnull selected pointer to
+`0x12C8D60` only when it differs from the original supplied pointer. This
+pointer comparison does not establish allocation ownership or buffer validity.
+
 For modes 1 and 15, the common decode path calls `0x12ABBD0` and, on a
 zero status, calls file-image `memcpy` three times for `0x4000` bytes from
 scratch offsets `0`, `0x4000`, and `0x8000` (`0xE98923–0xE9896B`).

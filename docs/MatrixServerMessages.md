@@ -268,8 +268,10 @@ Pump-close helper `0xBD2430` is guarded by byte+D95. If not already requested,
 it builds/sends a control buffer, sets that byte, requires pump+8, calls the
 pump's virtual+8 with the socket and handle-address+118, and requires the
 handle to be invalid afterward. Packet details and deferred lifetime are not
-reconstructed here. Direct helper `0xBE36B0` requires a valid handle, calls
-two imports (arguments include2 for the first), then writes invalid handle.
+reconstructed here. Direct helper `0xBE36B0` diagnoses a `-1` handle but,
+if the diagnostic returns, continues to the same shutdown and close calls
+as the non-`-1` path. It reloads the handle for each call and then writes
+`-1`; intervening calls and live handle state remain unobserved.
 Channel cleanup `0xBD06B0` drains queued references and resets the three
 channel objects; it is not a whole-socket destructor.
 

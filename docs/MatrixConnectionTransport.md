@@ -496,8 +496,13 @@ GameSocket vtable slot `+0x1C` is raw `0xBD2D10`; it marks byte `+0xD94`
 and drains the queue, but does not close the socket. The GameSocket deleting
 destructor (`0xBD03D0` -> `0xBD0410`) checks socket handle `+0x118` and, when
 valid, calls `0xBE36B0` with its address. `0xBE36B0` performs the same
-shutdown-mode-2/close sequence and stores `-1`. Thus the GameSocket owns the
-socket field; Network's close path also closes a socket supplied by pointer.
+shutdown-mode-2/close sequence and stores `-1`. Within that helper,
+`0xBE36B3–0xBE36CF` routes an initially `-1` handle through a diagnostic,
+then rejoins the same sequence if it returns normally; it does not itself
+skip either call. The handle is reloaded after intervening calls, so its
+value at each call is not established by the initial comparison. Thus the
+GameSocket owns the socket field; Network's close path also closes a socket
+supplied by pointer.
 The Network destructor vtable slot `0` (`0xBBCD00` -> `0xBBCD30`) tears down
 its embedded pump thread and owned buffers, but the eventual close of its
 IOCP handle at `+0xDC` was not established by that destructor trace.
