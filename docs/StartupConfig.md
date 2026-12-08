@@ -276,8 +276,12 @@ downloader `0x386D90` to `0x3865C0`.
 - A null `CreateWindowExW` result branches away from the userdata store at
   `0xE54855–0xE54857`. On the nonnull path, the code does not test the
   `SetWindowLongA` return: the subsequent test at `0xE548E9` examines the
-  result of the intervening call at `0xE548E3`, not the store. Actual window
-  creation, store success and message delivery remain unobserved.
+  result of the intervening call at `0xE548E3`, not the store. The PE import
+  table identifies that call's IAT slot VA `0x1AC4BAC` as
+  `USER32!IsWindowUnicode`; a zero result takes a reporting path and both
+  branches rejoin at `0xE54906`. Subsequent work can iterate before the
+  normal `AL=1` return at `0xE5499C`. Actual window creation, store success,
+  live import binding and message delivery remain unobserved.
 - A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Live target selection remains unobserved.
 - The pinned-image CRT initializer table places alias-copy routines
   `0x2D2D60` and `0x2D2D70` before factory registration `0x2D2E00`: the

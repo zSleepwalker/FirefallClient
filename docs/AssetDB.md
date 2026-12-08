@@ -178,6 +178,17 @@ helper-derived version reaches calls at `0x38B7A4` and `0x38BA3A`; these call
 the AssetDB add wrapper, not the ordinary-list add wrapper. Other configuration
 or indirect paths to the ordinary list remain unresolved.
 
+The local gate for the later `FilePaths` / `AssetPath` lookup is set by a
+nonzero byte argument, a true `Preview` / `SearchLocalFirst` configuration
+conversion, or a non-null lookup result for the lowercase
+`searchlocalfirst` registry name (`0x38B401–0x38B43F`). With the gate clear,
+`0x38B543–0x38B547` skips that block; with it set, the path lookup selects
+the configured value or `system/assetdb`. Depending on the separate
+`[ebp+8]` branch, the subsequent route reaches one of the AssetDB add
+calls at `0x38B7A4` or `0x38BA3A`. The lowercase lookup is tested for a
+non-null result, not parsed as a Boolean at that site. These static gates
+do not establish live configuration or a separate ordinary-list writer.
+
 **Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
 
 ### Ghidra cross-check
