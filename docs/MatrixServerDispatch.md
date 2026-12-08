@@ -811,6 +811,16 @@ callback returns to `0xBD62F0`; if the calls return normally, it then
 writes worker `+0x54`.
 Actual aliasing, intervening calls, reclamation and runtime reachability
 are unobserved; this is not a demonstrated runtime defect.
+Worker teardown first calls `0xBD6910`, which traverses a range associated
+with worker `+0xB4`, decrements selected reference counts atomically, and
+conditionally calls an indirect slot `+8` before clearing queue storage
+(`0xBD61B1`, `0xBD6922–0xBD6990`). If those calls return, teardown clears
+`[worker+0x24]+4`, cleans storage at worker `+0xC8` and `+0xB4`, and calls
+the `DeleteCriticalSection` import for worker `+0x58`
+(`0xBD61B6–0xBD6247`). The release helper used along this route can
+conditionally call `EnterCriticalSection` (`0x12C8D66–0x12C8D82`).
+Blocking or other effects of indirect calls and release operations remain
+unknown; the static route does not establish that cleanup returns.
 When at least two buffered input bytes begin
 `1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
 internal processor `0x129D090` through `0x129FA90`, which publishes its
