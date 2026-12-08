@@ -806,10 +806,19 @@ and byte `+0x60` is zero, it copies object `+0x5C` into block `+0x54`,
 calls an imported positioning routine with zero offset and origin, and
 passes the block and lengths 1 and 24 to an imported write routine
 (`0xBD848F–0xBD84C7`). It logs a non-24 result under a conditional log
-gate, proceeds to another positioning call and close, sets `+0x60`, and
+gate, proceeds to another positioning call and flush, sets `+0x60`, and
 returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
 and size match the reader's checked shape, but no live file, successful
 write, producer-to-reader pairing or other field semantics are established.
+Writer method `0xBD8380` obtains a 64-bit helper result from object `+0xC`,
+places its low DWORD in a local if its high DWORD is the low DWORD's sign
+extension, otherwise stores `-1`, and passes that four-byte local to
+`fwrite` as one item. On an item-count return of 1 it increments writer
+`+0x5C` and clears `+0x60` (`0xBD8396–0xBD83DD`). A failed write logs,
+calls a separate imported routine, clears writer `+0x10`, and returns 1;
+a null initial handle returns 0 (`0xBD8387–0xBD8393`,
+`0xBD83E0–0xBD840B`). This is static control flow, not proof of completed
+I/O or a writer-to-reader pairing.
 In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
 enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
 captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
@@ -829,6 +838,13 @@ that difference multiplied by 1000 and a null second argument
 `+0xC` (`0xBD6A61–0xBD6A70`). These are conditional static operations;
 reentrant callback targets, intervening state and runtime results are
 unresolved.
+For the LookingGlass subobject's file-image vtable VA `0x1C6786C`, slots
+`+8` and `+0xC` select raw `0x65E940` and `0x65EB80`, respectively.
+Candidate `0x65E940` checks subobject `+0x1330` and its source's `+0x18C`,
+then loads that worker pointer after diagnostic paths
+(`0x65E94C–0x65E9B0`). Those checks do not prove the diagnostic call
+returns or prevents subsequent access. Live vptr selection and callback
+effects remain unobserved.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
