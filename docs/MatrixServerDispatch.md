@@ -858,6 +858,11 @@ returning `AL=0` when the unsigned comparison exceeds it
 the selected callback output length is loaded later. This preliminary
 comparison alone therefore does not establish a bound on transformed output
 or rule out wraparound; downstream writer checks remain separate.
+On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
+preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
+`AL=1` after the call without testing that result
+(`0xBCA5DE–0xBCA5EB`). These are distinct return paths; the ultimate
+callers and live outcomes are not established.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
