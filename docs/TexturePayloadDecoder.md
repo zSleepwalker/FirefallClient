@@ -31,6 +31,14 @@ At cleanup, `0xE988BD–0xE988CB` passes a nonnull selected pointer to
 `0x12C8D60` only when it differs from the original supplied pointer. This
 pointer comparison does not establish allocation ownership or buffer validity.
 
+The entry sequence subtracts 9 from incoming EDX in 32-bit arithmetic and
+saves the result at `0xE984DA–0xE984F3`. On the modes 0 and 1/15 codec
+paths, a pointer to a local initialized with that adjusted value is passed
+alongside the entry ECX value and its `+9` address (`0xE985D5`, `0xE9861C–
+0xE9862E`, `0xE98911–0xE98923`). The observed caller loads EDX from
+`[ebp-0x64]` at `0xEA01D8`. This establishes argument dataflow, not the
+value's meaning, validity, downstream checks, or runtime feasibility.
+
 Mode 0 selects raw `0xE985F2` through the two dispatch tables. After
 `0x12ABBD0` returns zero at `0xE9862E–0xE98635`, its separate record and
 parsing path calls `0x1308A80` four times per iteration with stack values
