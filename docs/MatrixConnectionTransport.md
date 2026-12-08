@@ -284,8 +284,10 @@ only when `(frontier - marker) & 0xFFFF` is at least `0x8000`
 `(sequence - [queue+0x2C]) & 0xFFFF < 0x100`; a failure exits the scan
 rather than merely skipping that entry. A passing entry reaches retry
 preparation only when the unsigned 32-bit time difference is at least 250
-(`0xBE4728–0xBE475C`). Runtime ordering, timestamps, and delivery remain
-unobserved.
+(`0xBE4728–0xBE475C`). A smaller difference skips that call but continues
+into the pointer walk; `0xBE47AA` can return to the entry scan instead of
+exiting it. Pointer validity, helper effects, runtime ordering, timestamps,
+and delivery remain unobserved.
 It also feeds elapsed time back into the capped retry interval. Its
 peer frontiers, optional exact-sequence list, and matching outbound builder
 are described below; the remaining receive-window and reliability behavior
