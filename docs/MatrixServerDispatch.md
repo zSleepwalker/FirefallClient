@@ -756,6 +756,14 @@ false; two null open results likewise return false (`0xBD7933–0xBD7986`,
 `0xBD7ADE`). If worker constructor `0xBD6060` receives false from its
 reader's slot `+4`, it sets worker byte `+0x8D` under a critical section
 and still returns the worker pointer (`0xBD6130–0xBD6173`).
+Failed initial reads or header comparisons clear the status, but do not
+immediately skip all later operations: when reader `+0x3C` is nonzero,
+two embedded-object virtual calls precede the status test, and the seek
+using reader `+0x44` is attempted even when the status is already false
+(`0xBD7871–0xBD7894`, `0xBD78E3–0xBD790E`). Their inputs after a short
+read are not established. After cleanup or both failed opens, control can
+still enter the separately gated auxiliary-open path before passing the
+status to `0xBD6A80` (`0xBD7933–0xBD798E`, `0xBD7A82–0xBD7A8D`).
 The first 24-byte block is stored at reader `+0x30`: its DWORDs at
 relative `+0` and `+4` are compared to `NSRD` and 5, respectively. If
 relative `+0xC` is nonzero, the code passes relative `+8` to a seek helper
@@ -845,6 +853,13 @@ by a conditional write whose length is the slot result
 uses the corresponding relative `+8`, `+0xC` and `+0x14` fields as seek
 or read inputs, but actual writer-to-reader pairing, indirect effects and
 successful I/O are unobserved.
+If any primary `0x12A0660` write returns a count unequal to its requested
+length, the writer calls a type-selected cleanup helper, clears `+0xC`,
+logs and clears its success flag; a null `+0xC` also clears the flag. In
+either case it still prepares the `NSRI` block and, if `+0x10` is non-null,
+attempts its 24-byte `fwrite`. A short result closes and clears `+0x10`
+and returns false; a full result returns the earlier primary success flag
+(`0xBD8288–0xBD837D`). These paths assume helpers and diagnostics return.
 Writer constructor `0xBD7EA0` installs embedded-object vtable VA
 `0x1C80CC4` at writer `+0x14` (`0xBD7F50`). Its file-image slot `+0xC`
 selects raw `0x12CB9C0`, which returns zero if `[ECX+4]` is null, otherwise
