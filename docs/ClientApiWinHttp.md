@@ -873,6 +873,10 @@ Runtime API behavior and notification ordering are not observed.
   trace establishes that failed request opening/setup produces kind 4 and
   the concrete Login response handler labels it `WinHTTP Error`. This is a
   consumer's translation, not a claim that every producer was traced.
+  The expiry arm at raw `0xBC4009–0xBC4072` has no direct response-kind
+  store: it logs, conditionally replaces an array slot, and calls the removal
+  and teardown helpers. This bounded observation does not exclude writes
+  by those helpers, the earlier worker pump, or concurrent activity.
   `0x12CE310` requeues the request pointer on the same tracker queue;
   failed setup either retries or invokes an acquired weak callback before
   destroying the request. Response storage is recycled and callback context
