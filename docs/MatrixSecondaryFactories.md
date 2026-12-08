@@ -303,11 +303,15 @@ the direct helper at `0x800300` and do not call one of these primary slots.
 The `+0x04` methods for `BaseController`, `NPCController`, `CombatController`,
 and `ObserverView` dispatch message IDs from `message+0x10` over respective
 observed ranges `0x53..0xC4`, `0x53..0xC4`, `0x56..0xA8`, and `0x5B..0xAB`,
-subject to a class-specific condition. For BaseController and NPCController,
-the condition is the non-null virtual-receiver pointer at `+0x2C`, not a
-Boolean state flag; the corresponding fields in the other two classes are not
-classified here. They first forward to an optional nested object at receiver
-`+0x10`; the dispatcher tables themselves are not decoded here. The `+0x04`
+subject to a class-specific condition. For BaseController, NPCController and
+CombatController, the condition is the non-null virtual-receiver pointer at
+`+0x2C`, not a Boolean state flag; the corresponding ObserverView field is
+not classified here. They first forward to an optional nested object at receiver
+`+0x10`; the dispatcher tables themselves are not decoded here. In
+CombatController, `0x56BC44–0x56BC48` skips the ID dispatch when `+0x2C`
+is null. One dispatch block at `0x56BC85–0x56BC8B` reloads that field and
+calls its virtual slot `+4`; an intervening helper can affect the reloaded
+value, and its concrete type remains unknown. The `+0x04`
 methods for `MissionAndMarkerController`,
 `LocalEffectsController`, `SpectatorController`, and `EquipmentView` forward
 to that optional nested object and conditionally emit the fixed

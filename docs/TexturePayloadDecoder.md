@@ -10,7 +10,9 @@ codec result reaches `0xE98881`, which clears all three outputs and returns
 false. Otherwise, the fixed scatter proceeds without comparing produced
 lengths to the expected output extents.
 
-For mode 13, the byte table at raw `0xE98D58` selects jump-table entry 2,
+For mode 13, `0xE98535–0xE98546` branches directly to the mode dispatch,
+skipping the scratch reuse, allocation and null check used by modes 0, 1,
+15 and 16. The byte table at raw `0xE98D58` selects jump-table entry 2,
 which points to raw `0xE98970`. That branch calls raw thunk `0x159D8F4`
 three times with `0x4000` bytes each, using sources `input+9`,
 `input+0x4009`, and `input+0x8009` and destinations in output slots 0, 4,
