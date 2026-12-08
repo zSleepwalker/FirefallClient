@@ -44,7 +44,15 @@ value's meaning, validity, downstream checks, or runtime feasibility.
 In that caller, raw `0xEA01C9–0xEA01D2` calls `0xE97E10` and tests
 its low-byte result; zero skips the decoder call at `0xEA01E3` and reaches
 `0xEA0404`, which sets `[EDI+0x26]` to one before another helper call and
-return. The helper's semantic condition and runtime outcomes are unknown.
+return. Runtime outcomes are unknown.
+In `0xE97E10`, each of up to two `ReadFile` calls uses IAT VA `0x1AC433C`.
+On a nonzero return, the helper requires the local byte-count output to equal
+the requested count. On a zero return with object `+8` nonzero, it calls
+`GetLastError` (IAT VA `0x1AC4378`); error `0x3E5` causes the local count to
+be set to the requested count and can reach the success return. A failed
+first attempt reaches a setup helper before the second attempt; a zero setup
+result reaches failure (`0xE97EC7–0xE98017`). This is static control flow,
+not proof that an asynchronous read completed or that decoded bytes are valid.
 
 Mode 0 selects raw `0xE985F2` through the two dispatch tables. After
 `0x12ABBD0` returns zero at `0xE9862E–0xE98635`, its separate record and

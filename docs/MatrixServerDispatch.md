@@ -1297,6 +1297,11 @@ The helper's file-image byte and target tables at raw `0x80A058` and
 `0x27`, and zero for the other byte values. The caller saves the zero-result
 predicate before its later route and applies it with the context check at
 `0x7FDD5E–0x7FDD6B`; reaching that gate and runtime state remain unobserved.
+The preceding split tests that same message field's low byte: nonzero calls
+`0x800420`, while zero compares message `+0x10` with the DWORD at VA
+`0x1DFC030`. Inequality takes the optional `0x81BB90` route; equality takes
+the nested path that returns before the later gate (`0x7FDC70–0x7FDD59`).
+These are separate predecessors, not guarantees that fan-out is reached.
 `0xBD7460` passes an eight-byte local header to each recipient's vtable slot
 `+0x0C`, separately from the output-buffer pointer. The header contains
 `owner[+0x20]` as a DWORD, output length as a WORD, the selector byte, and a
