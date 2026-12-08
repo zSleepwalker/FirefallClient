@@ -223,6 +223,24 @@ The object pointer has no local null check. The constructor calls this
 gate at raw `0x636AB0`; raw `0x63B537` is another direct tail jump, after
 logging branches which all continue to the gate. Indirect callers and
 runtime ordering remain unknown.
+
+The virtual arm at `0x63DDC0–0x63DDE0` reads the global object and its
+vtable without a local null check. After a nonzero `AL` from slot `+0x0C`,
+it reloads the global before calling slot `+0x1C`; the two calls need not
+use the same object if the global changes. Two locally constructed candidate
+vtables have the following **file-image** entries, not established live
+dispatch targets:
+
+| Vtable VA | Entry raw offsets (`+0x0C`, `+0x1C`) | Target raw offsets | Observed target behavior |
+| --- | --- | --- | --- |
+| `0x1C60524` | `0x185F130`, `0x185F140` | `0x2FA6C0`, `0x2FA700` | Return zero in `AL`, or zero in `EDX:EAX`, respectively. |
+| `0x1C60560` | `0x185F16C`, `0x185F17C` | `0x2FAD00`, `0x2FB020` | The first tests a registry lookup and then an indirect call; the second reads object `+0x68/+0x6C` into `EAX/EDX`. |
+
+Raw `0x2FB4FD–0x2FB503` initializes and publishes an object using the first
+vtable; `0x2FA7BB` installs the second during construction, and
+`0x2FB4B2–0x2FB4BF` publishes that constructor's return on its allocation
+path. Calls and intervening writers can change state; vtable identity at
+either dispatch, indirect call effects and runtime ordering remain unknown.
 Helper `0x63DE80` is also called directly by Update at `0x638C12` and by
 the response-retry path at `0x63C480`; it does not itself retest the App
 gates. It selects among ticket, Youxi, 369 and cached/reboot inputs. A

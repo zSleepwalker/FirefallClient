@@ -877,6 +877,13 @@ Runtime API behavior and notification ordering are not observed.
   store: it logs, conditionally replaces an array slot, and calls the removal
   and teardown helpers. This bounded observation does not exclude writes
   by those helpers, the earlier worker pump, or concurrent activity.
+  At `0xBC4009–0xBC4019` it saves the current pointer-array count minus one;
+  after logging, `0xBC4048–0xBC405D` conditionally copies the last slot into
+  the current slot and passes that saved count to `0xBC5530`. If the array
+  still has the same valid, nonzero count at the helper, its
+  `0xBC553A–0xBC5553` branch moves the end pointer back by four bytes and
+  returns without clearing the removed slot or calling its growth helper.
+  Intervening mutation and helper effects outside that branch remain unknown.
   `0x12CE310` requeues the request pointer on the same tracker queue;
   failed setup either retries or invokes an acquired weak callback before
   destroying the request. Response storage is recycled and callback context

@@ -318,6 +318,16 @@ count and node strings, then forms and tests path candidates. Other branches,
 including the leading `!` path and an extension-dependent path, can bypass
 this list selection.
 
+On the matching selector path, `0x1321138–0x1321156` copies eight bytes
+from the second component, terminates the copy, calls the file-image
+`MSVCR120!atoi` IAT slot at VA `0x1AC48D4`, and writes its result through
+the output pointer. Assuming normal imported calls and a valid stack cookie,
+the match returns `AL=1` independently of that result. At this resolver
+call site, the output points to `[ebp-0x8CC]`; `0x1318FF0–0x1318FFE`
+selects the list using `AL` and overwrites that local with the selected
+count before reading the parsed value. This does not establish how other
+callers use the output or what the number means.
+
 For the extension-dependent branch, raw `0x1318D36–0x1318D61` scans backward
 for `\`, `/`, `:`, or `.`. At `0x1318E66–0x1318E7B` the selected character
 must be a dot beyond the first input character, and the byte at `[ebp+0x18]`
