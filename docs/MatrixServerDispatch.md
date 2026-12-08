@@ -743,7 +743,16 @@ assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
 branch calls the import slot for `MSVCR120!_open` and stores its result in
 reader `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
 slot with that value. These are static import identities, not observed live
-targets or filesystem results. When at least two buffered input bytes begin
+targets or filesystem results. After a successful open, `0xBD7710` requires
+two 24-byte reads, the first beginning with `NSRD` and a DWORD value 5 at
+object `+0x34`; additional conditional reads and a seek-result check also
+affect the returned `AL` (`0xBD7837–0xBD790C`). On the validation-failure
+path it calls a type-selected cleanup helper, clears `+0x10`, and returns
+false; two null open results likewise return false (`0xBD7933–0xBD7986`,
+`0xBD7ADE`). If worker constructor `0xBD6060` receives false from its
+reader's slot `+4`, it sets worker byte `+0x8D` under a critical section
+and still returns the worker pointer (`0xBD6130–0xBD6173`).
+When at least two buffered input bytes begin
 `1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
 internal processor `0x129D090` through `0x129FA90`, which publishes its
 output count and cursor at `0x129FB06–0x129FB13`. This supports a
@@ -907,7 +916,12 @@ before the writer call at `0xBCA4C0`. Its separate try record at raw
 `0xBCA4E5` that returns continuation `0xBCA508` and `AL=0`. That caller
 handler therefore does not cover the writer call in state 2; a matching
 exception caught inside the writer follows the writer's own continuation
-instead. Escaping exceptions and any outer handler remain unobserved.
+instead. The `0xBCA0F0` caller's catch also covers only state 3
+(try record raw `0x1956824`), but its writer call at `0xBCA2D4` is in
+state 2 after the store at `0xBCA260`. Its earlier callback-zero throw
+is in state 3 and can match that catch; an exception escaping the later
+writer call cannot match it there. Escaping exceptions and any outer handler
+remain unobserved.
 On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
 preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
 `AL=1` after the call without testing that result
