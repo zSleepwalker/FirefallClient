@@ -79,6 +79,16 @@ call with size `0x440000`. The table is writable, so its initial bytes do not
 prove live targets. This allocation path does not establish a residual-writer
 link; the subsequent processing remains a separate question.
 
+`0x12AE7C0` initializes writable callback fields. When its context `+0x48`
+equals 2, it writes VA `0x16AE360` (raw `0x12AD760`) to object `+0x174`.
+The separate consumer at `0x12ADA7E–0x12ADA84` calls through an object
+`+0x174` field after a count gate. If that field retains the same initialized
+target, `0x12AD760` combines two input bytes as a table index, writes the
+current index minus the stored table value as a DWORD, and updates the table.
+The field is writable and object identity at the indirect call is conditional;
+this position-difference operation is not evidence that the residual bit
+writer receives its output.
+
 A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
 byte-pattern candidate targeting `0x1308970`; whole-file searches found no
 DWORD literal equal to its raw offset or VA. Neither scan rules out indirect
