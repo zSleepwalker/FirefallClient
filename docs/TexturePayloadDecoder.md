@@ -103,8 +103,12 @@ through IAT VA `0x1AC425C`; the return value selects either `0x12AD911`
 or a further call through IAT VA `0x1AC4378`. The continuation tests fields
 `+0x130` and `+0x134`, exits or loops, and can call `0x12ABE90` on another
 branch. IDA and pinned instruction bytes support these bounded observations.
-They do not exclude a transitive writer path via the indirect calls or the
-unexamined helper, nor establish live callback identity or reachability.
+The helper `0x12ABE90` has no direct call to the writer in its decoded body
+`0x12ABE90..0x12ABF24`. Its only call, at `0x12ABEF1`, loads a target from
+the object at receiver `+0x34` and calls it indirectly; the result is stored
+at receiver `+0x6C`. Neither this check nor the consumer trace excludes an
+indirect or transitive writer path, or establishes live callback identity or
+reachability.
 
 A follow-up scan of `.text` raw `[0x400,0x16C2C00)` found no `E8 rel32`
 byte-pattern candidate targeting `0x1308970`; whole-file searches found no
