@@ -832,6 +832,13 @@ by a conditional write whose length is the slot result
 uses the corresponding relative `+8`, `+0xC` and `+0x14` fields as seek
 or read inputs, but actual writer-to-reader pairing, indirect effects and
 successful I/O are unobserved.
+Writer constructor `0xBD7EA0` installs embedded-object vtable VA
+`0x1C80CC4` at writer `+0x14` (`0xBD7F50`). Its file-image slot `+0xC`
+selects raw `0x12CB9C0`, which returns zero if `[ECX+4]` is null, otherwise
+the DWORD at `[[ECX+4]+0xC]` (`0x12CB9C0–0x12CB9CD`, raw table
+`0x187F8C4`). If that vptr remains selected, the `0xBD8260` call therefore
+uses writer `+0x18` and its pointed-to `+0xC`. Live vptr, pointer and
+returned value are unknown.
 The same method sets writer `+0x58` to 24 and `+0x54`
 to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
 block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
