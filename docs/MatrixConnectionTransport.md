@@ -360,6 +360,15 @@ Thus no local state gate prevents that association call under those stated
 conditions; an execution path from the ignored failure to the later Matrix
 setup, intervening state changes, and the API's actual result are unverified.
 
+At the second caller, `0xE9BDF5–0xE9BE0F` skips initialization when
+Network `+8` is any nonzero unsigned DWORD; otherwise it calls
+`0xBBD110` and, on return, writes 1 to byte VA `0x1E49B7D` without testing
+the result. Both paths then request a `0x28` allocation. The earlier test of
+byte VA `0x1E49A5B` invokes a diagnostic on nonzero but falls through if
+it returns; the later store to that byte is distinct from the `0x1E49B7D`
+store. IDA and pinned bytes establish these local gates, not their meanings,
+successful initialization, or a path to subsequent Matrix registration.
+
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
 `0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue
 iterations, not completion callbacks: an empty failure that selects the
