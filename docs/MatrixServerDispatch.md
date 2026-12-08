@@ -804,6 +804,13 @@ only when the cursor pointer is non-null and its WORD still equals the initial
 cursor; otherwise it leaves the cursor unchanged (`0xBCAD04–0xBCAD1F`).
 The handler returns continuation raw `0xBCAD28`. Matching throws, indirect
 effects and actual exception delivery are unobserved.
+The local header view is initialized with vtable VA `0x1C62124`; its file-image
+slot `+8` selects raw `0x3570F0`. The first header-byte shortfall calls that
+slot at `0xBCA905` in EH state 3, and the second-byte shortfall calls
+the view's slot `+8` at `0xBCA958`. If that vptr remains unchanged, the
+target invokes `_CxxThrowException` with the same `unpack_exception` type
+described above. State 3 falls within this handler's try range, but actual
+shortfalls, vptr changes and exception delivery are unobserved.
 If child header bit `0x40` is set, `0xBCA850` calls `0x800C40`; on a
 nonzero return it selects that helper's output reader, and on zero it retains
 the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
