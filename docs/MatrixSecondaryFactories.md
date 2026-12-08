@@ -540,6 +540,15 @@ On the qualifying path it processes entries between `+8/+0xC` in 16-byte
 steps, conditionally iterates `+0xE0/+0xE4` in 40-byte steps, invokes
 indirect callbacks, then sets `+0xC` to `+8` (`0xBE0AAD–0xBE0B72`).
 Callback behavior, field semantics and live execution remain unknown.
+In the representative construction route, `0x7FE670` stores the object
+returned by `0xBE1620` at receiver `+0xBC`, then supplies it to `0xBE0340`,
+which stores it at the recipient's `+4` (`0x7FE7AC–0x7FE851`,
+`0xBE036A–0xBE037C`). The nested object's initial vtable VA `0x1C73C98`
+has file-image slots `+8` and `+0xC` selecting `ret 8` and `ret 4` stubs
+at raw `0xBE1850` and `0xBE1860`; slot `+0x10` selects `0xBE1870`
+(table raw `0x1872898`). The latter tests nested `+0xC`, returning if
+null or tail-jumping to `0xBED2E0` otherwise (`0xBE1873–0xBE1881`).
+These selections require retained live vptrs and object identity.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
