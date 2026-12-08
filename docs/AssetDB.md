@@ -435,6 +435,13 @@ available count is below one, it computes a candidate count and calls
 `0xEDACC0` on one of two arithmetic branches
 (`0xEDAA91–0xEDAB1F`). A bounds-related branch calls an indirect target
 before continuing, if that target returns (`0xEDAACD–0xEDAADF`).
+For valid nonnegative, bounded range differences, let `used` and `capacity`
+be the respective byte differences divided by `0x54`, and let
+`M = 0x30C30C3`. When `M - floor(capacity/2) >= capacity`, the requested
+count is `max(used+1, capacity+floor(capacity/2))`; otherwise it is
+`used+1` (`0xEDAAF3–0xEDAB18`). These interpretations require valid
+ranges and, if the indirect bounds call is reached and returns, preserved
+state; wraparound and indirect effects are not characterized.
 Allocation, relocation and the indirect target's effects remain to be
 established in the callees.
 `0xEDACC0` requests `count * 0x54` bytes from `0x12B7FB0` for nonzero
