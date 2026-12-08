@@ -228,6 +228,15 @@ Interpreted: the hook is unset on the observed paths, so fatal calls nothing thr
 
 Unresolved: any caller of the dump writers, setter or wrapper (scoped to the scans above; computed or register-based calls were not searched).
 
+A separate scan of the active sample (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+found no `E8`/`E9` rel32 byte pattern targeting raw `0x12C2F90` within
+`.text` raw `[0x400,0x16C2C00)`, and no whole-file little-endian DWORD
+literal equal to that raw offset or PE VA `0x16C3B90`. IDA reported no
+xrefs to raw `0x12C2F90`. These bounded results do not exclude indirect,
+split, computed or differently encoded references, or calls outside the
+scanned range; the `.original` results above are separate observations.
+
 ## Client-to-RedHanded exception payload
 
 The original-client helper raw `0x12C3470` substitutes empty C strings for
