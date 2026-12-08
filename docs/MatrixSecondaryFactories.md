@@ -519,6 +519,17 @@ That constructor installs vtable VA `0x1C73CE0` (`0xBE0384`); file-image
 slots `+8` and `+0x10` select raw `0xBE0600` and `0xBE0A80`
 (table raw `0x18728E0`). The state used by `0x7FF3C0`, recipient lifetime,
 and live vptr selection are not established by this registration alone.
+At `0xBE0600`, the slot-`+8` candidate reads the DWORD pair at recipient
+`+0xC0/+0xC4`, passes it with `1000` to `0x159DD10`, and uses the
+stack argument and that result in a second helper call before writing a
+new pair to `+0xC0/+0xC4` (`0xBE0630–0xBE0675`). Units and live
+dispatch remain unknown.
+At `0xBE0A80`, the slot-`+0x10` candidate compares the wrapped difference
+between a `0x1AC4D24` call's result and recipient `+0xAC` against `+0xA8`.
+On the qualifying path it processes entries between `+8/+0xC` in 16-byte
+steps, conditionally iterates `+0xE0/+0xE4` in 40-byte steps, invokes
+indirect callbacks, then sets `+0xC` to `+8` (`0xBE0AAD–0xBE0B72`).
+Callback behavior, field semantics and live execution remain unknown.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
