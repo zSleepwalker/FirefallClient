@@ -780,6 +780,11 @@ callback branch reads the function pointer at that address `+4`
 (raw `0x821BA0`) at context `+0x10` (`0x7FD820`), making it a file-image
 target candidate if the field is unchanged. This is a direct function-pointer
 field, not a dereferenced vtable; actual branch and target are unobserved.
+On the candidate `0x821BA0` route, the previously documented compact-code
+dispatch can reach factories `0xBC9B80` and `0xBC9DB0`. Their base helpers
+write 1 at object `+8` (`0xBCB0CE`, `0xBCB18D`), before subsequent
+factory operations. This is an initial value on those paths, not proof of
+the count at the nested walker's later decrement.
 
 The child parser reloads the full parent `+0x3A` extent for each call and
 writes the next cursor as a WORD using the initial cursor, decoded length,
