@@ -95,6 +95,11 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   value at `+0x14`. Equal keys make the predicate false, but its false result
   alone is not proof of equality; complete duplicate policy and cleanup
   side effects are not established by this bounded trace.
+  Active-sample disassembly additionally shows `0x326A20` conditionally
+  decrementing references and clearing the candidate's `+0x14` and `+0x10`
+  fields, in that order, if the intervening calls return
+  (`0x326A56–0x326ADE`). Whether the selected node aliases the candidate,
+  shares its referents, or is affected indirectly by cleanup remains unknown.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
