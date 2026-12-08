@@ -208,7 +208,15 @@ contents or key ordering.
   reachability remain unknown.
 - Request timing fields use the imported `timeGetTime` at four observed points: reset (`ClientApiRequest_Reset`, `0xBC1280`) stores the tick at request `+0x68` and tick-minus-one at `+0x6C/+0x70/+0x74`; request tracking (`0xBC43C0`) stores a fresh tick at `+0x6C` after linking the request; `ClientApi_PumpRequestWorker` (`0xBC2B30`) stores a tick at `+0x70` after its WinHTTP-open-request branch; and its response-completion path stores a tick at `+0x74` immediately before callback acquisition/dispatch. These are millisecond tick samples, distinct from the `_time64` seconds timestamp used for the `tc` query field. The meanings of the four marks beyond their observed lifecycle positions remain unproven.
 - `0x3823F0` default at raw `0x38271A` calls diagnostic cell `dword_1C15EA0` with line `0x15C`, then reaches the return path if the call returns. It applies when unsigned `(type - 1)` exceeds 4, not to type 5.
-- The type-5 arm at `0x3825DE` calls `0x2FCD00` on the source text; a nonzero AL skips construction and reaches the `+0x1A0` pointer check at `0x382686`. Otherwise it calls `0xBCBF90`, requests `0x18` and `0xE0` bytes, conditionally invokes `0xBE1040` and `0xBDFBC0`, and passes their results or zero to helpers on `this+0x1A4` and `this+0x1A0`, respectively. A null `+0x1A0` skips the later wrapper construction. Allocation outcomes, helper effects and runtime behavior remain unknown.
+- The type-5 arm at `0x3825DE` calls `0x2FCD00` on the source text; a nonzero AL skips construction and reaches the `+0x1A0` pointer check at `0x382686`. Otherwise it calls `0xBCBF90`, requests `0x18` and `0xE0` bytes, conditionally invokes `0xBE1040` and `0xBDFBC0`, and passes their results or zero to helpers on `this+0x1A4` and `this+0x1A0`, respectively. A null `+0x1A0` skips the later wrapper construction. Allocation outcomes, other helper effects and runtime behavior remain unknown.
+- Those two field-replacement helpers (`0x382CF0` and `0x382C30`) first
+  diagnose a nonnull new pointer equal to the existing field; if the
+  diagnostic returns, they reload the old field and store the new pointer.
+  A nonnull old pointer is then passed in ECX to its virtual slot `+0` via a
+  tail jump with argument 1; a null old pointer returns directly. A null new
+  pointer is still stored and can still cause dispatch on a nonnull old
+  pointer. Diagnostic effects, alias consequences and virtual targets remain
+  unknown.
 
 ## Interpreted
 - Handshake first packet is type 17 `MatrixInitialPacket` carrying ticket text, flags, and client identity blobs, sent over UDP (consistent with docs\MatrixConnection.md).
