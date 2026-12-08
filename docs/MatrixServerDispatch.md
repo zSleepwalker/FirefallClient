@@ -811,6 +811,11 @@ the view's slot `+8` at `0xBCA958`. If that vptr remains unchanged, the
 target invokes `_CxxThrowException` with the same `unpack_exception` type
 described above. State 3 falls within this handler's try range, but actual
 shortfalls, vptr changes and exception delivery are unobserved.
+Both header shortfall sites precede the normal cursor store at `0xBCA9BE`.
+If a matching throw reaches this handler and the cursor remains equal to its
+initial value, the handler sets it to the outer endpoint; on return the
+outer equality test exits that walk. Indirect effects and actual catch
+delivery remain unknown.
 If child header bit `0x40` is set, `0xBCA850` calls `0x800C40`; on a
 nonzero return it selects that helper's output reader, and on zero it retains
 the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
