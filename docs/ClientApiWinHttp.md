@@ -193,6 +193,10 @@ not live-provider verification. The target was not executed or modified.
   pointer at object `+0x3C`; a null pointer is replaced with the empty-string
   buffer and length zero before the helper call. The helper reports a null or
   shorter-than-eight-byte key, but whether that reporter returns is unknown.
+  If it does return, `0x12EEB34–0x12EEB5F` continues rather than locally
+  rejecting the key; a length below eight selects the copy at `0x12EEC37`,
+  followed, if that call returns normally, by `CryptCreateHash` at
+  `0x12EEC5A`. Key validity and the diagnostic's runtime behavior are unknown.
   It enters a second construction using `+0x40` only when that pointer is
   nonnull and its measured length is nonzero. Otherwise, the second digest
   buffer remains initialized empty and is passed as the third `%s` field.

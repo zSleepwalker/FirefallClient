@@ -315,11 +315,12 @@ downloader `0x386D90` to `0x3865C0`.
   multiplication keeps only the low 32 bits before unsigned division; it
   is not a full-precision product. The divisor is checked as signed positive
   earlier, but an out-of-range diagnostic can intervene and, if it returns,
-  execution continues to the indexed access. The first record read uses the
-  base obtained through `[ebp-0x4B8]`; the later value stored to `+0x492C`
-  uses the base at `this+0xC0`. Their equivalence and stability are not
-  established by this bounded instruction trace, so the preceding
-  pseudocode's same-value description remains conditional.
+  execution continues to the indexed access. At `0xF07A22–0xF07A30`,
+  `[ebp-0x4B8]` receives `this+0xC0`; the two indexed reads therefore use
+  that same descriptor and index, assuming the saved local remains intact.
+  They reload the base pointer separately (`0xF0806F–0xF08077` and
+  `0xF08096–0xF0809C`), so the same-value interpretation remains conditional
+  on the relevant memory not changing between reads.
 - `0x12DCE00` (ini file loader used by `.include`/`.include?`): returns false with a logged message if the name is empty, the open through `0x12BB660` fails, or the parsed content cannot be read (`0x12DB5D0`); otherwise it walks a section map (red-black tree) and merges each key/value into the target ini object (`this`), logging a message per key that cannot be inserted. In `.include?`, a false gate bypasses this loader; a true gate invokes it and propagates failure. A stat failure, including not-found at check time, is skipped successfully; a later open failure on the true-gate path is not.
 - oEngineSystem constructor is `0xE4DFA0` (sole code xref `0xE4E6E3` in `0xE4E660`, which has no xrefs). The vtable is at file offset `0x187682C` / VA `0x1C77C2C` (slot 0 = `0xE54BF0`, slot +0x20 = `0xE55990`, slot -1 = `0x1CD439C`, likely RTTI locator); only code reference to the vtable VA is `0xE4DFDE`. Byte search for the slot-0 pointer (`F0 57 25 01`) found exactly one match.
 - `dword_1E60EA4` has 424 data xrefs. Among them I scanned for `call [reg]` (slot 0) within 8 instructions: only `0xF54DAF/0xF54DFB`, which act on another object, so no slot-0 call on `[dword_1E60EA4]` was found. RunLoop uses slot +0x20 (0x3099DB); `0x3073F3` uses +0x54.
