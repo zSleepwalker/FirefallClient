@@ -1167,6 +1167,12 @@ callback branch reads the function pointer at that address `+4`
 (raw `0x821BA0`) at context `+0x10` (`0x7FD820`), making it a file-image
 target candidate if the field is unchanged. This is a direct function-pointer
 field, not a dereferenced vtable; actual branch and target are unobserved.
+On the non-null callback-context branch, the indirect call's EAX is copied
+to EBX and the unconditional jump at `0xBCABB9` bypasses the separate
+reader-adaptation path. After normal cleanup, `0xBCAD2B` returns EBX in
+EAX; the caller tests that returned value before the depth gate and possible
+recursion (`0x7FDCD1–0x7FDCFF`). Cleanup calls, exceptional paths, returned
+object validity and ownership remain unresolved.
 The setter at `0x7FE9F0` returns immediately when the requested selector
 equals context WORD `+0x0C`; if different, it accepts `0x4C5F` and copies
 a configured pair over context `+0x0C/+0x10`, with parser VA `0xC227A0`
