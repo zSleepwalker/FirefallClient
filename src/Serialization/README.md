@@ -46,6 +46,11 @@ versus 1 to choose that branch. The output call's effects and the local
 DWORD's precise contract remain unknown.
 
 Flag `0x08` influences the original parser's runtime allocation path after the descriptors have been read; this offline parser retains the flag but does not emulate that runtime state.
+At `0x1310F32–0x1310FE1`, the parser tests bit `0x08` of its third
+argument. When set, it calls `0x12C8A20` with `0x10`, then stores the
+result at `[EBX+0x30]`. A null result reaches diagnostics and, if they
+return, skips initialization and stores zero; a clear bit bypasses this
+block. Runtime flag values and helper effects remain unknown.
 
 `SdbFieldTypes` exposes the 26 nonzero type IDs, labels and stored byte widths inferred from the descriptor table referenced at **PE VA** `0x1C5A3B8` (actual raw file offset `0x1858FB8`). The names are adjacent literal strings and repeated labels (notably vector and integer types with different widths) may encode handles or alternate representations; they are not definitive C# types. Type ID `0` is an unmapped sentinel. The managed parser preserves raw type bytes for inspection; native descriptor construction stores type `0` whenever the unsigned byte is at least `27` (comparison at raw `0x1310C74`). `SdbRuntimeTableLayout.FromSdbTable` applies this normalization while expanding parsed offsets, hash and null-bit index to the runtime layout model.
 
