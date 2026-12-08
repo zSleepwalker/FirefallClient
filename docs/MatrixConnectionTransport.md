@@ -380,20 +380,21 @@ stop byte at `0xBBC9CE`.
 
 The static path initializes timeout `EAX` to zero and sets fallback state
 `EBX` to 500 at `0xBBC8B6`. When the elapsed-time branch is taken, it calls
-opaque helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop;
-the helper's return and preservation of `EBX` were not audited. For an empty
+helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop. The helper
+saves EBX at `0xBBDDC4` and restores it at `0xBBDEC3` on its shared normal
+return path. For an empty
 dequeue (`OVERLAPPED == 0`), error 258 skips the diagnostic; another error
 takes the diagnostic call at `0xBBC940` and, on normal return, reaches the
 same fallback test at `0xBBC949` as error 258. If `EBX` is nonzero there, it
 supplies the next timeout and is cleared; if zero, the pass exits. The common
 post-result continuation at `0xBBC9BB` loads zero as the next timeout. These
-are static routes, not evidence that a 500-ms wait occurred at runtime or that
-it is guaranteed after the opaque call. The earlier November 4 pass trace
-remains a separate recorded observation; this byte audit does not establish
-the helper's register preservation or that a wait occurred at runtime. The
+are static routes, not evidence that a 500-ms wait occurred at runtime. The
+intervening indirect calls at `0xBBC911` and `0xBBC916`, and the conditional
+diagnostic at `0xBBC940`, have not been independently shown to preserve EBX.
+The earlier November 4 pass trace remains a separate recorded observation. The
 outer stop byte is reread at `0xBBC9CE`; a quiet worker can reach that read
 through the empty-dequeue path if the relevant calls return normally, but the
-exact wait depends on `EBX` after the opaque call. Callbacks and maintenance
+exact wait depends on `EBX` at the fallback test. Callbacks and maintenance
 may delay progress.
 
 On a successful dequeue, the native path tests the completion key; if it is
