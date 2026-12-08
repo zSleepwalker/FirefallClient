@@ -83,6 +83,17 @@ metadata key `0x97DFAFF9` and helper `0x1310670`, which looks up a holder and
 returns its payload pointer and count, not a row ordering check. Row
 construction and the ordering contract remain unresolved.
 
+For table hash `0x97DFAFF9`, the pinned compiled catalog entry at VA
+`0x1DDDC5C` (raw `0x19DC05C`) specifies stride `0x1C`, seven field
+descriptors, and a type-3 field at `+0x18`. The table-matching path calls
+row mapper `0x1311BD0` at `0x1310E9E`. Its identical-layout path retains
+source row storage; the conversion path uses the same row index for source
+and destination (`0x1311E1B–0x1311E26`). This entry's optional table
+postprocessor pointer at `+0x20` is zero. No row-key sort or monotonicity
+check was identified in this bounded path; converted field values, loaded
+row contents, and any ordering imposed by an upstream producer remain
+unverified.
+
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
 - User agent `firefall/%s (%s)` has one xref: `0xCBCA50` (Awesomium WebCore init), formatted with `prod-1962` (string at VA 0x1C15EAC) and `byte_1E4AC90`. Only the embedded browser is proven to use it.
