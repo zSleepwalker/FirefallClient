@@ -260,6 +260,11 @@ increments the record's byte-sized attempt counter, and rewrites header
 bits12..13 using `attempt % 3 + 1`, preserving channel, length, and
 continuation. It updates statistics and marks the record selected. Exact
 send/clear semantics of this selected field remain incomplete.
+The helper itself skips its body when record `+0x0C` is nonzero, and on
+the normal body path stores its second argument there
+(`0xBE4DEA–0xBE4DEE`, `0xBE4E8D–0xBE4E90`); it does not force that argument
+nonzero. Its virtual-call failure reaches a diagnostic but continues if
+the diagnostic returns. The interval addition above is 32-bit arithmetic.
 
 If a due record's attempt counter is at least 16, and socket flag `+0x100`
 is clear, the queue marks failure with code1. A full 256-sequence window
