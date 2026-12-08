@@ -473,6 +473,12 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   allocation and another header query at `0xBC21FD`, whose return is tested.
   The probe's runtime error, output validity and loaded import target remain
   unobserved.
+- On the nonzero-length branch, `0xBC21D4–0xBC21E5` passes twice that
+  DWORD to `0x12B8030`, or `0xFFFFFFFF` if the multiplication overflows.
+  Its return is passed to the later query without an intervening null check.
+  If that query returns zero, `0xBC2203–0xBC220C` calls `0x12C8D60` before
+  reading `GetLastError`; the value read is not established as the original
+  query error. Helper effects and runtime outcomes remain unknown.
 - Status `0x40000` reserves response-body capacity and starts
   `WinHttpReadData` (`0x1AC4CEC`). Status `0x80000` appends read bytes to
   response text at `+0x1C`, then requests more available data. A zero-byte
