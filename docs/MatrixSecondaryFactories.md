@@ -523,7 +523,11 @@ At `0xBE0600`, the slot-`+8` candidate reads the DWORD pair at recipient
 `+0xC0/+0xC4`, passes it with `1000` to `0x159DD10`, and uses the
 stack argument and that result in a second helper call before writing a
 new pair to `+0xC0/+0xC4` (`0xBE0630–0xBE0675`). Units and live
-dispatch remain unknown.
+dispatch remain unknown. It then calls recipient `+4`'s slot `+8` with the
+original argument and the address of recipient `+0xEC`; after preparing a
+local output object, it calls recipient `+4`'s slot `+0xC`, then `0xBE0FF0`,
+and normally returns `AL=1` (`0xBE06DB–0xBE06E8`, `0xBE0812–0xBE089B`).
+Indirect effects, acceptance and delivery are not established.
 At `0xBE0A80`, the slot-`+0x10` candidate compares the wrapped difference
 between a `0x1AC4D24` call's result and recipient `+0xAC` against `+0xA8`.
 On the qualifying path it processes entries between `+8/+0xC` in 16-byte
