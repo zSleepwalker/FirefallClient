@@ -16,6 +16,13 @@ This C# code reconstructs the **SDB block envelope and schema metadata**, not th
 
 All multibyte values are little-endian. File header is two `u32`s; each block starts `u32 payloadLength`, `u32 flags`, two presently unidentified `u32`s, a NUL-terminated single-byte build identifier, padding to the next `0x80`-byte file boundary, then payload. The loader compares that identifier to `prod-1962` at PE VA `0x1C15EAC` (raw `0x1814AAC`); the adjacent binary string says `Firefall (v1.5.1962)`. Decoded records start with `u32 1002`, `u16 tableCount`; native parsing first reads every table header (`u32 nameHash`, `u16 rowStride`, `u16 fieldCount`, `u16 nullBitmapOffset`, `u8 unknownC`; reads at raw `0x13108E5`–`0x1310A83` have widths 4, 2, 2, 2, 1), then reads each table's field descriptors together in table order (`u32 nameHash`, `u16 valueOffset`, `u8 nullBit`, `u8 type`; assignments at raw `0x1310B37`–`0x1310C6D` have widths 4, 2, 1, 1). An array of `u32 rowOffset, u32 rowCount` pairs follows, then a `u32` trailing-data offset. The table and field offset names are supported by parser assignments at raw `0x13107xx`–`0x1310Axx` and row mapper accesses at `0x1311C23`, `0x1311E65` and `0x1311E71`; the meaning of `unknownC` and the two envelope words remains unresolved.
 
+For the `unknownC` read, raw `0x1310A29–0x1310A42` first checks the
+remaining count and invokes a virtual helper when it is below one. After
+that helper returns, `0x1310A48` reads the byte before the subsequent count
+check at `0x1310A4E`; a still-short count calls the diagnostic and, if it
+returns, continues to decrement the reloaded count and store the byte.
+Backing-buffer validity, helper effects and runtime outcomes are unknown.
+
 Within native `Sdb_InflatePayload` at raw `0x13172C0`–`0x13173FF`, no direct cumulative output-length cap or exact comparison of produced length with the declared size appears. Effects of the output helpers it calls remain unknown; this does not establish that native lacks indirect enforcement. Separately, managed `SdbDatabase.Inflate` enforces cumulative output length at most `MaximumDecodedLength` and requires produced length to equal the declared size as offline safety checks.
 
 After `0x129D090` returns at `0x1317393`, only signed EAX values 0 and 1

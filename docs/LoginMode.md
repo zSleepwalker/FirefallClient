@@ -74,6 +74,11 @@ vector's end-minus-begin has no bits set under mask `0xFFFFFFFC`, it calls
 the helper again with `0x1C0`; the same test then gates a third call with
 `0x494`. Thus these are sequential fallbacks based on the observed vector
 extent, not necessarily proof of a particular configuration key's value.
+In the pinned file's initial writable table (raw `0x19F92F0`, stride `0x68`),
+the first DWORD matches `0x1C0` at indices 0–9 and `0x494` at indices 10–11.
+If the path predicate passes and those table entries and loop state remain
+unchanged, each matching index is submitted to the vector helper. Live table
+contents, helper side effects, and successful appends remain unknown.
 The helper passes its selector into a path-related call and tests AL from
 `0x12B78F0`; zero skips its table loop. Otherwise, raw
 `0x639700..0x639720` compares the selector against the first DWORD of each
