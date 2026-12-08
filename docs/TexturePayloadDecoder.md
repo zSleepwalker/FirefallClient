@@ -103,6 +103,13 @@ continues via `0x12A9D70`, `0x12A9900`, and `0x12A94D0`, which selects
 processing calls `0x12AE070` or `0x12AC170`. This does not establish a
 link to the residual writer.
 
+Within `0x12AC170`, the only direct call is to `0x12ABDF0`; other calls
+load targets from slots `+0` or `+4` of the object supplied as its fourth
+stack argument (`0x12AC18D`, `0x12AC2AE`, `0x12AC2CF`, `0x12AC2F8`,
+`0x12AC30F`). Thus its own call instructions do not directly call
+`0x1308970`. The slot targets and the direct helper's transitive effects
+remain unknown, so this is not evidence that the writer is unreachable.
+
 On each callback iteration that reaches `0x15A1BF5–0x15A1CB3`, two calls
 to `0x12C8A20` supply values stored into indexed output arrays. A zero
 result enters a diagnostic; if it returns, control still reaches the
