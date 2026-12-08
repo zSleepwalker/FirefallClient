@@ -292,6 +292,26 @@ downloader `0x386D90` to `0x3865C0`.
 
 Evidence: caller mapping `ev_b26819491bd9eab02b2665350e7ed5a34bf240ba5c035e0d2c18aea15022d3a7`; resolver callers `ev_6459b3fd2570bdebecd483e327267101651487adc43205bc77a3cda3df11d488`; first caller, loader, and blob-reader pseudocode `ev_b8cd10548152bf873678b6dc78d9e0617d96665ccc51ac874dda905b0cbdec01`, `ev_0604db2d31b13b3d88a40161ed61c2d3e0490058f39bf2498ed20c6217d60a2c`, and `ev_259cfb676c8973696dd8b5a6a9885938c5084d564ea2afed4f61324ad128e37f`; second caller analysis and pseudocode `ev_cd6ff8a194835b750b8667ce8952d24f74cc76863bce6d87c99085f20395301f` and `ev_5a47b25fabb16abb360747ec18746508e9011bdc9fb2ee99dbb1ab4c97c6e3f8`; `engine/shadermodules` string `ev_74b4d35bd0ca2c39cb03f8d0359d447aadd8920cb4b631645c65127bc9b575a8`; `engine/autodetect` caller pseudocode `ev_54e5a07d305df06096b8b3836c826f84c9f4597f8716feb196de86e18a03e0ab`; blob-reader assembly `ev_7d3fe8e9fc2c5a824d1334eb55dffdb061d0fad86ce282964fa849113ce63b22`; `"rb"` bytes `ev_0a50f0fadaaaed85f08d554637afbb0608cf335a83b63b998d4dc9f30bad3198`; `_wfopen` wrapper `ev_24ee727dc002e6285c5913c8b9b1f51add4f42c2948eb4e8f2df171511b21d71`; string search `ev_9554072e5d4f5c061ce55d2877caa96dca273dee3cadfa616e5a641695f753af`; procedure search `ev_4ec615ac987f8679af5697c40cf495d26cc8d568ec8413465804d3682d0ccd1a`; feature trace `ev_28093f2ebc908dc0401e26deafe2ed25241238d7a63f873614b96db679e03e7d`.
 
+### Conditional AssetDB-list resolver
+
+The distinct resolver at raw `0x1318C50` can traverse the manager's
+`this+0x10` list. At raw `0xED92A9–0xED92B4`, a caller loads the manager
+from global cell VA `0x1DFFF5C` and calls it with an object-derived path or
+fallback. On the resolver's list-search branch, it locks `this+0x18`, calls
+selector `0x13210B0`, and selects `this+0x10` when the selector returns
+nonzero or `this+8` otherwise (`0x1318FE5–0x1318FF4`). It reads the chosen
+count and node strings, then forms and tests path candidates. Other branches,
+including the leading `!` path and an extension-dependent path, can bypass
+this list selection.
+
+The selector optionally skips a leading `$` or `@`, requires at least
+`0x11` remaining characters, a separator at index 8, matching bytes at
+indices 0–4 and 9–13, and `000` at indices 5–7. Its meaning and runtime
+inputs remain unknown. This static consumer does not establish a database
+file open, its format, or a connection to the candidate RTTI objects below.
+IDA pseudocode was checked against pinned-image instructions; the on-disk
+manager cell is zero and its live value is unobserved.
+
 ## Round 13: AssetDB RTTI and candidate vftables
 
 **Observed**
