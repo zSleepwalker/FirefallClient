@@ -682,7 +682,11 @@ byte `0x18`, the keyed factory's `0x18` case constructs an
 is raw `0xAEE3F0`. That body can pass the message to an optional observer
 at receiver `+0x10`, then, if `+0x2C` is non-null and the current message
 ID is `0x53`, to another slot `+4` (`0xAEE3FD–0xAEE45B`).
-Neither indirect target nor its ownership effects are established.
+The candidate constructor calls base helper `0xBCAD70`, which writes zero
+at receiver `+0x10`, then writes zero at `+0x2C` itself
+(`0xBCAD91`, `0xAEE274–0xAEE2A2`). Later calls and writes can change
+either field. The inspected slot body does not directly retain or copy the
+message; neither indirect target nor its ownership effects are established.
 The separate `0x35` factory case is not the ordinary unchanged-key
 candidate for this route: the parser maps `0x35` to route 6. Existing
 registry contents, key changes, creation gates and live identity remain
