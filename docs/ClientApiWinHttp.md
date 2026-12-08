@@ -782,13 +782,15 @@ Runtime API behavior and notification ordering are not observed.
   at `+0xC`. It returns true for kinds 2 and 4; for kind 1 it returns true
   for status 408 or 501-599 except 504. The other kinds/statuses return false.
 - The Login response handler reads the same response field at `0x63B864`.
-  Its table at raw `0x63C5C4` maps kind 3 to the string `Cancelled`
-  (VA `0x1BB52F0`, raw `0x17B3EF0`) and kind 4 to `WinHTTP Error`
-  (VA `0x1BB52E0`, raw `0x17B3EE0`). Both take the non-kind-1 error
+  Its table at raw `0x63C5C4` maps kind 2 to `Timeout`
+  (VA `0x1BB533C`, raw `0x17B3F3C`), kind 3 to `Cancelled`
+  (VA `0x1BB52F0`, raw `0x17B3EF0`), and kind 4 to `WinHTTP Error`
+  (VA `0x1BB52E0`, raw `0x17B3EE0`). All take the non-kind-1 error
   route; the handler supplies status zero and skips HTTP-body error parsing.
-  These are consumer labels, not a complete producer classification: kind 3
-  can be the unset-kind `HANDLE_CLOSING` fallback, not proof of a specific
-  cancellation action, and detached cleanup can preclude delivery.
+  These are consumer labels, not a complete producer classification: the
+  kind-2 producer is unverified, and kind 3 can be the unset-kind
+  `HANDLE_CLOSING` fallback, not proof of a specific cancellation action.
+  Detached cleanup can preclude delivery.
 - In `ClientApi_PumpRequestWorker` (`0xBC2B30`), the retry branch at
   `0xBC3592` compares request byte `+0x3E` with limit byte `+0x3D` using an
   unsigned comparison, then calls the helper at `0xBC359D`. When the count is
@@ -821,7 +823,9 @@ Runtime API behavior and notification ordering are not observed.
   120 seconds.
 
 ## Unresolved
-- Kind 2's semantic name remains unresolved. The November 4 active-sample
+- The producer and cause of kind 2 remain unresolved despite Login's
+  `Timeout` label; the separate route-worker expiry is not evidence that it
+  writes kind 2. The November 4 active-sample
   trace establishes that failed request opening/setup produces kind 4 and
   the concrete Login response handler labels it `WinHTTP Error`. This is a
   consumer's translation, not a claim that every producer was traced.
