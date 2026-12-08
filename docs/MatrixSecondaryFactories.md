@@ -476,6 +476,10 @@ adds `+0x10` to `+0x24` and can repeat (`0xBD6FF8–0xBD7004`). If that
 state is the registered state and a retained recipient is the writer with
 its file-image vptr, slot `+8` selects `0xBD8380`. State identity, live
 vptr selection, loop termination and successful I/O remain unobserved.
+Direct caller `0x7FF3C0` checks receiver `+0xB0` and, if non-null, passes
+it as `ECX` to `0xBD6F90` with the low result of `0x159DD10`
+(`0x7FFB57–0x7FFB7D`). This establishes a conditional receiver path but
+does not by itself prove it is the same instance registered by `0x7FE1C0`.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
