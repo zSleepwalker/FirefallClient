@@ -851,7 +851,10 @@ Runtime API behavior and notification ordering are not observed.
   below the limit and the helper returns true, it increments `+0x3E` at
   `0xBC35AA` and stores 1 in request byte `+0x60` at `0xBC35AF`. Reset clears
   `+0x60`, writes `0x0205` at `+0x3C` (redirect limit 5, retry limit 2), and
-  clears `+0x3E`.
+  clears `+0x3E`. An already-exhausted count instead branches directly to
+  response processing at `0xBC3395`, skipping eligibility, increment, and
+  the post-scheduling final-retry close/reset block. The helper-false branch
+  rejoins that same response-processing path.
 - The retry deadline uses imported `_time64` and imported
   `__libm_sse2_powf`: the worker loads `_time64` at `0xBC2B65`, calls it at
   `0xBC2B72`, and reuses that function pointer at `0xBC35B3`. After incrementing

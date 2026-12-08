@@ -31,6 +31,16 @@ At cleanup, `0xE988BD–0xE988CB` passes a nonnull selected pointer to
 `0x12C8D60` only when it differs from the original supplied pointer. This
 pointer comparison does not establish allocation ownership or buffer validity.
 
+Mode 0 selects raw `0xE985F2` through the two dispatch tables. After
+`0x12ABBD0` returns zero at `0xE9862E–0xE98635`, its separate record and
+parsing path calls `0x1308A80` four times per iteration with stack values
+`0xC00`, `0xC00`, `0x400`, `0x400` (`0xE9877E–0xE9883D`), interleaved
+with calls to `0xE981F0` and `0xE983A0`. Zero parser results set or
+accumulate an error byte, tested at the next iteration or after the third
+iteration; they do not immediately bypass the remaining calls in the current
+iteration. The clean path reaches `0xE988BD`; the error path reaches
+`0xE98881`. The helper argument semantics and runtime outputs remain unknown.
+
 For modes 1 and 15, the common decode path calls `0x12ABBD0` and, on a
 zero status, calls file-image `memcpy` three times for `0x4000` bytes from
 scratch offsets `0`, `0x4000`, and `0x8000` (`0xE98923–0xE9896B`).
