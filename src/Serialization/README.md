@@ -74,6 +74,14 @@ For a nonempty table, the mapper first constructs a 0x20-byte result holder (`0x
 
 At final selection (`0x1311FDF`–`0x1312001`), if destination layout `+0x20` is non-null, the callback receives `(rowCount, ESI, &destinationRowStride)` and its returned EAX is stored in result-holder `+0x0C`; otherwise ESI is stored there directly. For zero rows, the mapper returns before constructing the result holder (`0x1311C18`). This recovers the branch and callback wiring, not pointer validity, ownership, or proof that the callback completes. The offline C# converter always returns independent byte arrays and does not emulate either native path.
 
+One dispatch edge is now bounded: for unequal type IDs, the unsigned test at
+`0x1311151–0x1311157` sends source ID 0 or greater than 26 to
+`0x1311847`. On normal diagnostic return, that handler returns `AL=0`;
+the row mapper clears the current bit and resumes field iteration at
+`0x1311ED7` (`0x1311F73–0x1311F9F`), rather than immediately returning.
+IDA instructions and pinned sample bytes support this local path, not all
+unsupported pairs, overall conversion success, or runtime behavior.
+
 **Correction to an earlier note:** the destination schema passed into the row mapper is the **table-catalog entry itself**, not a nested descriptor at `entry+0x14`. That `+0x14` offset instead belongs to the *locally parsed* table node found for this file (see below). The paragraphs below replace the previous (incorrect) "entry+0x14" description.
 
 ### The static table catalog

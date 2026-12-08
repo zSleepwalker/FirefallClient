@@ -177,8 +177,13 @@ effects remain unknown.
   runtime outcome. If the parser's object reaches this receiver unchanged
   and execution reaches the second traversal, its first load from the
   purported tree header reads the vtable's first entry, VA `0x16CC3A0`
-  (table raw `0x187F8C4`). The preceding `+0x28` traversal may itself affect
-  whether that point is reached. Source/destination field meanings remain
+  (table raw `0x187F8C4`). IDA and pinned bytes at `0x909CA3–0x909CB1`
+  show that a normal return from the preceding `+0x28` traversal falls
+  directly through to the second header loads and comparison. If the
+  documented `+0x30` field and its vtable entry are unchanged, the two
+  compared VAs differ and control enters the second loop. The first
+  traversal may not return or may affect those values; no runtime
+  reachability or outcome follows. Source/destination field meanings remain
   unknown. No direct `uiManager` dispatch call is visible in this helper body.
 
 Focused December 4 cross-check evidence: Ghidra address mapping
