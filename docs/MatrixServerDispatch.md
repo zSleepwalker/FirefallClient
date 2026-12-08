@@ -831,6 +831,12 @@ original input is used. Values above `0x1FFF` enter a diagnostic path that
 continues if it returns. Matching encoding is static evidence, not proof
 that a particular child was produced by this writer or that callback output
 is valid gzip data.
+Writer `0xBC9E90` derives bit `0x20` from the low byte of its sixth
+argument (`0xBC9F59–0xBC9F66`); call sites `0xBCA2D4` and `0xBCA4C0`
+pass zero, while `0xBCA5DE` passes one. In the reader, set bit `0x20`
+selects the branch that conditionally calls `0xBC9DB0`
+(`0xBCAB61–0xBCAB96`); it is distinct from the clear-bit callback path.
+These call-site values and matching grammar do not establish runtime pairing.
 Caller `0xBCA0F0` builds a temporary input for `0xBC9E90`. With its separate
 callback absent, it writes an eight-byte value and compact code; a nonzero
 callback result skips those explicit writes. A zero result calls
@@ -839,6 +845,12 @@ callback result skips those explicit writes. A zero result calls
 `[EBP+0x10]` is appended with length `[EBP+0x14]`
 (`0xBCA201–0xBCA20D`, helper `0x336CA0`). Callback output, source ownership
 and exception delivery remain unknown.
+The throw uses TypeDescriptor VA `0x1E033B8`
+(`sl::serialize::pack_exception`); static C++ EH metadata covers this call
+in state 3 with a matching typed handler at `0xBCA2F9`. Its continuation
+`0xBCA31C` destroys the temporary writer and returns `AL=0`, rather than
+resuming the explicit prefix writes. This is a static exception path, not
+observed delivery or a catch-all.
 Before invoking its optional transform, `0xBC9E90` compares the 32-bit sum
 of a virtual-call result, 2, and the original input length against its limit,
 returning `AL=0` when the unsigned comparison exceeds it
