@@ -134,6 +134,14 @@ the database's flat/raw code addresses are not treated as PE VAs.
   LookingGlass initialization reaches that helper at `0x65A903` and checks
   its return. The global pointer cell is zero in the file image; its live
   value and the scene receiver remain unobserved.
+
+Another direct call to `0x9B2D00` is at `0x6384C0`. A zero
+`[EBX+0x10]` enters a diagnostic; nonzero skips it, and both paths reach the
+call if intervening calls return. The receiver is reloaded from `[EBX+0x10]`
+immediately before the call (`0x63848C–0x6384C0`), so the earlier check
+does not establish the value after the diagnostic. The caller tests `AL`
+and sends zero to a logging-shaped path (`0x6384C5–0x6384D8`). Its owner
+identity, live receiver, and runtime reachability remain unknown.
 - The factory node at VA `0x1E00050` has this cell at `+0x10`. On its
   conditional create path, slot `+4` calls raw `0x311970`, which allocates
   `0x218` bytes and writes the constructed pointer, or zero on allocation
