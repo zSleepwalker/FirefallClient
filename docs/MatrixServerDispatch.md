@@ -816,7 +816,16 @@ gate, proceeds to another positioning call and flush, sets `+0x60`, and
 returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
 and size match the reader's checked shape, but no live file, successful
 write, producer-to-reader pairing or other field semantics are established.
-Separate writer method `0xBD8260` sets writer `+0x58` to 24 and `+0x54`
+Writer method `0xBD8260` sets the `NSRD` block's relative `+8` to `0x30`,
+relative `+0xC` to the return of its embedded object's slot `+0xC`, and
+relative `+0x14` to that return plus `0x30`. With writer `+0xC` non-null,
+it attempts 24-byte writes of the block and the supplied argument, followed
+by a conditional write whose length is the slot result
+(`0xBD826E–0xBD82DD`). The reader checks the same `NSRD`/5 prefix and
+uses the corresponding relative `+8`, `+0xC` and `+0x14` fields as seek
+or read inputs, but actual writer-to-reader pairing, indirect effects and
+successful I/O are unobserved.
+The same method sets writer `+0x58` to 24 and `+0x54`
 to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
 block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
 `0xBD8480` path does not itself assign `+0x58`; prior calls or intervening
