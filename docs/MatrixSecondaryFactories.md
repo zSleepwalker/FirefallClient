@@ -626,6 +626,17 @@ than `0x3E5`, also leads to `+0x54 = 3` and `AL=0`
 (`0xBECE96–0xBECF09`). The other branch reaches `AL=1` after another
 call (`0xBECF0B–0xBECF2B`); intervening calls may affect state, so its
 final live value remains unknown.
+Separate wrapper constructor `0xBE1040` stores a conditional `0xBEC2E0`
+result at its own `+0xC`, calls `0xBEC830` with that pointer and two
+zero arguments, and, on nonzero `AL`, reloads `+0xC` for a call to
+`0xBECF50` (`0xBE1099–0xBE10D3`, `0xBE1112–0xBE113E`). In
+`0xBECF50`, a nonzero result from `0xBCCA60`, a nonzero input WORD and
+receiver `+0x54 == 1` lead to a call to `0xBE35D0`. If its `AL` is
+nonzero and `0x483640` returns, the routine writes `2` to receiver
+`+0x54` and returns `AL=1` (`0xBECF78–0xBECF99`,
+`0xBECFED–0xBECFFA`, `0xBED05D–0xBED083`). This establishes a
+conditional state-2 path for that wrapper, not identity with the
+separately constructed `0xBE1620` recipient or live dispatch.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
