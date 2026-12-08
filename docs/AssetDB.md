@@ -409,6 +409,13 @@ passing index 1 takes a separate call to `0xED8D60`; other passing indices
 take the result-copy path. No-match initialization, indirect callees and
 downstream opening are not established by this trace.
 
+After `0xED8D60` returns on the index-1 path, the caller stores its EAX at
+object `+0x28` and writes 3 to output `+0xC` without testing EAX
+(`0xED933D–0xED9350`). The status write alone therefore does not prove a
+non-null return or successful allocation. The callee's allocation-null path
+has additional calls and a later read through the zero-derived object
+pointer before its return; that path reaching the caller is not established.
+
 For the index-1 callee, a separate read-only check of the active sample
 (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
 shows `0xED8D60` requesting `0x1C` bytes and initializing fields including
