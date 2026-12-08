@@ -222,6 +222,13 @@ verification. A subsequent bounded callback-route check is documented in
   These traces establish consumer behavior, not record semantics or cooldown
   timing. Separately, the parser/receiver state mismatch above remains
   unresolved.
+  At instruction level the receiver subtracts the DWORDs and uses arithmetic
+  right shift by six; only a zero result skips the loop initially. After each
+  call it reloads both fields, recomputes the shifted difference, and compares
+  the incremented counter against it unsigned (`0xACE225–0xACE286`).
+  A negative shifted difference is therefore a large unsigned loop limit,
+  not a locally checked invalid range. Whether the callee changes the fields,
+  their actual values, and runtime reachability remain unknown.
 * **`0x77 NPCInteraction` → `0xACE2A0`.** It returns without dispatch if the
   `0x49DDD0` root accessor is null or root `+0x4D20` is null; otherwise
   `0x49DCC0` supplies the owner state. The QWORD at message `+0x28` is passed
