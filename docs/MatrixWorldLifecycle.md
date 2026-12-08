@@ -71,9 +71,15 @@ the database's flat/raw code addresses are not treated as PE VAs.
   returned object's slot `+0x30`), it looks up the literal scene keys and
   stores returned pointers at root `+0`, `+4`, and `+8`:
   `RenderScene` (raw string `0x179BD28`), `WorldMapScene` (`0x179BE38`),
-  `SinvironmentScene` (`0x179BE48`). Each pointer is checked non-null before
-  setup continues. The actual virtual targets and resource-provider type are
-  unresolved.
+  `SinvironmentScene` (`0x179BE48`). All three lookups are reached before
+  their results are checked, assuming the preceding calls return normally:
+  the first result is stored at raw `0x9B7D2E`, the second at `0x9B7D4D`,
+  and the third at `0x9B7D70`. The checks at `0x9B7D6D–0x9B7D85` branch
+  to `0x9B82C7` on zero. That path calls `0x9B8490` and `0x12C8D60`
+  with the root, then returns zero if both calls return normally. The first
+  two fields are read again for the checks, so stability across intervening
+  calls is not established. The actual virtual targets, helper effects, and
+  resource-provider type remain unresolved.
 - Factory allocations are recorded as `(root field, byte count, conditional)`
   in `SceneFactoryNativeLayout.KnownChildAllocations`; those records preserve
   observed allocation sizes and field destinations, not semantic class names.
