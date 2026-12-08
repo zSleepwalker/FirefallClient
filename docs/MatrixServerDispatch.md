@@ -777,6 +777,16 @@ outer `+0x48`, `NSRI`, and DWORD 5 (`0xBD7E2F–0xBD7E7B`). Failure goes
 through a logging call, and on normal return the helper still returns the
 selected pointer, not a validation boolean (`0xBD7E7D–0xBD7E97`). This
 does not establish a successful runtime read or additional format semantics.
+Caller `0xBD7C20` requires outer `+0x10` and a non-null selected pointer,
+but does not receive a separate validation status. It derives a bounded
+index using its argument and outer `+0x28` and `+0x58`, then requests a
+seek to the sign-extended DWORD `outer+0x5C + index*4` and reads four bytes
+from the selected reader (`0xBD7C2E–0xBD7CD1`). It passes that DWORD in
+`EDX` with outer `+0x10` in `ECX` to `0x129F4C0`, which sign-extends the
+DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
+the caller invokes `0xBD5F50` and returns true
+(`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
+indirect effects, data contents and actual seek outcomes remain unknown.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
@@ -795,6 +805,10 @@ the caller's stack argument and its address (`0x65C21F–0x65C245`).
 When the call returns false it branches past the immediate worker-field
 reads (`0x65C24A–0x65C25F`). This static callsite does not establish that
 the callback or cleanup paths execute or return at runtime.
+On that false branch the subsequent instructions call owner vtable slot
+`+0x24` and use its returned pointer, then may use owner `+0x54` before
+returning (`0x65C2AC–0x65C35B`). They do not directly reload the saved
+worker or source fields, but indirect and other callee effects are unknown.
 Both paths use slot `+4` of worker `+0x28`: the earlier path supplies 1
 and tests `AL`, while the failure path supplies 0 and does not test the
 result (`0xBD6395–0xBD63E3`). The source constructor stores its first
