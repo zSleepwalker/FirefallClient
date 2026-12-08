@@ -780,6 +780,11 @@ callback branch reads the function pointer at that address `+4`
 (raw `0x821BA0`) at context `+0x10` (`0x7FD820`), making it a file-image
 target candidate if the field is unchanged. This is a direct function-pointer
 field, not a dereferenced vtable; actual branch and target are unobserved.
+The setter at `0x7FE9F0` returns immediately when the requested selector
+equals context WORD `+0x0C`; if different, it accepts `0x4C5F` and copies
+a configured pair over context `+0x0C/+0x10`, with parser VA `0xC227A0`
+(`0x7FEA17–0x7FEA4B`). This conditional write does not exclude other
+indirect changes.
 On the candidate `0x821BA0` route, the previously documented compact-code
 dispatch can reach factories `0xBC9B80` and `0xBC9DB0`. Their base helpers
 write 1 at object `+8` (`0xBCB0CE`, `0xBCB18D`), before subsequent
@@ -792,6 +797,12 @@ and reader-consumed byte count (`0xBCA88B–0xBCA8B5`,
 `0xBCA9AD–0xBCA9BE`). The outer equality test does not itself enforce the
 remaining extent. Indirect reads and failure paths may affect actual behavior,
 so no runtime overshoot or termination outcome is asserted.
+If child header bit `0x40` is set, `0xBCA850` calls `0x800C40`; on a
+nonzero return it selects that helper's output reader, and on zero it retains
+the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
+which includes conditional `0x8B1F` signature checks; this establishes a
+gzip-related code path, not successful decoding or the encoding of every
+flagged child. The cursor update precedes this helper.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
