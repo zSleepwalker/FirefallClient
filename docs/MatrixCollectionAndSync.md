@@ -941,7 +941,11 @@ tests argument bit zero, restores base vtable `0x1C7EB9C`, optionally calls
 cleanup backend `0x12C8D60`, then returns the object. A coordinator IDA
 pseudocode/disassembly cross-check agrees; an initial delegated report
 confused the byte offset with indexed slot 4 and was corrected. Backend
-effects and actual execution remain unresolved. Existing binary and model
+receives the original object pointer in ECX; on a nonzero pointer its
+entry derives `ECX-8` before branching on allocator state
+(`0x127FE43–0x127FE57`, `0x12C8D66–0x12C8D88`). The wrapper's returned
+pointer does not establish that the object remains live. Backend outcomes
+and actual execution remain unresolved. Existing binary and model
 checks were inspected, not run; this pass does not establish invalid-index
 behavior or runtime results.
 
