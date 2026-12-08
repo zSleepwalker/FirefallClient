@@ -647,8 +647,14 @@ is a different field. These observations do not exclude an upstream
 convention correlating them, and do not establish all callers' header sources.
 Another caller, `0xBD7B00`, requests eight bytes into a stack buffer from the
 reader at `this+0x10` (`0xBD7B10–0xBD7B19`) and proceeds only when eight are
-returned. It reads a payload using the WORD at buffer `+4`, then passes that
-same header buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
+returned. If a header read returns any other count, including zero, it
+branches directly to the shared epilogue at `0xBD7C07`, sets `AL=1`, and
+skips the current header's length read, payload read and dispatch. Earlier
+loop iterations may already have dispatched; the caller's interpretation of
+`AL` and runtime reasons for a short read remain unknown. A complete header
+with a zero payload length is a different case. On an eight-byte read, it
+reads a payload using the WORD at buffer `+4`, then passes that same header
+buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
 destination from the cursor at reader `+4`, then advances that cursor and
 decrements the count at `+0`; the read can loop for remaining bytes. The
