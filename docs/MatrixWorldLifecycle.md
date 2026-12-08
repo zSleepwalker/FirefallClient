@@ -511,6 +511,12 @@ must not be treated as proof of the pinned client's complete caller set.
   `A8` = factory, `+4 = 1`, object at `+0x10`); destroy slots (e.g. `0x2F1540`) pop the `A8` head.
   `dword_1E4B0A4` has exactly one code reference (the create walker); `dword_1E4B0A8` is referenced
   by 80 functions, each with exactly two references (create/destroy slots) plus the teardown walker.
+- **Walk gates.** IDA and pinned bytes at `0x12C3A80–0x12C3AE8` show that a nonzero
+  `byte_1E4B096` calls a diagnostic but does not skip the walk if it returns.
+  `dword_1E00510` gates a prior call to `0x12CC110`, not the list loop itself.
+  The loop reads each next pointer after its optional callback, so intervening
+  callback effects can alter traversal. It does not prove a particular node is
+  reached, its slot runs, or the instance cell is populated before publication.
   No code reads factory `+0x10` by a static address: raw scans find the immediates `0x1E00460`/
   `0x1E00470` only in the static init (`0xE4F630`) and accessor `0xE4E630` (no callers, no jump).
 - **Observed (class list).** 43 create slots with a resolvable constructor store these vtables
