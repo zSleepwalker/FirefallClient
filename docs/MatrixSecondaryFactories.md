@@ -666,6 +666,14 @@ values below `0x10` besides 2 take a diagnostic first
 (`0xBEDBAC–0xBEDC20`). A separate handle diagnostic can also precede
 the state check. All continuation claims assume intervening calls return;
 live queue values and completion delivery remain unknown.
+`0xBED590` checks receiver `+0x44` and byte `+0x80`, taking diagnostic
+paths for values other than `-1` and zero respectively; if those calls
+return, both paths converge on a call to `0x12CE310` with receiver `+8`
+and argument `1`, after setting `+0x80` to 1 (`0xBED593–0xBED5E8`).
+The file-image vtable at VA `0x1C73D78` selects `0xBED590` at slot
+`+0x1C` and `0xBEDAA0` at slot `+0x14` (raw slot addresses `0x1872994`
+and `0x187298C`). This is a candidate producer/pump association; live
+vptr selection, publication and consumption of the token remain unknown.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
