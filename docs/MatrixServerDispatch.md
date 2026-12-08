@@ -697,8 +697,14 @@ to the `AL=1` epilogue without dispatching that record
 (`0xBD7B44–0xBD7B5E`, `0xBD7C07–0xBD7C0F`). On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
 destination from the cursor at reader `+4`, then advances that cursor and
-decrements the count at `+0`; the read can loop for remaining bytes. The
-owner's constructor initializes its reader pointer at `+0x10` to zero;
+decrements the count at `+0`; the read can loop for remaining bytes.
+After a complete payload read, `0xBD7B00` forms a 64-bit sum from underlying
+reader `+8/+0xC`, adding `+0x50/+0x54` only when `+0x58` is nonzero.
+Null or unsupported readers use all ones. It stores the low DWORD at owner
+`+0x74` only when the high DWORD equals its sign extension; otherwise it
+stores `-1` (`0xBD7B64–0xBD7BCA`). A subsequent null-worker diagnostic may
+clobber registers before the dispatcher call; the `+0x74` store precedes it.
+The owner's constructor initializes its reader pointer at `+0x10` to zero;
 this trace does not identify its later source or the buffer producer. Header
 byte `+6` is supplied by the read, not assembled by a visible direct store
 in this caller; its ultimate source and any indirect effects remain unknown.
