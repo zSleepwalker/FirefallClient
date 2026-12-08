@@ -23,6 +23,14 @@ pass the immediate status gate; negative values and values greater than 1
 reach cleanup and an AL=0 return. Passing the gate is not itself success:
 the following output-availability test decides whether to iterate or reach
 the success epilogue, assuming intervening calls return normally.
+Specifically, each iteration initializes a local DWORD to `0x4000` before
+the inflate call. At `0x131739C–0x13173A9`, the caller subtracts that DWORD
+from `0x4000`; if the difference is nonzero, it passes the difference and
+local buffer to output slot `+0x18`, then reloads the DWORD. The subsequent
+zero test at `0x13173C0–0x13173C2` loops on zero and otherwise reaches the
+success cleanup. Thus the caller does not directly use accepted status 0
+versus 1 to choose that branch. The output call's effects and the local
+DWORD's precise contract remain unknown.
 
 Flag `0x08` influences the original parser's runtime allocation path after the descriptors have been read; this offline parser retains the flag but does not emulate that runtime state.
 
