@@ -616,6 +616,11 @@ after dispatch. It atomically decrements that pointer's DWORD at `+8`; when
 the old count is one, it calls that object's vtable slot `+8` with argument
 `1`. These are numeric routing facts only; no message semantics are inferred
 from the tag byte.
+For the file-image `tfGameSocketHandler` context vtable at VA `0x1C6D624`,
+slot `+4` selects raw `0x7FDBE0`. That function calls an indirect diagnostic
+with fixed arguments and returns without explicitly reading or writing its
+message-pointer-reference argument. This is a bounded direct-code observation;
+the diagnostic's effects and runtime vtable selection are not established.
 
 On the conditional ReplayReader active-callback and fan-out path, these
 numeric tags can be carried into a new recipient header: tag 2 supplies
