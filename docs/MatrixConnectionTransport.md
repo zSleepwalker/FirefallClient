@@ -380,6 +380,17 @@ container `+0xA4` and invokes GameSocket slot `+8` (`0xBCFDF0`), which
 stores Network at socket `+8`. The connection handler is separately at
 socket `+0x10C`.
 
+Registration holds the critical section at Network `+0x6C` while appending,
+but releases it at `0xBBD7FB` before the slot `+8` call at `0xBBD807`.
+Separately, `0xBBDDB0` acquires that same critical section and, on its
+nonzero-argument path, walks nonempty container `+0xA4` and calls each
+entry's slot `+0x10` (`0xBBDDDD–0xBBDE6C`). File-image GameSocket slots
+`+8` and `+0x10` select raw `0xBCFDF0` and `0xBD4BC0`, respectively.
+This ordering permits a potential observation between lock release and the
+backpointer call if the paths can interleave and no outer serialization
+prevents it. Live vtables, interleaving, and whether maintenance needs
+socket `+8` are not established; no runtime defect is demonstrated.
+
 Network initialization `0xBBD110` creates a completion port at call
 `0xBBD2E1`, stores its handle at Network `+0xDC`, and starts the embedded
 PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
