@@ -666,8 +666,13 @@ length view reaches `0x356F80`'s eight-byte availability check first; its
 slot `+8` resolves in the file image to raw `0x3570F0`, which calls the
 `MSVCR120!_CxxThrowException` import through thunk `0x159E27A` and has an
 `INT3` after it. Thus the zero-length parser result is conditional on
-getting past that earlier short-read path and the compact-type gate; exception
-handling and continuation are unobserved. On an eight-byte read, the caller
+getting past that earlier short-read path and the compact-type gate. Static
+C++ metadata for `0xBD6B40` places the read call in try state 2; its single
+typed handler covers states 2–5 and matches the thrown type descriptor
+`sl::serialize::unpack_exception` at VA `0x1E033E4`. The catch funclet at
+raw `0xBD6D9C` returns the continuation VA for raw `0xBD6D6B`, after queue
+insertion. This supports a catch-and-cleanup path for that throw, not observed
+exception delivery or behavior for other exceptions. On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
 buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
