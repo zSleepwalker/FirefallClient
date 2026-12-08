@@ -474,6 +474,14 @@ Runtime registration, instance contents and vptr are unobserved. See
 `CrashHandler.md` for the pinned-client trace. The earlier claims below
 must not be treated as proof of the pinned client's complete caller set.
 
+At `0x10D8A6D–0x10D8AC6`, the checks of bytes `+4` and `+5` each either
+skip an indirect diagnostic or continue after it returns; neither branch
+directly skips the later argument test at `0x10D8C56`. The observed call at
+`0x30704E–0x30705A` passes a stack-local address as that argument. If the
+intervening calls return normally and preserve the calling convention, that
+call proceeds past the non-null argument test toward slot-zero dispatch;
+the instance and indirect-call effects are still unobserved.
+
 - **Observed (addressing).** The constructor function starts at raw `0xE4DFA0`
   (size `0x15E`) and stores vtable VA `0x1C77C2C` at raw `0xE4DFDE`
   (`C7 07 2C 7C C7 01`). It zero/initialises
