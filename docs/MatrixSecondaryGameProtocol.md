@@ -230,8 +230,10 @@ verification. A subsequent bounded callback-route check is documented in
   native channel label from byte `+0x10`, lowercases it, and passes the
   `+0x0C` string as notification text, `+0x08` as author, the QWORD at `+0`
   as author ID, and byte `+0x11` as display flags to `0x6E3460`. That helper
-  applies the channel gates documented in the chat-display section, emits
-  runtime event `335` through `uiManager`, and writes the chat file log. Its
+  applies the channel gates documented in the chat-display section and can
+  emit event `335` through `uiManager` and write the chat file log. The
+  zero-byte path calls `0x6F4540` and skips `0x6E3460` when it returns null
+  (`0x6E265E–0x6E2678`). Its
   byte-keyed payload properties are independently identified there; byte
   `+0x11` contributes the five documented low-byte flags. The `+0x12` byte is
   not used by this zero-byte branch.

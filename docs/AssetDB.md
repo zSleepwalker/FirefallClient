@@ -328,6 +328,10 @@ nonzero or `this+8` otherwise (`0x1318FE5–0x1318FF4`). It reads the chosen
 count and node strings, then forms and tests path candidates. Other branches,
 including the leading `!` path and an extension-dependent path, can bypass
 this list selection.
+Null and empty path arguments also bypass scanning and list selection
+(`0x1318CFC–0x1318D07`), reaching `0x1318BB0` with a local three-DWORD
+value initialized to `{0, 0, 1}` (`0x1318CD7–0x1318CF2`,
+`0x131923F–0x1319248`). The resulting status semantics remain unknown.
 
 On the matching selector path, `0x1321138–0x1321156` copies eight bytes
 from the second component, terminates the copy, calls the file-image
