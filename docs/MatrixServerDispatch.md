@@ -607,15 +607,19 @@ consumer at `0xBD62F0` drains that same `this+0xB4` queue and stages records
 in a second queue at `this+0xC8`; the staging call at `0xBD661B` and callback
 dispatch at `0xBD66F2–0xBD6710` are later instructions within the worker,
 not separate consumer entry points. It reads the stored context from `this+0x20`
-and dispatches through its vtable slots `+4` or `+8`, selected by the record's
-byte at `+6`. The observed numeric routing is: byte `1` calls slot `+4`;
+at `0xBD66B3`; a null context branches directly to `0xBD6736`, bypassing
+both callback dispatch and the following reference-count decrement. With
+a non-null context it dispatches through its vtable slots `+4` or `+8`,
+selected by the record's byte at `+6`. The observed numeric routing is: byte `1` calls slot `+4`;
 byte `2` calls slot `+8` with argument `1`; byte `3` calls slot `+8` with
 argument `0`; other values skip these virtual calls. The message-pointer slot
-is passed by reference, and the consumer reloads the possibly updated pointer
-after dispatch. It atomically decrements that pointer's DWORD at `+8`; when
-the old count is one, it calls that object's vtable slot `+8` with argument
-`1`. These are numeric routing facts only; no message semantics are inferred
-from the tag byte.
+is passed by reference on the callback paths, and the consumer reloads the
+possibly updated pointer after dispatch. If the pointer is non-null, it
+atomically decrements that pointer's DWORD at `+8`; when the old count is one,
+it calls that object's vtable slot `+8` with argument `1`. The null-context
+path does not establish how the object is eventually owned or released.
+These are numeric routing facts only; no message semantics are inferred from
+the tag byte.
 For the file-image `tfGameSocketHandler` context vtable at VA `0x1C6D624`,
 slot `+4` selects raw `0x7FDBE0`. That function calls an indirect diagnostic
 with fixed arguments and returns without explicitly reading or writing its
