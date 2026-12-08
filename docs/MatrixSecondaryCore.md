@@ -461,7 +461,10 @@ Body reads, with field labels deliberately limited to offsets and widths:
   text at `+0x2C`, then DWORD at `+0x30`.
 - `0x69` `SetPreloadPosition`: sixteen DWORDs at four-byte intervals from
   `+0x28` through `+0x64` (four groups of four in the reader loops).
-- `0x6A` `PlaySoundId`: raw QWORDs at `+0x28` and `+0x30`.
+- `0x6A` `PlaySoundId`: raw QWORDs at `+0x28` and `+0x30`. This is
+  distinct from the `Character::AlmostHit` case numbered `0x6A` in a
+  different selector table; see `MatrixSecondaryActions.md`. Shared numeric
+  type alone does not establish a shared receiver route.
 - `0x6B` `PlaySoundIdAtLocation`: raw QWORD at `+0x28`, then DWORDs at
   `+0x30`, `+0x34`, and `+0x38`.
 - `0x6C` `PlayDialogScriptMessage`: DWORD at `+0x28`, then a vector at

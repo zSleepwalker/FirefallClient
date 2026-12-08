@@ -245,12 +245,20 @@ body length eight bytes). Allocation failure branches at `0x81D35C` to
 `0x28`; the consequence of that abnormal path is unresolved. The field
 meaning remains unknown; the RTTI name does not prove message semantics.
 
+This is a different parser case from `PlaySoundId` in
+`MatrixSecondaryCore.md`: that separate selector table also has an entry
+numbered `0x6A`, but targets raw `0x8210DE`, requests `0x38` bytes, and
+constructs a different message with two QWORD fields. Equal selector numbers
+do not establish that the two objects or their routes are identical.
+
 #### Selector 0x6A post-parse receiver
 
 The outer handler switch maps selector `0x6A` through VA `0xC1D3DE` / raw
 `0x81C7DE`, then calls slot `+0x12C` at raw `0x81C7FD`. The protocol-handler
 vtable entry at raw `0x1870BEC` contains VA `0xECEAD0`, mapped to receiver raw
-`0xACDED0`.
+`0xACDED0`. Both constructors store type `0x6A`, but reaching this dispatcher
+with either object and this particular receiver remains conditional on the
+callback route and receiver identity.
 
 The receiver first requires the global object at VA `0x1DFFFE8` to have a
 nonzero pointer at `+0x28`. It treats the QWORD at message `+0x30` as a lookup
@@ -269,10 +277,10 @@ low-byte clearing, lookup, conditional virtual call, and final helper
 arguments from message `+0x28/+0x2C` with constant `12`. This is static
 cross-checking; the helper and record semantics remain unresolved.
 
-The parser requests `0x30` bytes and reads a QWORD at `+0x28`. The receiver's
-lookup key is a QWORD at `+0x30`, entirely beyond the requested extent. This
-is a static extent mismatch and does not establish actual runtime capacity or
-impact.
+The `AlmostHit` parser requests `0x30` bytes and reads a QWORD at `+0x28`.
+If that object reaches this receiver, its lookup key at `+0x30` is entirely
+beyond the requested extent. This conditional static extent mismatch does not
+establish routing, actual runtime capacity, or impact.
 
 ### Selector 0x6B: `DealtHit`
 
