@@ -338,6 +338,12 @@ call site, the output points to `[ebp-0x8CC]`; `0x1318FF0–0x1318FFE`
 selects the list using `AL` and overwrites that local with the selected
 count before reading the parsed value. This does not establish how other
 callers use the output or what the number means.
+After the optional leading `$` or `@`, the eight-byte copy spans relative
+positions `+9..+16`. The match checks equality only for `+9..+13`; it has
+no character-value comparisons for `+14..+16`, though the preceding
+minimum-length test requires those positions to be non-NUL
+(`0x13210E9–0x132114D`). These bytes still reach the imported `atoi` call;
+their interpretation and live input values remain unknown.
 
 For the extension-dependent branch, raw `0x1318D36–0x1318D61` scans backward
 for `\`, `/`, `:`, or `.`. At `0x1318E66–0x1318E7B` the selected character
