@@ -316,7 +316,12 @@ the append. After a separate end-versus-baseline check, `0xBD4822–0xBD4840`
 subtracts socket DWORD `+0xD84` from the indirect call's returned DWORD with
 32-bit wraparound. It skips the append unless that unsigned difference is
 strictly greater than `10 * N`. Counter units, the indirect target's live
-identity, and actual elapsed time remain unobserved.
+identity, and actual elapsed time remain unobserved. The file-image IAT slot
+VA `0x1AC4D24` names `WINMM.dll!timeGetTime`, whose documented units are
+milliseconds; on the append path the sampled DWORD is stored at `+0xD84`
+at `0xBD4887`. If the live slot retains that import and the stored value is
+a comparable earlier sample, the threshold is `10 * N` milliseconds; the
+live binding and provenance of the stored value are not established.
 
 Socket send `0xBD2980` uses `sendto` (legacy ordinal20) or `send`
 (ordinal19) according to byte `+0x259`, with the handle at `+0x118`.
