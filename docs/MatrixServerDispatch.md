@@ -822,6 +822,14 @@ DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
 the caller invokes `0xBD5F50` and returns true
 (`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
 indirect effects, data contents and actual seek outcomes remain unknown.
+More precisely, treat the argument `X`, outer `+0x28` as `D`, and outer
+`+0x58` as `N` as unsigned DWORDs. If `D` or `N` is zero, the index is
+zero. Otherwise it is the smaller of `N-1` and `(X-min(X,D))/D` using
+unsigned integer division (`0xBD7C65–0xBD7C8C`). Thus `N=1` gives zero;
+for `N>1`, the index reaches its cap when `X` reaches `N*D`, provided
+that mathematical threshold fits in a DWORD. The later multiplication
+and address arithmetic retain their low 32 bits. These calculations do not
+establish field units, table validity or successful reads.
 If the initial seek result fails its sign-extension/sentinel checks, or
 the four-byte read returns anything other than four, the caller logs and
 returns false without invoking `0x129F4C0` or `0xBD5F50`
