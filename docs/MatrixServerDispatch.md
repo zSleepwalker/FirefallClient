@@ -704,6 +704,14 @@ contains VA `0xFD8700`, selecting `0xBD7B00`. A separate wrapper invokes
 slot `+4` at `0xBD6130–0xBD6135`; that is not evidence of a slot `+8`
 caller. The latter's stack-argument source and external return handling
 remain unresolved.
+Another worker invokes slot `+8` at `0xBD64E5` when its `+0xB0` byte is zero,
+passing the low DWORD returned by unsigned division of
+`[worker+0x44]:[worker+0x40]` by 1000 (`0xBD64BC–0xBD64E5`).
+On one construction path the worker is supplied a `0xBDFBC0` wrapper whose
+file-image vtable slot `+8` selects `0xBDFDA0`, not `0xBD7B00`
+(`0x382662–0x3826B5`, `0xBD6099–0xBD609C`). This conditional path does
+not identify a DefaultReplayReader slot-`+8` caller; live vptr selection and
+other callers remain unknown.
 
 The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
 assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
