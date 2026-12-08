@@ -332,6 +332,11 @@ Null and empty path arguments also bypass scanning and list selection
 (`0x1318CFC–0x1318D07`), reaching `0x1318BB0` with a local three-DWORD
 value initialized to `{0, 0, 1}` (`0x1318CD7–0x1318CF2`,
 `0x131923F–0x1319248`). The resulting status semantics remain unknown.
+The caller at `0xED928F–0xED92B4` substitutes VA `0x1C5EA68` when its
+`+0xC` member is null; the pinned file image at raw `0x185D668` begins with
+a NUL byte, so an unchanged fallback takes that empty-path branch. A nonnull
+member pointing to an empty string also takes it. Runtime contents and
+member semantics remain unknown.
 For a nonempty path, the NUL-terminated scan computes a length excluding
 the terminator; lengths unsigned greater than `0x200` take a separate
 early helper/finalization path, while exactly `0x200` passes this check

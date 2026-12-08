@@ -94,14 +94,18 @@ comparison is a separate check, not an end-to-end conversion audit.
 
 For the F64-to-U64 path, raw `0x159DFFB` calls the FP-state helper before
 returning the invalid sentinel on normal continuation. That helper reads
-the x87 control word and conditionally loads `0x133F`, then calls the import
+the x87 control word and, on its load path, loads `0x133F` and calls the import
 statically identified as `MSVCR120!_except1` (IAT VA `0x1AC46A4`) and
 executes `fstp st(0)` (`0x159E00D–0x159E04D`). There is no explicit control
 word reload in the inspected wrapper; the imported routine's runtime effects,
 exception disposition and eventual FP state are not established. The
 F64-to-U64 invalid branch sets `edx=8` at `0x159DFFB`, so its invocation
 specifically takes the unconditional `fldcw` path at `0x159E025`; this does
-not establish what `_except1` subsequently does. The lower bound `-2^63`
+not establish what `_except1` subsequently does. For other EDX values, the
+helper tests the saved control-word low byte against the byte at
+`VA 0x1B3F04F + EDX` and returns before `fldcw` and `_except1` if the test
+is nonzero (`0x159E018–0x159E025`). Other callers and selector validity
+remain unverified. The lower bound `-2^63`
 itself does not take the finite range-invalid branch, whereas `2^64` does
 (`0x159E161–0x159E173`). The small-nonzero magnitude branch at
 `0x159E0ED–0x159E11D` is based on absolute
