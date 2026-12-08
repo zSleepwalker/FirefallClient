@@ -1103,6 +1103,12 @@ after a non-null child is parsed, signed depth below 10 recurses with depth
 plus one, while depth 10 or higher logs instead and still decrements the
 child's count (`0x7FDCD1–0x7FDD21`). These checks do not prove termination
 for malformed records or establish the indirect reader's bounds behavior.
+When the initial cursor equals the endpoint, or the loop later reaches that
+equality, `0x7FDD30–0x7FDD44` copies the DWORD reached through global slot
+VA `0x1E608FC` at `+0x3C` into context `+0xC8` and returns; this path does
+not rejoin the later fan-out gate at `0x7FDD5E`. The parser receives the
+address of the cursor local, so its value after the call is not necessarily
+the initial cursor, even when the child result is null.
 At `0x7FDCC0–0x7FDCCC`, the nested caller passes the address of context
 `+0x0C` to `0xBCA850`. When header bit `0x20` is clear, the parser's optional
 callback branch reads the function pointer at that address `+4`
