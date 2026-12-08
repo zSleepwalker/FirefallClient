@@ -58,7 +58,12 @@ statically identified as `MSVCR120!_except1` (IAT VA `0x1AC46A4`) and
 executes `fstp st(0)` (`0x159E00D–0x159E04D`). There is no explicit control
 word reload in the inspected wrapper; the imported routine's runtime effects,
 exception disposition and eventual FP state are not established. The
-small-nonzero magnitude branch at `0x159E0ED–0x159E11D` is based on absolute
+F64-to-U64 invalid branch sets `edx=8` at `0x159DFFB`, so its invocation
+specifically takes the unconditional `fldcw` path at `0x159E025`; this does
+not establish what `_except1` subsequently does. The lower bound `-2^63`
+itself does not take the finite range-invalid branch, whereas `2^64` does
+(`0x159E161–0x159E173`). The small-nonzero magnitude branch at
+`0x159E0ED–0x159E11D` is based on absolute
 magnitude, not sign alone.
 
 `SdbRuntimeTableLayout.HasIdenticalStorageLayout` models the direct comparison at raw `0x1310600`, called from the row mapper at `0x1311CDB`. It compares table hash (+4), row stride (+8), field count (+20), and each 20-byte field descriptor's name hash (+4), value offset (+12), and type ID (+16), in order. It deliberately **does not compare** the table null-bitmap offset (+12) or a field's null-bit index (+8), even though the row mapper later reads those values. This is an observed fast-path decision, not a general-purpose schema equality test. In the matching catalog row-converter sequence at raw `0x1311C0D`–`0x1311C61`, a zero row count skips the range check; otherwise the code computes `rowStride * rowCount` as a 32-bit low product, adds `rowOffset` in 32 bits, compares the unsigned sum with `blockLength`, and rejects a zero stride. No overflow check is visible within this bounded sequence. This is based on the coordinator's read-only inspection of the pinned sample, whose pre- and post-inspection hashes matched; it does not establish that the wider native path has no other checks. Managed `ParseBlock` validates every nonempty table using `ulong` arithmetic before exposing descriptors, a stronger offline safeguard rather than exact native-equivalence.
