@@ -636,6 +636,11 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   sample-backed CompanionTools model and checks cover the field offset,
   length check, conversion, and representative positive/zero/negative cases.
   A length mismatch is logged but does not guard the subsequent read.
+- On normal return, this conversion yields a nonzero result. If the callback
+  reaches dispatch with context `+0x14` zero, the nonzero-result path sets
+  response kind `+8` to 4 only when it is still zero (`0xBC2767–0xBC277D`);
+  an existing nonzero kind is preserved. Thus this branch does not itself
+  establish a kind-2 producer or a runtime timeout outcome.
 
 # Round 43: ClientApi secure-failure diagnostics
 
