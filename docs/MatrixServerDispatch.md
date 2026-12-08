@@ -799,6 +799,14 @@ values at inner `+0xA8` and `+0xAC`, clears `+0xB1`, and sets `+0xB0`
 (`0xBD5F75–0xBD5FB4`). The preceding pushed `ECX` value is not read by
 this helper; live object identity, state effects in callees and meanings
 of these fields remain unknown.
+In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
+enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
+captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
+captured byte is nonzero it calls `0xBD69C0` with the copied `+0xA8` and
+`+0xAC` values, then clears its local incoming argument; it rechecks
+`+0xB0` for another iteration (`0xBD64A2–0xBD64C9`). The initial and
+loop rechecks are outside that lock, and indirect effects, concurrent
+updates and runtime scheduling are not established by this static trace.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
