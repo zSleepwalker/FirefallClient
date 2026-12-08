@@ -88,6 +88,13 @@
 **Observed**
 - `0x1318080` (add AssetDB path, list head this+16, count this+20) has one caller: wrapper `0x38D2B0`, called 4x from `0x38B310`. `0x1318300` (remove from this+16 list) is called from `0x38B310` (loop at 0x38B3DC). `0x1317F80` (remove from this+8 list) is also called from `0x38B310` (0x38B38C).
 - `0x1317D00` (add ordinary, this+8) has one caller, wrapper `0xE56BD0`, called from `0xE52370` and `0x10D8A40`. Strings there: "localassets", "Engine", "system".
+- In `0x10D8A40`, raw `0x10D8B32–0x10D8B42` passes the literal `system`
+  (VA `0x1C03574`, file offset `0x1802174`) to the ordinary-list wrapper.
+  Later, `0x10D8B9E–0x10D8BDA` passes a nonempty argument-object `+0x18`
+  string, or the literal `localassets` otherwise, to `0x1317970`. That helper
+  operates on the manager's separate string at `+4`, not its `+0` search root;
+  it does not establish a configuration-derived ordinary-list entry. The
+  earlier add's normalized result and runtime manager state remain unknown.
 - The removal calls above are not an exhaustive direct-call inventory.
   Wrapper `0x38D2E0` unconditionally calls AssetDB remover `0x1318300` at
   `0x38D2ED` with its argument and manager VA `0x1DFFF5C`; a direct `E8`
