@@ -341,6 +341,18 @@ and conditionally store results at an address derived from that
 not identify the live indirect targets, establish a file open or format,
 or demonstrate allocation failure at runtime.
 
+More precisely, if the low byte of `arg_0` is nonzero, the code calls slot
+`+0x44` through global VA `0x1DFE970` and calls slot `+0x20` on the returned
+receiver with `&arg_0`, the saved helper result and zero. If the low 24 bits
+of `arg_0` after that call are not `0xFFFFFF`, it stores the full value at
+`[EDI-0x50]` and calls slot `+0x1C` on a newly obtained receiver
+(`0xED8E74–0xED8EC2`). Independently, the following field test calls slot
+`+0x18` when the low 24 bits at `[EDI-0x50]` equal `0xFFFFFF`, and stores
+the DWORD read from the returned pointer there (`0xED8EC5–0xED8EF5`).
+Indirect side effects can affect the latter test; the three accessor calls
+are not proven to return the same receiver. IDA instructions and matching
+sample bytes support these conditions, not their live outcomes.
+
 Before those indirect calls, `0xED8DE5–0xED8DF6` selects either the
 nonzero pointer read from the text-wrapper result or a constant fallback,
 passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
