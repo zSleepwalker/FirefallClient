@@ -725,7 +725,11 @@ Runtime API behavior and notification ordering are not observed.
 - A pinned-image trace ties `+0x1C` to the WinHTTP callback-context pointer;
   its presence does not by itself prove request completion or success. The
   route pump calls `0xBC2B30`, whose response-completion path contains a
-  guarded indirect interface call at `0xBC37FC`.
+  guarded indirect interface call at `0xBC37FC`. On that path `0xBC3331`
+  addresses context `+0x18`, and `0xBC37FA` passes the response pointer from
+  that slot to the acquired interface. The unresolved indirect target may
+  access the response; the worker's direct kind stores initialize it to 0
+  and set it to 4 on the traced setup-failure branch, not 2.
 - `ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling` projects
   the presence and zero-handle gate only; it does not infer a successful
   request or callback delivery.
