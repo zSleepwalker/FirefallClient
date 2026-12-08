@@ -100,6 +100,12 @@ Detailed ClientApi rounds moved here from [Handoff.md](Handoff.md) to keep the c
   fields, in that order, if the intervening calls return
   (`0x326A56–0x326ADE`). Whether the selected node aliases the candidate,
   shares its referents, or is affected indirectly by cleanup remains unknown.
+  At this caller, `0xBC7440` obtains the candidate from `0xBC7B70` and
+  supplies its `+0x10` address as the key. `0xBC7B70` calls `0x31E260`,
+  whose allocator request is `0x18` bytes; after a zero result it calls an
+  indirect target and then continues to writes if that call returns
+  (`0x31E260–0x31E293`). The request alone does not establish a successful
+  allocation, distinctness from an existing node, or the failure outcome.
 
 Round 20 Ghidra evidence: lookup-function mapping
 `ev_85c21e6771e7a10a12647eed40898275c5f31f3db13cc42ac6f58eaccff7db47`
