@@ -94,6 +94,12 @@ check was identified in this bounded path; converted field values, loaded
 row contents, and any ordering imposed by an upstream producer remain
 unverified.
 
+The upstream decoded-block parser compares a table offset against the prior
+offset at `0x1310D4E–0x1310D51`; a lower offset calls a helper before control
+continues if that call returns. This compares table offsets, not row keys at
+`+0x18`, and does not establish a sorted localization table. The precise
+runtime source of the bound holder remains unverified.
+
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
 - User agent `firefall/%s (%s)` has one xref: `0xCBCA50` (Awesomium WebCore init), formatted with `prod-1962` (string at VA 0x1C15EAC) and `byte_1E4AC90`. Only the embedded browser is proven to use it.
