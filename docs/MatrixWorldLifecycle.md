@@ -504,7 +504,10 @@ directly skips the later argument test at `0x10D8C56`. The observed call at
 `0x30704E–0x30705A` passes a stack-local address as that argument. If the
 intervening calls return normally and preserve the calling convention, that
 call proceeds past the non-null argument test toward slot-zero dispatch;
-the instance and indirect-call effects are still unobserved.
+the instance and indirect-call effects are still unobserved. A null argument
+instead reaches the separate slot-`+0x3C` accessor and its returned object's
+slot-`+8` call at `0x10D8DD3–0x10D8DFC`. On the non-null path, zero AL
+from slot zero exits before the later setup (`0x10D8C7F–0x10D8C83`).
 
 - **Observed (addressing).** The constructor function starts at raw `0xE4DFA0`
   (size `0x15E`) and stores vtable VA `0x1C77C2C` at raw `0xE4DFDE`
