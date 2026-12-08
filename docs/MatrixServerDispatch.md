@@ -617,6 +617,16 @@ the old count is one, it calls that object's vtable slot `+8` with argument
 `1`. These are numeric routing facts only; no message semantics are inferred
 from the tag byte.
 
+For one concrete secondary route, selector `0x53` in route 2 reaches
+`0x81EF1C`, which requests `0x40` bytes and, on non-null allocation, calls
+constructor `0xADBAA0`. Its base helper writes 1 to object `+8` at
+`0xB0767A`; the derived constructor returns the object pointer. After body
+reader `0x83AD90` returns, the case restores that pointer to EAX at
+`0x81EF58`. On the registered ReplayReader path, the parser's normal return
+preserves EAX and the non-null pointer enters the queued record. This proves
+an initial value on this selected path, not its value after all callees or a
+general transfer/ownership policy for other message types.
+
 On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
 input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
 header `+4` supplies the payload length, while header byte `+6` is a distinct
