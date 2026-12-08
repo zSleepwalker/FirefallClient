@@ -474,6 +474,14 @@ two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
 (`0xBD6E95–0xBD6EAD`). It does not directly store state `+0x14` in its
 body; allocator and intervening effects are not characterized. Thus the
 contents of the full 24-byte candidate write source remain unobserved.
+On the `0x493880` call path, if owner byte `+0x918` is nonzero, the
+caller loads owner `+0x930/+0x934` as two arguments and calls `0x7FE360`
+with owner `+0x910` as receiver (`0x49388C–0x4938D7`). If the state is
+newly constructed along the representative route, those two arguments
+reach state `+8/+0xC`; the pair copied to state `+0x18/+0x1C` instead
+comes from the receiver's `+0xC/+0x10`
+(`0x7FE561–0x7FE56F`, `0x7FE217–0x7FE227`, `0xBD6E38–0xBD6E52`).
+Existing-state reuse, intervening calls and live values remain unknown.
 The `context+8` route to `0x81BB90` remains separate; its concrete
 `tfGameProtocolHandler` recipient and selector-`0x53` slot mapping below do
 not identify the fan-out recipient type or message namespace.
