@@ -104,6 +104,14 @@ the database's flat/raw code addresses are not treated as PE VAs.
   LookingGlass initialization reaches that helper at `0x65A903` and checks
   its return. The global pointer cell is zero in the file image; its live
   value and the scene receiver remain unobserved.
+- The factory node at VA `0x1E00050` has this cell at `+0x10`. On its
+  conditional create path, slot `+4` calls raw `0x311970`, which allocates
+  `0x218` bytes and writes the constructed pointer, or zero on allocation
+  failure, to that cell at `0x3119FC`. Constructor `0x1026F70` installs
+  vtable VA `0x1C7B240`; its RTTI names `fx::ParticleManager`. Thus the
+  publication targets that object's `+0xF8` only if this constructed instance
+  remains in the cell. Factory execution, intervening writes and live identity
+  remain unknown.
 
 **Fingerprint checks**
 

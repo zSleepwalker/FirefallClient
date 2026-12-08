@@ -160,6 +160,11 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - Later, the downloader opens its composed master `hotfix.ini` in `"wt"` mode; a null open takes cleanup before the level loop. For each level, a failed route logs and advances without an include line. A successful route writes an include line with `fputs`; a negative result records failure but does not stop the loop. After an unchecked `fclose`, a recorded write failure takes cleanup before reload. Otherwise the downloader calls `0x412200` and `0x412140` and continues to the `[Hotfix] Download-Path` lookup without checking the latter's return. A parse failure in that reload therefore does not itself abort the downloader, although later gates still apply. These are normal-return paths, not observed file or download outcomes.
 - The initial contents of the indirect-call cell at VA `0x1C15EA0` point to raw thunk `0x12C2BC0`, which forwards to formatted-assert helper `0x12C38E0`. At the hotfix call site the supplied string pointers both point to empty strings and the line argument is `0x119`. With that initial target installed, the helper selects the `assert(%s) failed at: %s:%d` format, flushes streams, and calls the exception helper; it has a normal return path if its callees return. The cell's runtime value and non-normal outcomes remain unknown.
 - 0x388330 builds `<this+12 root>\<%u level>\<name>` and a URL-or-path. It tests for the `http://` prefix on the string at `this[9]+36`. It then calls 0x388BD0 (which logs "unable to init http", "Bad md5sum: expected %s for %s") or 0x388800.
+- The nested-path test is a case-sensitive seven-byte `strncmp` against
+  `http://` (`0x388473–0x388490`), and its boolean selects those handlers
+  at `0x38863F–0x38867E` when the dispatch is reached. A nested path starting
+  with `https://` or `HTTP://` therefore takes the non-HTTP branch; this does
+  not establish the final composed argument or effective runtime path.
 - 0x3878F0 is the post-download step: it logs "Hotfix OnPostDownload()", copies binaries into `bin\`, renames the prior destination, and reports copy failures.
 
 ### Coordinator Ghidra cross-check
