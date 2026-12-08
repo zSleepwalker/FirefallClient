@@ -490,14 +490,14 @@ contents or key ordering.
 ## Interpreted
 - Request byte `+0x60` controls whether the refresh/bypass-cache flag is
   passed to the handle-opening API. Its request-reset default is disabled.
-  This establishes only the flag argument, not effective cache behavior or
-  which callers later enable the byte.
+  The retry path can later set it to 1 (Round 35). This establishes only the
+  flag argument, not effective cache behavior.
 - The null HTTP-version argument delegates version selection to WinHTTP; it
   does not establish an explicit HTTP-version policy in the client.
 
 ## Unresolved
-- Writer provenance for request byte `+0x60` beyond reset has not yet been
-  located. No caller behavior is inferred from this field alone.
+- Other writers and the byte's value at a particular later request-opening
+  call remain unresolved.
 
 # Round 32: ClientApi route-worker timeout
 
@@ -651,6 +651,12 @@ wait's outcome, and indirect callers remain unresolved.
   initializes `+0x3D` to 2 as the high byte of word `0x0205` at `+0x3C`,
   while the low byte 5 remains the WinHTTP automatic-redirect limit; reset
   clears `+0x3E` and `+0x60`.
+- The store at `0xBC35AF` precedes handoff of the same request pointer at
+  `0xBC3612`. If that request later reaches the flag construction with
+  `+0x60` still nonzero, `0xBC2CE3–0xBC2CE9` includes `0x100` in its
+  `WinHttpOpenRequest` flags. The default first accepted retry has incremented
+  count 1 below limit 2, assuming those fields are unchanged when compared;
+  intervening writers, queue scheduling and actual reopening are unknown.
 - After the count increments, the worker computes `2^count` seconds using
   `__libm_sse2_powf`, clamps to 120 seconds, adds the result to `_time64()`,
   and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. Conversion

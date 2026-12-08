@@ -318,6 +318,15 @@ count and node strings, then forms and tests path candidates. Other branches,
 including the leading `!` path and an extension-dependent path, can bypass
 this list selection.
 
+For the extension-dependent branch, raw `0x1318D36–0x1318D61` scans backward
+for `\`, `/`, `:`, or `.`. At `0x1318E66–0x1318E7B` the selected character
+must be a dot beyond the first input character, and the byte at `[ebp+0x18]`
+must be zero; a nonzero byte instead branches to `0x1318F04`. On the zero
+path, when the relevant output and vector pointers are nonzero, an indirect
+call through file-image IAT VA `0x1AC48A8` compares a vector entry with the
+dot suffix at `0x1318EA8`. The argument's meaning, pointer validity, loaded
+target and later runtime outcomes remain unknown.
+
 On the inspected candidate-test path, `0x1319165` calls `0x12B78F0` with
 the constructed path. That helper's `_wstat64i32` result and `0x4000` bit
 gate are described in Round 10. A true return accepts the candidate; a
