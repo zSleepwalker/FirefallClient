@@ -327,6 +327,20 @@ passing index 1 takes a separate call to `0xED8D60`; other passing indices
 take the result-copy path. No-match initialization, indirect callees and
 downstream opening are not established by this trace.
 
+For the index-1 callee, a separate read-only check of the active sample
+(SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+shows `0xED8D60` requesting `0x1C` bytes and initializing fields including
+the file-image vptr VA `0x1C799F4` and WORD `+0x18 = 1` when allocation
+is non-null (`0xED8D8D–0xED8DD1`). The null branch continues with a zero
+object pointer; after intervening calls, the routine passes the derived
+address `object+8` to `0xEDA860` and reads `object+0xC`
+(`0xED8E48–0xED8E78`). Further paths call indirect slots `+0x20`,
+`+0x1C`, or `+0x18` on a receiver obtained through global VA `0x1DFE970`
+and conditionally store results at an address derived from that
+`object+0xC` field (`0xED8E7D–0xED8EF5`). These static observations do
+not identify the live indirect targets, establish a file open or format,
+or demonstrate allocation failure at runtime.
+
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
 `0x393B30`. For each of its first two differing fields the helper releases

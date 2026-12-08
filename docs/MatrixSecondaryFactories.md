@@ -608,6 +608,14 @@ passing derived entries to `0x12CDA60` (`0x12CE16A–0x12CE1F3`).
 The caller ignores the refill return and retries its pop. Allocation,
 diagnostic and push-helper effects, divisor values and live outcomes are
 unknown.
+`0x12CDA60` tests its node argument and calls a diagnostic for zero. If
+the diagnostic returns, the common path reads the receiver's first two
+DWORDs, stores the sampled low DWORD through the node pointer and
+attempts a `lock cmpxchg8b` on the receiver, retrying on a mismatch
+(`0x12CDA69–0x12CDACB`). Thus a zero allocator result passed by the
+refill path can reach an attempted store to address zero, conditional on
+the preceding calls returning and the earlier receiver reads completing.
+No actual fault or runtime reachability is established.
 `0xBEC830` compares core `+0x54` with zero and takes a diagnostic path
 for a nonzero value, not an immediate return (`0xBEC880–0xBEC89A`).
 On reaching its common setup continuation it writes `1` to `+0x54`; a
