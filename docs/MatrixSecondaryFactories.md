@@ -506,6 +506,12 @@ Direct caller `0x7FF3C0` checks receiver `+0xB0` and, if non-null, passes
 it as `ECX` to `0xBD6F90` with the low result of `0x159DD10`
 (`0x7FFB57–0x7FFB7D`). This establishes a conditional receiver path but
 does not by itself prove it is the same instance registered by `0x7FE1C0`.
+After the index loop exits, `0xBD6F90` takes a fresh snapshot of vector
+begin/end and calls each recipient's slot `+0x10` with the original
+argument, without checking return values, then returns `AL=1` if all calls
+return normally (`0xBD7006–0xBD7041`). The writer file-image slot
+`+0x10` selects raw `0xBD8470`, a `ret 4` stub (slot raw `0x18726EC`);
+live dispatch and any callback effects on the vector remain unknown.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`

@@ -846,7 +846,9 @@ selection it invokes its own vtable slot `+0xC` with `(outer+0x58 - 1) *
 outer+0x28` when `+0x58` is nonzero, or zero otherwise
 (`0xBD7D53–0xBD7D86`). The `DefaultReplayReader` file-image vtable VA
 `0x1C73ABC` selects `0xBD7C20` at that slot (raw table `0x18726BC`).
-Live vptr selection and file-derived values remain unknown.
+The multiplication retains only the low 32 bits; after either slot call,
+`0xBD7D50` returns without replacing its result. Live vptr selection and
+file-derived values remain unknown.
 Separately, constructor `0xBD7EA0` initializes another object's 24-byte
 block at `+0x44` with `NSRI`, DWORD 5, and four zero DWORDs
 (`0xBD7FF0–0xBD8013`). In `0xBD8480`, if its `+0x10` handle is non-null
