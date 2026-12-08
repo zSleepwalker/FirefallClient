@@ -468,6 +468,17 @@ slot `+4` with the selected state pointer and does not test the result
 (`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
 which accepts that pointer as a 24-byte write source on a conditional path.
 This is a candidate dispatch, not evidence of live vptr selection or I/O.
+Before writer construction, `0x7FE360` initializes a stack object at
+`[ebp-0x198]` with file-image vtable VA `0x1C80CC4` and zero fields
+`+4/+8`; an output object at `[ebp-0x1B8]` stores its address at `+0x1C`.
+The output object is passed to `0x7FD4D0`, then to `0x12ED900`
+(`0x7FE3D5–0x7FE461`). The former calls `0x12EE6E0` on the output object,
+including at `0x7FD50D`. If `0x12ED900` reaches its virtual call with that
+backing pointer and its file-image vptr unchanged, slot `+0x1C` selects
+`0x12CBAC0`, forwarding to `0x12CBCB0`, which can replace backing fields
+`+4/+8` (`0x12ED907–0x12ED92B`, `0x12CBE07–0x12CBE15`; vtable raw
+`0x187F8C4`). The initial zeros therefore do not establish the pair later
+supplied to the writer; actual dispatch, conditions and values remain unknown.
 Separate state routine `0xBD6F90` records its argument at `+0x20` and,
 when `+0x10` is nonzero and the sign bit of the wrapped difference
 `+0x20 - +0x24` is clear, iterates the `+0x2C/+0x30` vector and calls
