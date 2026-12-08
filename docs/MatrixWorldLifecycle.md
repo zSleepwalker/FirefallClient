@@ -45,6 +45,14 @@ the interval is nonzero. If neither gate is due, `0x6E311A–0x6E3120`
 skips the block beginning at `0x6E3126`, not necessarily the rest of the
 function. The field purposes, live import binding, and runtime outcomes are
 not established.
+The later path at `0x6E32AF` separately requires receiver byte `+0x48`, a
+nonzero return from `0x49DDD0`, and a nonzero DWORD at that result's
+`+0x4D20`. It then compares `timeGetTime() - [receiver+0x64]` against
+`[receiver+0x60]` as unsigned DWORDs; a smaller difference exits the
+function (`0x6E32F4–0x6E3306`). Otherwise it updates `+0x64`, rounding the
+difference down to an interval multiple if `+0x60` is nonzero, before
+later helper calls. This check is reachable after the earlier both-not-due
+branch; field meanings and runtime results remain unknown.
 The `0x63C1E2` site (message `0x145`) lies in a different function (after the
 `ret` at `0x63C0A7`); it switches on its own object's `[+8]-1` (0..3, table VA
 `0xA3D1D4`) to pick log strings, and I found no store of a `[node+0xC]` value
