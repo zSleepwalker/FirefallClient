@@ -344,6 +344,11 @@ no character-value comparisons for `+14..+16`, though the preceding
 minimum-length test requires those positions to be non-NUL
 (`0x13210E9–0x132114D`). These bytes still reach the imported `atoi` call;
 their interpretation and live input values remain unknown.
+On the successful selector path, its stack argument is an optional output
+pointer: if nonnull, the selector writes the adjusted input pointer plus
+`0x11` through it (`0x1321158–0x1321161`). The resolver at `0x1318FD7`
+passes zero for that argument and therefore skips this write; it still uses
+the selector's return to choose a list.
 
 For the extension-dependent branch, raw `0x1318D36–0x1318D61` scans backward
 for `\`, `/`, `:`, or `.`. At `0x1318E66–0x1318E7B` the selected character
