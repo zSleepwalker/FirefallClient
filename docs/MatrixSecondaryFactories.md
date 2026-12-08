@@ -468,6 +468,14 @@ slot `+4` with the selected state pointer and does not test the result
 (`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
 which accepts that pointer as a 24-byte write source on a conditional path.
 This is a candidate dispatch, not evidence of live vptr selection or I/O.
+Separate state routine `0xBD6F90` records its argument at `+0x20` and,
+when `+0x10` is nonzero and the sign bit of the wrapped difference
+`+0x20 - +0x24` is clear, iterates the `+0x2C/+0x30` vector and calls
+each recipient's slot `+8` with `+0x24` (`0xBD6F9C–0xBD6FE7`). It then
+adds `+0x10` to `+0x24` and can repeat (`0xBD6FF8–0xBD7004`). If that
+state is the registered state and a retained recipient is the writer with
+its file-image vptr, slot `+8` selects `0xBD8380`. State identity, live
+vptr selection, loop termination and successful I/O remain unobserved.
 The state constructor `0xBD6E10` directly sets its first five DWORDs:
 zero at `+0`, a zero-extended WORD from the supplied pair at `+4`,
 two constructor arguments at `+8/+0xC`, and another argument at `+0x10`
