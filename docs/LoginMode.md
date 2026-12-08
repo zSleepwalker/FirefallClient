@@ -233,8 +233,10 @@ result. Timing, other writers, concurrency and reentrancy remain unresolved.
 On the inspected Update path, the call at raw `0x638C12` requires Login
 `+0x1C` to be zero, Login byte `+0xA4C` nonzero, byte `+0x34` of the
 object at Login `+0x24` zero, global byte VA `0x1E4B0B0` zero, and a
-nonzero result from raw `0x63DDC0`. That helper accepts either a nonzero
-slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
+nonzero result from raw `0x63DDC0`. After the call, a zero return and a
+second zero check of the global byte are both required to reach the
+`0x63E1E0` call path (`0x638C17–0x638C35`). Helper `0x63DDC0` accepts
+either a nonzero slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
 on the object at VA `0x1E46774`, nonempty shared text at VA `0x1E4B2DC`, or nonzero
 byte at VA `0x1E4B2E1`; their meanings remain unknown. The Login
 constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
