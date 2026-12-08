@@ -635,6 +635,13 @@ reader `0x83AD90` returns, the case restores that pointer to EAX at
 preserves EAX and the non-null pointer enters the queued record. This proves
 an initial value on this selected path, not its value after all callees or a
 general transfer/ownership policy for other message types.
+The constructor installs vtable VA `0x1C723C0` at raw `0xADBABD`; its
+file-image slot `+8` points to raw `0xADBAF0`, which resets the vptr and calls
+allocator-release helper `0x12C8D60` when argument bit 0 is set. Thus if the
+worker's reloaded pointer is still this object and its atomic decrement sees
+old count 1, the worker's argument 1 selects that release path. Callback
+replacement, other aliases, intervening changes and other message classes'
+vtable targets remain unverified.
 
 On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
 input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
