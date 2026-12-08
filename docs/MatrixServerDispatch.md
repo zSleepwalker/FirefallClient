@@ -827,6 +827,12 @@ calls a separate imported routine, clears writer `+0x10`, and returns 1;
 a null initial handle returns 0 (`0xBD8387–0xBD8393`,
 `0xBD83E0–0xBD840B`). This is static control flow, not proof of completed
 I/O or a writer-to-reader pairing.
+The called helper `0x129F500` returns all ones for a null object or a
+`+0x10` value other than `0x1C4F` or `0x79B1`. Otherwise it returns the
+64-bit pair at object `+8/+0xC`, adding object `+0x50/+0x54` only when
+object `+0x58` is nonzero (`0x129F500–0x129F55C`). The writer can pass
+the resulting `-1` DWORD to `fwrite`; it does not reject that sentinel
+before the call (`0xBD839A–0xBD83C1`).
 In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
 enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
 captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
@@ -867,6 +873,11 @@ The LookingGlass primary file-image vtable VA `0x1C6781C` selects
 loop reaches slot `+8`, it can reenter the direct worker call described
 above. Worker identity, intervening state, actual recursion and runtime
 termination are not established.
+The worker's `+0xB0` is cleared before `0xBD69C0` and rechecked after it
+returns, while candidate `0x65EB80` sets subobject `+0x1352` before the
+owner-slot calls and skips its body on a nonzero entry. These distinct
+checks do not establish mutual exclusion or rule out reentry via other
+paths (`0xBD645A–0xBD64C9`, `0x65EB92–0x65EBFE`).
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
