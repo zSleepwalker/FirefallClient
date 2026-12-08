@@ -549,6 +549,17 @@ at raw `0xBE1850` and `0xBE1860`; slot `+0x10` selects `0xBE1870`
 (table raw `0x1872898`). The latter tests nested `+0xC`, returning if
 null or tail-jumping to `0xBED2E0` otherwise (`0xBE1873–0xBE1881`).
 These selections require retained live vptrs and object identity.
+`0xBE1620` requests `0xA0` bytes and, when allocation returns non-null,
+calls `0xBEC2E0`; it stores the result, or zero on the null allocation
+branch, at nested `+0xC` after a separate call to `0xBBD730`
+(`0xBE1679–0xBE16B3`). On the candidate forwarded path, `0xBED2E0`
+proceeds beyond its state gate only for receiver `+0x54` equal to 1 or 2
+and a nonzero return from its first argument's slot `+0xC`. It then
+requests `0x30` bytes, conditionally copies fields from the second argument,
+and passes the constructed pointer to `0x12CE310` with receiver `+0x20`
+as `ECX` (`0xBED341–0xBED408`). If allocation returns null, subsequent
+instructions still address through that null-derived pointer; diagnostic,
+allocator and live execution effects are unobserved.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
