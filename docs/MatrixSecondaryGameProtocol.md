@@ -158,6 +158,13 @@ dialog slots already verified at `0x78`–`0x7A`.
   dispatch arguments. This formatter does not read the stored `+0x1C` word.
   No event name is assigned to `230`.
 
+  If this receiver sees the same object in the parser layout above, the two
+  copied words are the embedded blob's first DWORD and its `+4` storage
+  pointer, rather than the bytes behind that pointer. The formatter uses the
+  former. The constructor initializes that first DWORD to vtable VA
+  `0x1C80CC4`; whether it remains unchanged along a live path is unverified.
+  Other consumers of the storage pointer or payload are not excluded.
+
 The focused December 4 cross-check confirms the selected vtable entry bytes at
 flat IDA file offset `0x1870C14` are `40 E9 EC 00`, yielding receiver VA
 `0xECE940`. IDA's flat-segment disassembly at raw `0xACDD40` and Ghidra's
