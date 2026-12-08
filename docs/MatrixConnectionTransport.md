@@ -457,10 +457,11 @@ The original PE's `nl::Network` vtable (VA `0x1C734B4`) has slot `+8` at
 VA `0xFBE540`, raw `0xBBD940`. That method receives a pointer to a socket
 handle, calls the optional callback at Network `+0xD8`, then calls
 `WSOCK32.dll` ordinals 22 and 3 with the handle (shutdown mode `2`, then
-close) and writes `-1` through the handle pointer. If Network `+0xDC` is
-valid, it posts a zero-byte/null-overlapped completion using the first
-argument as completion key. This is the observed Network socket-close and
-pump-wakeup path.
+close) and writes `-1` through the handle pointer. Network `+0xDC == -1`
+takes a diagnostic path, but if that call returns the method still
+attempts to post a zero-byte/null-overlapped completion using the first
+argument as completion key (`0xBBD9DF–0xBBDA10`). Posting, dequeue and
+live callback delivery are not established by this static path.
 
 GameSocket vtable slot `+0x1C` is raw `0xBD2D10`; it marks byte `+0xD94`
 and drains the queue, but does not close the socket. The GameSocket deleting

@@ -378,6 +378,14 @@ available count is below one, it computes a candidate count and calls
 before continuing, if that target returns (`0xEDAACD–0xEDAADF`).
 Allocation, relocation and the indirect target's effects remain to be
 established in the callees.
+`0xEDACC0` requests `count * 0x54` bytes from `0x12B7FB0` for nonzero
+counts up to `0x30C30C3`. A larger count or null allocation calls an
+indirect target; if it returns, execution continues with the locally
+held allocation pointer (`0xEDACED–0xEDAD1C`). It then passes the old
+range and that pointer to `0xEDEA10`, conditionally calls `0xEDE150` and
+`0x12C8D60` for the old `+0` pointer, and updates receiver `+0/+4/+8`
+(`0xEDAD23–0xEDAD7C`). The invoked helpers' effects, allocation
+outcomes and actual relocation are not established.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
