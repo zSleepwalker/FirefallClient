@@ -402,3 +402,11 @@ and exact frame-field ownership remain unresolved bounded stops; the traversal
 does not identify a Lua version or complete frame lifetime. Do not equate
 this VM-frame cleanup with callable selection on the earlier partial-parse
 path. These are static observations, not runtime traceback behavior.
+
+One separate caller, `0xC29F00`, uses its argument's `+0x10` pointer and
+`+8` value in a 32-bit subtraction/alignment test, then checks a selected
+value's low-nibble tag for 3 or 4 before reaching `0xC294A0` with that same
+argument in EDX and mode 4 in ECX (`0xC29F09–0xC29FEB`). Intervening helper
+and diagnostic calls can affect state; the walker rereads `+0x10`, so this
+does not establish an unchanged head. This caller does not by itself
+identify the frame producer or the link's ownership.
