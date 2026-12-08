@@ -637,6 +637,9 @@ nonzero and `0x483640` returns, the routine writes `2` to receiver
 `0xBECFED–0xBECFFA`, `0xBED05D–0xBED083`). This establishes a
 conditional state-2 path for that wrapper, not identity with the
 separately constructed `0xBE1620` recipient or live dispatch.
+A byte-wise search of the complete active file found no occurrence of the
+little-endian DWORD for `0xBECF50`'s PE VA `0xFEDB50`; this does not
+exclude computed addresses, other encodings or runtime-generated pointers.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
