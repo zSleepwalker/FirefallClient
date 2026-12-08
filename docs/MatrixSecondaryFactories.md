@@ -126,6 +126,12 @@ miss, after the `0x800BF0` creation checks allow it, the callback at context
 values `0x02..0x35`; the full 52-entry selector mapping is resolved below.
 Entry creation uses `0x806910` and tree insertion uses `0x8064C0`; a separate
 guarded path at `0x800300` inserts a QWORD-keyed entry into the `+0x2C` tree.
+At `0x8003CE–0x80041B`, that helper tests the low byte of its fourth stack
+argument: nonzero reaches the two tree helpers; zero instead calls slot 0
+of the first-argument object with argument 1. Earlier operations occur on
+both paths. One caller supplies the byte from the object at global VA
+`0x1E6068C` offset `+0x40` (`0x80088E–0x8008A7`); its meaning and runtime
+value, indirect-call effects and insertion outcome remain unknown.
 These observations establish the keyed lookup and registration mechanism, not
 the meaning of an individual factory selector. The mapped construction cases
 are recorded below using their constructors, installed primary vtables, RTTI,

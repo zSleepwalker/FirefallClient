@@ -270,6 +270,12 @@ retry delays, which are measured in seconds and capped at 300.
 
 Acknowledgment handler `0xBE43B0` reads network-byte-order WORDs, advances
 modular sequence frontiers, and removes acknowledged outstanding entries.
+At `0xBE4447–0xBE4457`, if `(current +0x2E - incoming second WORD) & 0xFFFF`
+is below `0x8000`, it skips the `+0x2E` store and cumulative-entry traversal.
+The exact half-range takes the update path. The skip reaches `0xBE4567`, not
+a return: if the low WORD of the second stack argument exceeds 2, the code
+continues reading WORDs starting at input `+4`. This does not establish
+runtime receipt or complete selective-ack semantics.
 It also feeds elapsed time back into the capped retry interval. Its
 peer frontiers, optional exact-sequence list, and matching outbound builder
 are described below; the remaining receive-window and reliability behavior
