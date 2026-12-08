@@ -810,6 +810,11 @@ gate, proceeds to another positioning call and flush, sets `+0x60`, and
 returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
 and size match the reader's checked shape, but no live file, successful
 write, producer-to-reader pairing or other field semantics are established.
+Separate writer method `0xBD8260` sets writer `+0x58` to 24 and `+0x54`
+to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
+block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
+`0xBD8480` path does not itself assign `+0x58`; prior calls or intervening
+effects determine its value at that point.
 Writer method `0xBD8380` obtains a 64-bit helper result from object `+0xC`,
 places its low DWORD in a local if its high DWORD is the low DWORD's sign
 extension, otherwise stores `-1`, and passes that four-byte local to
@@ -845,6 +850,14 @@ then loads that worker pointer after diagnostic paths
 (`0x65E94C–0x65E9B0`). Those checks do not prove the diagnostic call
 returns or prevents subsequent access. Live vptr selection and callback
 effects remain unobserved.
+Candidate slot `+0xC`, raw `0x65EB80`, tests subobject byte `+0x1352`:
+nonzero branches directly to the return without clearing it; zero sets it
+to 1, follows conditional indirect and direct calls, and clears it on the
+normal path (`0x65EB92–0x65EB9F`, `0x65ECA0–0x65ECAD`). In one conditional
+loop it calls owner vtable slots `+8` and `+0xC` with a value derived from
+a global DWORD multiplied by 1000 (`0x65EBA6–0x65EC21`). The candidate
+does not directly read its incoming stack argument in this routine; live
+dispatch, global values, indirect effects and loop termination are unknown.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
