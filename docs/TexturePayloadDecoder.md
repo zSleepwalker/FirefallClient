@@ -7,8 +7,11 @@ byte as its mode. It admits extents `0x7801..0x18000` and modes `0`, `1`,
 three LZMA calls to raw `0x12ABBD0` occur at raw `0xE98AD1`, `0xE98B2F`, and
 `0xE98B8D`, with capacities `0x3000`, `0x4800`, and `0x4800`. A nonzero
 codec result reaches `0xE98881`, which clears all three outputs and returns
-false. Otherwise, the fixed scatter proceeds without comparing produced
-lengths to the expected output extents.
+false on normal continuation. That path calls the file-image `memset` thunk
+for `0x4000` bytes through each of the three output-slot values without a
+local null check (`0xE98881–0xE988B5`); pointer validity, live binding, and
+call completion are unobserved. Otherwise, the fixed scatter proceeds
+without comparing produced lengths to the expected output extents.
 
 For mode 13, `0xE98535–0xE98546` branches directly to the mode dispatch,
 skipping the scratch reuse, allocation and null check used by modes 0, 1,
