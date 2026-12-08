@@ -727,9 +727,12 @@ Runtime API behavior and notification ordering are not observed.
   route pump calls `0xBC2B30`, whose response-completion path contains a
   guarded indirect interface call at `0xBC37FC`. On that path `0xBC3331`
   addresses context `+0x18`, and `0xBC37FA` passes the response pointer from
-  that slot to the acquired interface. The unresolved indirect target may
-  access the response; the worker's direct kind stores initialize it to 0
-  and set it to 4 on the traced setup-failure branch, not 2.
+  that slot to the acquired interface. For the Login request from `0x63B550`,
+  the attached wrapper conditionally forwards to `0x63B7C0`, where
+  `0x63B864` reads the response kind; see `LoginMode.md` for the callback
+  chain and its live-owner gate. The target is not fixed for other requests.
+  The worker's direct kind stores initialize it to 0 and set it to 4 on the
+  traced setup-failure branch, not 2.
 - `ClientApiCallbackDeliveryNativeLayout.CanEnterResponseHandling` projects
   the presence and zero-handle gate only; it does not infer a successful
   request or callback delivery.
