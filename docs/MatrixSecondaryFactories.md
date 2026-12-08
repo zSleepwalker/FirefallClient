@@ -655,6 +655,17 @@ reaches a dereference if that call returns. After the indirect call, a
 `+0x44` value other than `-1` takes another diagnostic path
 (`0xBED172–0xBED18E`). The indirect target, diagnostic effects and actual
 close or later state transition remain unobserved.
+In pump `0xBEDAA0`, an unchanged queue snapshot whose first DWORD is zero
+branches to a return based on whether state differs from 5; it does not
+perform the state-5 store. Otherwise the routine calls `0x12CE400`;
+zero retries, values at least `0x10` take a separate path, and value 2
+calls `0xBED0F0` and returns (`0xBEDAC0–0xBEDB07`,
+`0xBEDB90–0xBEDBAB`, `0xBEDC84–0xBEDC93`). For a returned value 1,
+state 4 reaches `+0x54 = 5` and a call to `0xBEC5B0`; other nonzero
+values below `0x10` besides 2 take a diagnostic first
+(`0xBEDBAC–0xBEDC20`). A separate handle diagnostic can also precede
+the state check. All continuation claims assume intervening calls return;
+live queue values and completion delivery remain unknown.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,

@@ -358,6 +358,11 @@ source DWORDs, and calls `0x659390`. If its `AL` is nonzero, the helper
 calls `0x659530` using source-derived values and stores the result at
 receiver `+4` (`0x65968B–0x6596E4`). The two callees' effects, source
 contents and ownership are not established.
+`0x659530` copies `0x4C` bytes per iteration and advances source and
+destination by `0x4C` until the source equals the end pointer
+(`0x659530–0x659586`). A zero destination skips the current copy, but
+the pointer is still advanced before a possible next iteration. Range
+validity, termination and element semantics are unobserved.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
