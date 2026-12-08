@@ -1008,6 +1008,12 @@ nonzero, it conditionally calls context slot `+4` with zero, sets worker
 (`0xBD63C5–0xBD63FE`). An earlier `+0x8E` path can invoke a different
 callback and return before this check; intervening state changes and live
 execution remain unknown.
+On the `+0x8E` path, the slot `+4` call with argument 1 requires nonnull
+worker `+0x28` and zero worker byte `+0x2C`; the worker sets that byte to 1
+before the indirect call. A zero `AL` returns through the `+0x54`-setting
+tail without reaching the `+0x8D` check. A skipped call or nonzero `AL`
+reaches that check (`0xBD6395–0xBD63E6`). The byte's meaning, its other
+writers and the runtime callback target remain unresolved.
 One direct caller, `0x65C1F0`, checks owner `+0x1334`, loads source
 `+0x18C`, and if both are non-null invokes `0xBD62F0` with that worker,
 the caller's stack argument and its address (`0x65C21F–0x65C245`).

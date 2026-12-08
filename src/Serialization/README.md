@@ -152,6 +152,12 @@ For example 1, the optional `+0x24` callback is stored at raw `0x19DB068` as PE 
 
 During parsing (`Sdb_ParseDecodedBlock`, raw `0x13106F0`, PE VA `0x17112F0`), the code walks **every** catalog entry (`0x1310E20`–`0x1310E8E`) and, for each one, searches a *separate*, per-parse red-black tree built from the file's own decoded tables (`Sd2_CreateFieldMapNode`/`Sd2_FieldMapInsertOrFind`, keyed by the file's table hashes) for a node whose key equals the catalog entry's hash. Raw `0x1310C00` is not a function entry; it falls inside a push immediate beginning at `0x1310BFF`. On a match, it calls `Sdb_ConvertRowsByFieldMapping(databaseObject, blockBase, blockLength, catalogEntry, matchedLocalNode + 0x14)` (`0x1310E91`–`0x1310E9E`): the **catalog entry pointer itself** is the function's `a4` destination-schema parameter, and `matchedLocalNode + 0x14` (a small 3-word struct: pointer to the file's own decoded 40-byte table descriptor, an extra word, and the row count) is `a5`, the source-schema parameter. So the catalog supplies what the compiled client *expects* a table named by that hash to look like (including C++-object construction callbacks); the decoded file supplies what is *actually on disk* for that same hash; `Sdb_ConvertRowsByFieldMapping` reconciles the two.
 
+The tree walk and final unsigned key check select either a candidate or the
+sentinel; only a non-sentinel candidate reaches conversion. The sentinel path
+calls a diagnostic and, if it returns, advances to the next catalog entry
+(`0x1310E37–0x1310E9E`). Diagnostic effects and runtime tree contents are
+unverified.
+
 Catalog index 2 points to raw `0x19D9D5C`, hash `0x63B20BB7`, stride 8 and
 two destination fields. Its initializer pointer at `+0x1C` resolves to raw
 `0x683190`, which zeroes a DWORD at a non-null row pointer. The mapper invokes
