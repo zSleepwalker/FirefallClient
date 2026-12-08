@@ -728,8 +728,14 @@ loads its `+8` pointer and calls that object's slot `+8` at
 object's `+0x1A4`, not `+0x190` (`0x382662–0x38266A`). This does not
 establish that those fields hold distinct objects at runtime, or prove any
 forwarded target. No explicit argument push immediately precedes this indirect
-call; the callee's effective argument is unresolved. Live vptr selection and
-other callers remain unknown.
+call. In the empty-list branch (`0xBDFDD0–0xBDFDD6`) it goes directly there
+after the prologue: assuming ordinary entry and no intervening stack mutation,
+the top stack DWORD is the value pushed at `0xBDFDBE`, not the wrapper's
+incoming stack argument. One separately documented interface target,
+`0xBE1600`, takes no explicit stack argument and returns with plain `ret`;
+`0xBD7B00` instead reads `[EBP+8]` and returns with `ret 4`. These are
+different call shapes, not evidence that the wrapper calls `0xBD7B00`.
+Live vptr selection and other callers remain unknown.
 
 The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
 assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
@@ -895,6 +901,13 @@ VA `0xFCAC98` (raw `0xBCA098`), where the outer object's slot `+0x0C`
 result is stored as a WORD at `+0x3A` before returning `AL=1`
 (`0xBCA098–0xBCA0C1`). This is conditional static EH control flow, not
 evidence that a throw, catch, completed write, or delivery occurred.
+Sibling caller `0xBCA340` changes its EH state from 3 to 2 at `0xBCA44C`
+before the writer call at `0xBCA4C0`. Its separate try record at raw
+`0x1956894` covers only state 3, with a `pack_exception` handler at raw
+`0xBCA4E5` that returns continuation `0xBCA508` and `AL=0`. That caller
+handler therefore does not cover the writer call in state 2; a matching
+exception caught inside the writer follows the writer's own continuation
+instead. Escaping exceptions and any outer handler remain unobserved.
 On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
 preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
 `AL=1` after the call without testing that result
