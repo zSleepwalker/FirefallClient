@@ -23,6 +23,27 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
 - Shutdown then clears `App+0xB80`, calls the `dword_1DFC82C` slot +0x64 with 0, runs `0xBC4620`/`0xBBD570(0xBB8)` against `dword_1DFFF70`, and tears down `[App+0xC64]` (`0x386290`, `0x12C8D60`).
 - Initialize (`0x3063D0`, large) stores `App+0xBDC = (v == 183)` (`0x306441`), and calls `0xBBD110(.., dword_1DFFF70, ..)` near its end.
 
+### Quit-byte literal references
+
+A whole-file search of the pinned image for little-endian VA `0x1E4B0B0`
+found 19 occurrences, all in `.text`. Decoding the candidate references
+identified 14 reads and five byte stores of 1:
+
+- `0x30C123`, after the clear-byte gate and returning call described above.
+- `0xBF1FCD`, in a dispatch case gated by key-state tests and a bit in
+  `[ebx+6]`: a null `[edi]` reaches the store; a non-null value is called
+  instead.
+- `0x12BD0BB`, selected by dispatcher `0x12BD080` for indices 0, 1, 2, 5
+  and 6. The comparison at `0x12BD099` gates a diagnostic call, not the
+  store; the selected path calls `Sleep(30000)` afterwards.
+- `0x12E1702` and `0x12E1730`, unconditional stores at their respective
+  entries. The former also stores `ecx`, or 1 when `ecx` is zero, to the
+  separate DWORD at VA `0x1E4B0B4`.
+
+The literal scan does not cover aliases, computed addresses or indirect
+writes. Static dispatch and instruction decoding do not establish that any
+of these paths execute or that preceding calls return.
+
 ## Proven App fields
 `+0xC` byte first-frame flag; `+0x10/+0x14` copied shared-state words; `+0x9E8` pending-mode node; `+0xA28` shared state ptr; `+0xA2C/+0xA30` timeout start/limit; `+0xA88` frame-timer object; `+0xB48` u64 step ticks; `+0xB70/+0xB74` floats; `+0xB78` byte one-shot; `+0xB80` mode selector; `+0xB98` current mode object; `+0xC64` load-state object. Types and roles come from access patterns only.
 
