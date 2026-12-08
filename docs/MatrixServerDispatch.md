@@ -773,6 +773,20 @@ after a non-null child is parsed, signed depth below 10 recurses with depth
 plus one, while depth 10 or higher logs instead and still decrements the
 child's count (`0x7FDCD1–0x7FDD21`). These checks do not prove termination
 for malformed records or establish the indirect reader's bounds behavior.
+At `0x7FDCC0–0x7FDCCC`, the nested caller passes the address of context
+`+0x0C` to `0xBCA850`. When header bit `0x20` is clear, the parser's optional
+callback branch reads the function pointer at that address `+4`
+(`0xBCAB9B–0xBCABB4`). The context constructor stores VA `0xC227A0`
+(raw `0x821BA0`) at context `+0x10` (`0x7FD820`), making it a file-image
+target candidate if the field is unchanged. This is a direct function-pointer
+field, not a dereferenced vtable; actual branch and target are unobserved.
+
+The child parser reloads the full parent `+0x3A` extent for each call and
+writes the next cursor as a WORD using the initial cursor, decoded length,
+and reader-consumed byte count (`0xBCA88B–0xBCA8B5`,
+`0xBCA9AD–0xBCA9BE`). The outer equality test does not itself enforce the
+remaining extent. Indirect reads and failure paths may affect actual behavior,
+so no runtime overshoot or termination outcome is asserted.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
