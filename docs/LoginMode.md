@@ -161,6 +161,17 @@ destroys the request and logs `Unable to queue refresh characters request
 to %s`. The pair copy increments the source control block's weak count and
 releases the previous destination weak reference.
 
+The observed constructor call at `0x30DC1F` passes `&App+0xBE4` as its
+third stack argument and `&App+0x9E8` as its first. At
+`0x636A2A–0x636A6A`, the constructor reads the third argument's pointee,
+checks its stored length, and conditionally replaces Login `+0xA20` and
+increments the new pointee's reference count. A null or zero-length pointee
+branches directly to `0x636AAE`, skipping the subsequent argument-4 and
+argument-5 handling at `0x636A6E–0x636AA8`. That handling is reached on
+the nonempty branch even if the `+0xA20` copy itself is skipped for
+identity. The referenced contents, helper effects and runtime path remain
+unknown; this does not identify a producer for the pending-message cell.
+
 The zone-list construction lies in the state dispatcher at `0x63E390`,
 which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
 `0xA3F574` translates to raw `0x63E974` in **.text**, not .rdata. State 2

@@ -119,10 +119,15 @@ residual-writer link remain unresolved.
 `0x12AE7C0` initializes writable callback fields. When its context `+0x48`
 equals 2, it writes VA `0x16AE360` (raw `0x12AD760`) to object `+0x174`.
 For selector 3 it instead stores VA `0x16AE3B0` (raw `0x12AD7B0`);
-for other values, it selects VA `0x16AE410` (raw `0x12ADE10`) when context
-`+0x58` is zero or VA `0x16AE470` (raw `0x12ADE70`) otherwise
+for other values, it selects VA `0x16AE410` (raw `0x12AD810`) when context
+`+0x58` is zero or VA `0x16AE470` (raw `0x12AD870`) otherwise
 (`0x12AE7E3–0x12AE840`). These are initializer choices, not proof of the
 live callback or the alternative targets' semantics.
+The corrected target `0x12AD810` returns immediately for zero count;
+otherwise it derives a masked table index from input bytes and table values,
+writes the current position minus the previous entry, then updates that entry
+(`0x12AD81A–0x12AD863`). Its decoded body has no calls. This does not
+establish that its output reaches the residual writer.
 The separate consumer at `0x12ADA7E–0x12ADA84` calls through an object
 `+0x174` field after a count gate. If that field retains the same initialized
 target, `0x12AD760` combines two input bytes as a table index, writes the
