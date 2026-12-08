@@ -661,7 +661,13 @@ ReplayReader parser at raw `0x821BA0` with length zero and the supplied null
 fourth argument, `0x821BCB–0x821BD8` returns null before that parser's view
 checks or reads. The dispatcher then skips queue insertion
 (`0xBD6D4A–0xBD6D6B`). The dispatcher has already read its compact type;
-this is not a claim that the entire path reads no bytes. On an eight-byte read, the caller
+this is not a claim that the entire path reads no bytes. In fact, a zero
+length view reaches `0x356F80`'s eight-byte availability check first; its
+slot `+8` resolves in the file image to raw `0x3570F0`, which calls the
+`MSVCR120!_CxxThrowException` import through thunk `0x159E27A` and has an
+`INT3` after it. Thus the zero-length parser result is conditional on
+getting past that earlier short-read path and the compact-type gate; exception
+handling and continuation are unobserved. On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
 buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
