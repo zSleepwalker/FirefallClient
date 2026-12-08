@@ -787,6 +787,18 @@ DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
 the caller invokes `0xBD5F50` and returns true
 (`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
 indirect effects, data contents and actual seek outcomes remain unknown.
+The 24-byte read into outer `+0x48` spans outer `+0x58` and `+0x5C`
+(relative offsets `+0x10` and `+0x14`); a full read supplies their bytes.
+Likewise, the earlier 24-byte read into outer `+0x18` spans `+0x28`.
+Short reads can leave only part of a destination updated; file contents
+and field meanings are unobserved.
+At `0xBD7D09–0xBD7D11` the caller passes the product of the bounded index
+and outer `+0x28`, and the original argument, to `0xBD5F50`. That helper
+loads outer `+4`, enters its `+0x58` critical section, stores those two
+values at inner `+0xA8` and `+0xAC`, clears `+0xB1`, and sets `+0xB0`
+(`0xBD5F75–0xBD5FB4`). The preceding pushed `ECX` value is not read by
+this helper; live object identity, state effects in callees and meanings
+of these fields remain unknown.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
