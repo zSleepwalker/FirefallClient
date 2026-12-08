@@ -866,13 +866,35 @@ growth against that limit and throws `pack_exception` if greater
 also compares cursor-minus-base against a nonzero limit, throwing if greater,
 after calling the underlying object's slot `+0x1C`
 (`0x12ED91A–0x12ED94C`). These checks are distinct from the preliminary
-comparison; indirect effects, overflow and actual exception handling remain
-unresolved.
+comparison; indirect effects, overflow and actual exception delivery remain
+unresolved. The header writes, body append and finalizer call occur in EH
+state 2 (`0xBC9F55`, `0xBCA033–0xBCA054`). The writer's try record covers
+states 0–3 and has a typed `sl::serialize::pack_exception` handler:
+FuncInfo VA `0x1D57B68`, try record raw `0x19567B4`, handler record raw
+`0x19567C8`, and TypeDescriptor VA `0x1E033B8`. The downstream limit throw
+sites use the same type. The handler at raw `0xBCA0C4` returns continuation
+VA `0xFCAC98` (raw `0xBCA098`), where the outer object's slot `+0x0C`
+result is stored as a WORD at `+0x3A` before returning `AL=1`
+(`0xBCA098–0xBCA0C1`). This is conditional static EH control flow, not
+evidence that a throw, catch, completed write, or delivery occurred.
 On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
 preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
 `AL=1` after the call without testing that result
 (`0xBCA5DE–0xBCA5EB`). These are distinct return paths; the ultimate
 callers and live outcomes are not established.
+The enclosing `0xBCA530` bypasses that writer when its callback argument
+is null: after obtaining a data pointer, it calls the output object's
+slot `+0x18`, adds the input object's WORD `+0x3A` to the output object's
+WORD `+0x3A`, and returns `AL=1` (`0xBCA5BE–0xBCA609`). With a non-null
+callback, the unconditional `AL=1` follows only a normal writer return;
+it does not itself catch an exception. The wrapper's preliminary check adds
+the input WORD `+0x3A` to a virtual result; the writer separately adds 2
+and its passed length to another virtual result. As a conditional
+instruction-level example, if the input and output extents are both 1,
+the length-adjustment flag is zero, the callback is non-null, the limit is 2,
+and those virtual calls return 1 without altering relevant state, the wrapper
+check passes but the writer returns `AL=0`; the wrapper then returns `AL=1`.
+Indirect effects, feasible live values and runtime reachability are unknown.
 
 For that non-nested branch, the pointer returned by `0x821BA0` is copied into
 the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
