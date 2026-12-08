@@ -12,6 +12,11 @@ for `0x4000` bytes through each of the three output-slot values without a
 local null check (`0xE98881–0xE988B5`); pointer validity, live binding, and
 call completion are unobserved. Otherwise, the fixed scatter proceeds
 without comparing produced lengths to the expected output extents.
+The mode-16 pass counter is initialized to zero at `0xE98A0D` and incremented
+after all three zero-result calls; the signed comparison loops only if it is
+less than one (`0xE98B9A–0xE98BB6`). If it remains unchanged during those
+calls, this produces one pass before reconstruction. Runtime memory and
+codec effects remain unknown.
 
 For mode 13, `0xE98535–0xE98546` branches directly to the mode dispatch,
 skipping the scratch reuse, allocation and null check used by modes 0, 1,
