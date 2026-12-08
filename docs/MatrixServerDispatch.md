@@ -691,7 +691,10 @@ dispatcher return, loops only when bit 31 of the wrapped subtraction
 `headerDWORD - callerArgument` is set, and otherwise returns with `AL=1`.
 On an eight-byte read, the caller
 reads a payload using the WORD at buffer `+4`, then passes that same header
-buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`. On the buffered
+buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`.
+If the payload read returns a count unequal to that WORD, it also branches
+to the `AL=1` epilogue without dispatching that record
+(`0xBD7B44–0xBD7B5E`, `0xBD7C07–0xBD7C0F`). On the buffered
 reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
 destination from the cursor at reader `+4`, then advances that cursor and
 decrements the count at `+0`; the read can loop for remaining bytes. The
