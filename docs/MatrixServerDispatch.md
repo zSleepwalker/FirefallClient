@@ -1279,7 +1279,14 @@ argument is `3` when the callback-supplied argument is zero, otherwise `2`.
 `0xBD7460` passes an eight-byte local header to each recipient's vtable slot
 `+0x0C`, separately from the output-buffer pointer. The header contains
 `owner[+0x20]` as a DWORD, output length as a WORD, the selector byte, and a
-zero byte; the length is narrowed to WORD. The analyzed PE's `.text` header
+zero byte; the length is narrowed to WORD. At `0xBD7463–0xBD7475`, a null
+buffer or zero full-width length returns `AL=0`. Otherwise, the helper calls
+each computed recipient's slot without testing its return value and returns
+`AL=1` after the loop, including when the computed recipient count is zero
+(`0xBD749A–0xBD74C7`). The caller at `0xBD7201` returns that value without
+testing it. A true return therefore does not establish recipient acceptance
+or delivery, and the full-width length check does not imply a nonzero
+truncated WORD. The analyzed PE's `.text` header
 maps raw offsets to VAs with `+0x400C00` (`ImageBase=0x400000`, section RVA
 `0x1000`, raw pointer `0x400`), so raw `0x7FDC60` maps to VA `0xBFE860`; the
 binary check validates this mapping and the selector-table entries against the
