@@ -332,6 +332,11 @@ Null and empty path arguments also bypass scanning and list selection
 (`0x1318CFC–0x1318D07`), reaching `0x1318BB0` with a local three-DWORD
 value initialized to `{0, 0, 1}` (`0x1318CD7–0x1318CF2`,
 `0x131923F–0x1319248`). The resulting status semantics remain unknown.
+For a nonempty path, the NUL-terminated scan computes a length excluding
+the terminator; lengths unsigned greater than `0x200` take a separate
+early helper/finalization path, while exactly `0x200` passes this check
+(`0x1318D0D–0x1318D21`, `0x131922B–0x131923D`). Input readability and
+the result's meaning are unestablished.
 
 On the matching selector path, `0x1321138–0x1321156` copies eight bytes
 from the second component, terminates the copy, calls the file-image

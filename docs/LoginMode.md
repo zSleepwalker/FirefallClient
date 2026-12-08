@@ -655,7 +655,11 @@ copies a two-DWORD request: mode ID at pair offset `+0` and payload at `+4`.
 Its queue storage is at application object `+0xB84`, with queue head/index at
 `+0xB90` and count at `+0xB94`. The dispatcher at `0x30D850` confirms this
 mapping. A special branch handles mode 1 when an object flag is set instead
-of following the ordinary pending-queue insertion path:
+of following the ordinary pending-queue insertion path. The branch requires
+App byte `+0x0C` nonzero and the request's first DWORD
+equal to 1 (`0x30DEDA–0x30DEEA`); otherwise the ordinary path calls
+`0x315060` at `0x30E045`. The special path calls `0x30BFE0` and may call
+`0x2FD860` before returning, rather than joining that insertion.
 
 | Mode ID | Constructed mode |
 |---:|---|
