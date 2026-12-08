@@ -479,6 +479,13 @@ backing pointer and its file-image vptr unchanged, slot `+0x1C` selects
 `+4/+8` (`0x12ED907–0x12ED92B`, `0x12CBE07–0x12CBE15`; vtable raw
 `0x187F8C4`). The initial zeros therefore do not establish the pair later
 supplied to the writer; actual dispatch, conditions and values remain unknown.
+If `0x12EE6E0` receives a request larger than output `+0xC`, it calls output
+slot `+0x10` with the difference (`0x12EE705–0x12EE718`). The initial
+output vtable's file-image slot selects `0x12ED9B0`, which, subject to its
+limit check, invokes the backing object's slot `+0x1C` and then directly
+calls `0x12CBCB0` on that backing object (`0x12ED9D5–0x12EDA18`; output
+vtable raw `0x187FD44`). Reaching those operations and retaining the
+initial pointer and vptr through intervening calls remain conditional.
 Separate state routine `0xBD6F90` records its argument at `+0x20` and,
 when `+0x10` is nonzero and the sign bit of the wrapped difference
 `+0x20 - +0x24` is clear, iterates the `+0x2C/+0x30` vector and calls

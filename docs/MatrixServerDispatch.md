@@ -787,6 +787,12 @@ DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
 the caller invokes `0xBD5F50` and returns true
 (`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
 indirect effects, data contents and actual seek outcomes remain unknown.
+If the initial seek result fails its sign-extension/sentinel checks, or
+the four-byte read returns anything other than four, the caller logs and
+returns false without invoking `0x129F4C0` or `0xBD5F50`
+(`0xBD7CA3–0xBD7CD1`, `0xBD7D21–0xBD7D40`). A later `-1` from
+`0x129F4C0` also logs and returns false before `0xBD5F50`
+(`0xBD7CE3–0xBD7D06`), assuming the logging call returns normally.
 In this method a null primary reader returns false directly; a null
 selection, a failed index lookup, or a failed primary seek each have
 separate diagnostic paths before returning false
