@@ -311,6 +311,13 @@ count and node strings, then forms and tests path candidates. Other branches,
 including the leading `!` path and an extension-dependent path, can bypass
 this list selection.
 
+On the inspected candidate-test path, `0x1319165` calls `0x12B78F0` with
+the constructed path. That helper's `_wstat64i32` result and `0x4000` bit
+gate are described in Round 10. A true return accepts the candidate; a
+false return advances the search. Another conditional branch at
+`0x131914A–0x131915B` can accept without calling the status helper. This
+observation is a status check, not evidence that the selected file is opened.
+
 The selector optionally skips a leading `$` or `@`, requires at least
 `0x11` remaining characters, a separator at index 8, matching bytes at
 indices 0–4 and 9–13, and `000` at indices 5–7. Its meaning and runtime
