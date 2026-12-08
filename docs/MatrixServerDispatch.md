@@ -662,6 +662,16 @@ old count 1, the worker's argument 1 selects that release path. Callback
 replacement, other aliases, intervening changes and other message classes'
 vtable targets remain unverified.
 
+For this route-2 object, if the keyed callback path is selected, the
+discriminator snapshot is `0x53`, and `0x800070` returns a recipient,
+`0x800420` takes its default branch and passes the message pointer by value
+to that recipient's slot `+4` (`0x800450–0x80046E`,
+`0x8005F3–0x80061D`, `0x800697–0x80069B`, `0x8008D3–0x8008D8`).
+After the enclosing callback returns, the worker reloads its local pointer
+before the decrement (`0xBD6713–0xBD6733`); callback replacement or
+refcount changes can affect that operation. Recipient identity, retention
+and runtime delivery remain unknown.
+
 On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
 input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
 header `+4` supplies the payload length, while header byte `+6` is a distinct
