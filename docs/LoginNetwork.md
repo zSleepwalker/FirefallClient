@@ -689,6 +689,11 @@ wait's outcome, and indirect callers remain unresolved.
   deadline is still in the future, `0xBC2BF0` re-enqueues that pointer and
   branches away from this pass's normal request processing. This is not a
   wait or proof of when a subsequent pump executes.
+- A null pop result branches at `0xBC2BC9` to the post-scan path at
+  `0xBC329E`, rather than immediately returning. That path reads worker
+  `+0x1C`; zero reaches the common epilogue, while a nonzero pointer reaches
+  a separate check of its first DWORD (`0xBC32A4–0xBC32B8`). Actual queue
+  and completion state remain unobserved.
 - The deadline test uses the `_time64` sample taken once at worker entry
   (`0xBC2B72–0xBC2B7F`), not a fresh clock read for each popped request.
   An all-zero deadline bypasses the comparison. Otherwise
