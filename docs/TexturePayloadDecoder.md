@@ -10,6 +10,16 @@ codec result reaches `0xE98881`, which clears all three outputs and returns
 false. Otherwise, the fixed scatter proceeds without comparing produced
 lengths to the expected output extents.
 
+For mode 13, the byte table at raw `0xE98D58` selects jump-table entry 2,
+which points to raw `0xE98970`. That branch calls raw thunk `0x159D8F4`
+three times with `0x4000` bytes each, using sources `input+9`,
+`input+0x4009`, and `input+0x8009` and destinations in output slots 0, 4,
+and 8. The thunk targets file-image IAT VA `0x1AC4AD0` (`memcpy`); the
+adjacent thunk at `0x159D8FA` instead targets `memset`. Assuming the standard
+import and normal calls, the source span ends exclusively at `input+0xC009`.
+The branch contains no per-copy extent comparison; valid buffers, live import
+binding and runtime reachability remain unknown.
+
 The successful mode-16 path reconstructs 1024 records of 16 bytes each.
 Scratch ranges are inclusive and relative to `S`:
 
