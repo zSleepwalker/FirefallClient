@@ -10,7 +10,7 @@ Preserve the evidence exports referenced by the ledger, especially `files\firefa
 
 Active sample: `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`, 40,197,848 bytes, SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. Use `BinaryLayout.md` for PE/raw address translation: IDA addresses are flat file offsets; `.text` raw-to-VA adds `0x400C00` (for example raw `0x388330` -> VA `0x788F30`). Do not substitute `.original`. Keep work read-only: do not execute the sample or modify the executable or IDB. Static observations do not establish runtime execution or outcomes.
 
-Current environment (2026-12-07): IDA MCP health failed to initialize at `http://127.0.0.1:13337/mcp`; REA MCP has no open target and its IDA provider is not configured. A Ghidra 12.2 CLI import succeeded but was ephemeral, with an approximately 20-minute cold start at 8 GB. Do not assume IDA or a persistent Ghidra program is currently available. Prior cross-checks in topic docs remain historical evidence, not proof of present tool availability.
+Current environment (2026-12-08): IDA MCP health reports the target input and IDB open, image base zero, and analysis ready. This is connection state, not independent proof that every stored IDB annotation matches the sample; corroborate consequential claims against the pinned bytes. Earlier REA MCP had no open target or configured IDA provider. A Ghidra 12.2 CLI import succeeded but was ephemeral, with an approximately 20-minute cold start at 8 GB; do not assume a persistent Ghidra program exists.
 
 ## Where to continue and unresolved gaps
 
