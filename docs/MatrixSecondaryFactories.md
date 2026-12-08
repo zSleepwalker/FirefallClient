@@ -640,6 +640,13 @@ separately constructed `0xBE1620` recipient or live dispatch.
 A byte-wise search of the complete active file found no occurrence of the
 little-endian DWORD for `0xBECF50`'s PE VA `0xFEDB50`; this does not
 exclude computed addresses, other encodings or runtime-generated pointers.
+The `0xBE11D0` teardown routine conditionally passes its `+0xC` field
+to `0xBED1C0` (`0xBE120D–0xBE1214`). After an intervening call,
+`0xBED1C0` reads core `+0x54`, clears `+0x40`, and uses a four-entry
+file-image jump table: values 1 and 2 select the path that writes 4 to
+`+0x54` and calls `0xBED0F0` (`0xBED20B–0xBED24A`; table raw
+`0xBED2C8`). Values 0 and 3 select separate paths writing 5. Callee
+effects, actual state and receiver identity at runtime remain unknown.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,

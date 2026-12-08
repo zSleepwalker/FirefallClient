@@ -348,6 +348,11 @@ original argument or an address derived from the receiver's current
 `+0` and a `0x54`-byte stride. It then adds `0x54` to receiver `+4`
 (`0xEDA885–0xEDA8FA`). The helper's direct body has no file-open call;
 its callees and the meaning of the elements remain unresolved.
+`0xEDE900` copies selected DWORDs and bytes from its argument to the
+receiver, calling `0x659660` with their respective `+8` addresses between
+the initial and remaining copies (`0xEDE900–0xEDE9CA`). Its direct body
+does not identify a file-open operation; the helper's effects and field
+meanings remain unknown.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
