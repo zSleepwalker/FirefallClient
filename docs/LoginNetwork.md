@@ -58,6 +58,18 @@ invalid numeric selectors leave state unchanged. `Config.ForceLanguage` is
 read at raw `0x307153`; its presence selects the string setter, otherwise the
 numeric config value is used only when `<=5`.
 
+Another consumer, raw `0x669090`, iterates `0x2C`-byte candidate records and
+compares each candidate's primary-row `+0x10` text with the string at its
+input object's `+0`. A missing row uses an empty string; only bytewise
+equality reaches the candidate's `+0x24` gate helper `0x777400`
+(`0x6690D1–0x66919C`). If that helper returns nonzero, a separate `0x6A6B00`
+lookup uses the other input's `+8` ID, and a found row's `+0x10` text is
+copied through the destination at input `+4` (`0x66919E–0x6691FF`); empty
+or null text instead takes the helper path at `0x669200`. Both accesses use
+the field mapped to English above, with no selector-dependent offset in
+this body. Purpose, row ordering, extractor output validity, gate semantics,
+and runtime display remain unestablished.
+
 The active sample identity was rechecked after a prior hash transcription
 error; its SHA-256 is
 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`.
