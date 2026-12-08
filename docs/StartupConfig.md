@@ -150,6 +150,14 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 
 ### Observed
 - 0x304BB0 registers a `firefall://` protocol handler under HKCU: key `Software\Classes\firefall`, value `URL Protocol`, `registered_build` compared with the build string `prod-1962`, and `shell\open\command` set to `%COMSPEC% /q /c start "%s" /D"%s" %s --open="%1"`. It also reads the `--open` switch and logs "Unable to open uri: %s". The earlier obfuscation claim was an addressing error (string raw = VA - 0x401400).
+- A separate active-sample check of `0x304C77–0x304DB9` also finds
+  `.nsr` formatted with `Software\Classes\%s` and passed to a creation call
+  under HKCU; `firefall` and the command suffix are formatted separately.
+  The file-image IAT identifies the calls as `RegOpenKeyExA`,
+  `RegQueryValueExA`, and `RegCreateKeyExA`
+  (`ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`).
+  These are conditional static paths; formatting, loaded targets, registry
+  contents and actual API outcomes are unobserved.
 - 0x386D90 (hotfix download, `__thiscall`, level byte at this+28) logs "Hotfix download starting: level %u" and, on paths reaching the later stages, opens `hotfix.ini`, uses the `.include "%u\%s"` format, and reads `[Hotfix] Download-Path`. Its error strings are listed in the round-5 notes.
 - A pinned-image trace of the early path found that raw `0x386DCA` compares the DWORD pointed to by `this+0x28` with 1; equality skips an indirect call at `0x386DE0`, and both paths continue into the downloader. That comparison alone is not an early-return gate. The routine checks three nested shared strings at `this+0x24` offsets `+0x18/+0x1C/+0x20` for null or zero length; a failure reaches the "missing path" diagnostic and cleanup at `0x3877E4`. A zero `AL` from `0x12BA130` reaches the "could not create destination" diagnostic and cleanup. Under a zero global byte `[[0x1E4C26C]+0x40]`, a false result from a case-sensitive prefix helper reaches the "path conflict" diagnostic and cleanup. The detailed meanings of those inputs, indirect call and helper failure remain unresolved. The wrapper at `0x386D80` sets `this+4` to 1 after the downloader returns normally, without checking its result; this is not evidence that a download succeeded.
 - The destination helper `0x12BA130` takes the nested `+0x1C` string, attempts directory creation for backslash-separated prefixes, ignores those intermediate results, and returns the result of the full-path attempt. Its helper `0x12B71A0` converts UTF-8 to a wide buffer without checking conversion, calls `_wmkdir`, and returns true for zero or, on failure, errno `0x11`. It does not check the existing object's type. For a nonzero result other than `-1`, an indirect call precedes the errno check; whether it returns or alters errno is unknown. These are static calls, not observed filesystem results.
