@@ -617,6 +617,15 @@ the old count is one, it calls that object's vtable slot `+8` with argument
 `1`. These are numeric routing facts only; no message semantics are inferred
 from the tag byte.
 
+On the conditional ReplayReader active-callback and fan-out path, these
+numeric tags can be carried into a new recipient header: tag 2 supplies
+callback argument 1 and tag 3 supplies 0; `0x7FDD75–0x7FDD81` maps those
+arguments back to selectors 2 and 3, respectively. `0xBD7460` writes that
+selector to the new header byte `+6`, separately from its length WORD at
+`+4` and the message discriminator encoded in the payload. This requires
+the selected callback, active-mode and fan-out gates; it does not establish
+network echo, recipient behavior or runtime execution.
+
 For one concrete secondary route, selector `0x53` in route 2 reaches
 `0x81EF1C`, which requests `0x40` bytes and, on non-null allocation, calls
 constructor `0xADBAA0`. Its base helper writes 1 to object `+8` at
