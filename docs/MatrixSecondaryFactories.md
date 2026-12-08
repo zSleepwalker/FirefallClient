@@ -574,9 +574,32 @@ so initialization does not establish its value at the forwarding gate.
 The called `0x12CE310` atomically increments destination `+0x10`, calls
 `0x12CDE60`, and uses a `lock cmpxchg8b` retry on destination `+8`
 before storing the supplied pointer into a selected node
-(`0x12CE327–0x12CE3E5`). A null helper result reaches stores through zero
-(`0x12CE339–0x12CE359`); allocation behavior, concurrent effects and
-live reachability are unknown.
+(`0x12CE327–0x12CE3E5`). The caller has no null guard before stores through
+the helper result (`0x12CE339–0x12CE359`), but `0x12CDE60` itself retries
+when its pop returns zero and normally returns only a nonzero result
+(`0x12CDE65–0x12CDEBA`). Refill failure, non-returning calls, concurrent
+effects and live reachability remain unknown.
+`0x12CE210` clears receiver `+0x10`, conditionally calls `0xBBFAC0` when
+the global at VA `0x1E003BC` is zero, reloads that global, and calls
+`0x12CDE60` (`0x12CE213–0x12CE252`). Its subsequent null-result branch
+stores zero to receiver `+0/+8`; a nonzero result is first cleared for
+eight bytes and stored to those fields. Both paths clear `+4/+0xC` and
+return the receiver (`0x12CE257–0x12CE27C`). The callee's retry loop
+means the null-result branch is not established as reachable on a normal
+return. In `0x12CDE60`, a nonzero pop is followed by atomic increment of
+receiver `+0x10` and unsigned division by receiver `+0x18`, without a
+local zero-divisor check (`0x12CDE84–0x12CDE99`); actual divisor values
+and effects of other calls are unobserved.
+`0xBEC830` compares core `+0x54` with zero and takes a diagnostic path
+for a nonzero value, not an immediate return (`0xBEC880–0xBEC89A`).
+On reaching its common setup continuation it writes `1` to `+0x54`; a
+zero return from the `+0x3C` object's slot `+4` leads to a direct write
+of `3` and an `AL=0` return (`0xBECD6D–0xBECDC7`). A separate indirect
+call at `0xBECE96` returning nonzero, followed by an error value other
+than `0x3E5`, also leads to `+0x54 = 3` and `AL=0`
+(`0xBECE96–0xBECF09`). The other branch reaches `AL=1` after another
+call (`0xBECF0B–0xBECF2B`); intervening calls may affect state, so its
+final live value remains unknown.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
