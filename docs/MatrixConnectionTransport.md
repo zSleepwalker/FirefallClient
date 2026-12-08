@@ -391,6 +391,19 @@ backpointer call if the paths can interleave and no outer serialization
 prevents it. Live vtables, interleaving, and whether maintenance needs
 socket `+8` are not established; no runtime defect is demonstrated.
 
+For the newly constructed socket in the inspected Matrix setup, the
+constructor writes zero to `+8` and `+0x108` (`0xBD00FA`, `0xBD0146`)
+before registration, and the setup's open call follows registration
+(`0x4960D2–0x4961AD`). If state `+0x108` is still zero when the file-image
+slot `+0x10` target runs, its state check exits before the queue consumer
+and later state dispatch (`0xBD4C32–0xBD4C4B`). State 9 also takes that
+exit. This does not rule out intervening or indirect state changes.
+On an active path reaching `0xBD2430`, that helper checks socket `+8`,
+but a zero value leads to a diagnostic, not a local return; if the
+diagnostic returns, it reloads `+8` and calls through its vtable
+(`0xBD24EF–0xBD2523`). These conditional paths do not establish that the
+publication interval reaches the helper.
+
 Network initialization `0xBBD110` creates a completion port at call
 `0xBBD2E1`, stores its handle at Network `+0xDC`, and starts the embedded
 PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
