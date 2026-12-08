@@ -681,13 +681,19 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
 
 # Round 44: ClientApi pre-send failure handoff
 
-- The worker stores a nonzero setup result in callback-context `+0x14`
-  (`0xBC31C3`) and gates off callback registration/`WinHttpSendRequest`
-  (`0xBC31D8`). That branch closes the opened request handle, clears context
+- The worker gates off callback registration/`WinHttpSendRequest` when
+  callback-context `+0x14` is nonzero (`0xBC31D8`). That branch closes the
+  opened request handle, clears context
   `+0`, assigns observed response kind 4, and attaches the context to worker
   `+0x1C` for normal result delivery. Its error-capture path calls imported
-  `GetLastError` and `ClientApi_WinHttpFailureHelper`; exact setup operation
-  ownership remains unresolved.
+  `GetLastError` and `ClientApi_WinHttpFailureHelper`. Two possible sources
+  are zero returns from the `WinHttpAddRequestHeaders` calls at `0xBC3069`
+  and `0xBC317E`: each logs, calls `GetLastError`, passes its result to
+  `0xBC1C40`, and stores the helper result at `+0x14` (`0xBC30AE` and
+  `0xBC31C3`). The later failure can overwrite the earlier result, and
+  logging intervenes before each error read, so its original API error value
+  is not established. Reaching the kind-4 arm requires the field still be
+  nonzero at `0xBC31D8`; helper and other intervening effects remain relevant.
 - A distinct no-request-handle predecessor also reaches the kind-4 store.
   When worker `+0x20` is nonzero, `WinHttpOpenRequest` is called at
   `0xBC2DB7`; a null return reaches `0xBC3236` and the store at `0xBC3273`.
