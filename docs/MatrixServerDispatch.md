@@ -799,6 +799,17 @@ values at inner `+0xA8` and `+0xAC`, clears `+0xB1`, and sets `+0xB0`
 (`0xBD5F75–0xBD5FB4`). The preceding pushed `ECX` value is not read by
 this helper; live object identity, state effects in callees and meanings
 of these fields remain unknown.
+Separately, constructor `0xBD7EA0` initializes another object's 24-byte
+block at `+0x44` with `NSRI`, DWORD 5, and four zero DWORDs
+(`0xBD7FF0–0xBD8013`). In `0xBD8480`, if its `+0x10` handle is non-null
+and byte `+0x60` is zero, it copies object `+0x5C` into block `+0x54`,
+calls an imported positioning routine with zero offset and origin, and
+passes the block and lengths 1 and 24 to an imported write routine
+(`0xBD848F–0xBD84C7`). It logs a non-24 result under a conditional log
+gate, proceeds to another positioning call and close, sets `+0x60`, and
+returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
+and size match the reader's checked shape, but no live file, successful
+write, producer-to-reader pairing or other field semantics are established.
 In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
 enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
 captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
