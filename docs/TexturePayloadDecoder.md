@@ -60,6 +60,14 @@ continues via `0x12A9D70`, `0x12A9900`, and `0x12A94D0`, which selects
 processing calls `0x12AE070` or `0x12AC170`. This does not establish a
 link to the residual writer.
 
+On each callback iteration that reaches `0x15A1BF5–0x15A1CB3`, two calls
+to `0x12C8A20` supply values stored into indexed output arrays. A zero
+result enters a diagnostic; if it returns, control still reaches the
+corresponding store. The first store also writes zero to the following
+DWORD; the second precedes an unsigned `0x10` selector check. Array
+validity, diagnostic effects and actual allocation outcomes remain unknown;
+this setup does not establish a connection to the residual writer.
+
 On that path, `0x12A9E30` calls prefix helper `0x12A9CD0` only after its
 preceding processing step returns zero, and calls `0x12A9D70` only if the
 prefix helper also returns zero. The helper returns 5 without writing when
