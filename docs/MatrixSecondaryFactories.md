@@ -468,6 +468,14 @@ slot `+4` with the selected state pointer and does not test the result
 (`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
 which accepts that pointer as a 24-byte write source on a conditional path.
 This is a candidate dispatch, not evidence of live vptr selection or I/O.
+For a selected writer slot `+0xC`, `0xBD8410` first passes the header
+pointer and length eight to `0x12A0660`, requiring a return of eight; it then
+passes the payload pointer and zero-extended WORD at header `+4`, returning
+true only if the second return equals that WORD (`0xBD8416–0xBD8460`).
+The fan-out `0xBD7460` does not test recipient return values and returns true
+after iterating if its payload pointer and length inputs are nonzero
+(`0xBD746C–0xBD74D2`), assuming calls return normally. These are conditional
+static dispatch paths, not proof of complete writes or delivery.
 Before writer construction, `0x7FE360` initializes a stack object at
 `[ebp-0x198]` with file-image vtable VA `0x1C80CC4` and zero fields
 `+4/+8`; an output object at `[ebp-0x1B8]` stores its address at `+0x1C`.

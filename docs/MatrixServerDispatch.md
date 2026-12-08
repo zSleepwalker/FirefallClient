@@ -829,6 +829,13 @@ gate, proceeds to another positioning call and flush, sets `+0x60`, and
 returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
 and size match the reader's checked shape, but no live file, successful
 write, producer-to-reader pairing or other field semantics are established.
+The positioning calls' return values and `fflush` result are not checked;
+assuming calls return normally, even a short header write reaches the second
+seek, flush and `+0x60 = 1`. If `+0x60` was already nonzero, the header
+write and seeks are skipped but the flush and assignment still occur. A null
+`+0x10` skips those operations and returns true without setting the byte
+(`0xBD8492–0xBD8509`). The preceding call on writer `+0xC`, when non-null,
+also has its return ignored (`0xBD8483–0xBD848F`).
 Writer method `0xBD8260` sets the `NSRD` block's relative `+8` to `0x30`,
 relative `+0xC` to the return of its embedded object's slot `+0xC`, and
 relative `+0x14` to that return plus `0x30`. With writer `+0xC` non-null,
