@@ -460,8 +460,15 @@ record/input lengths through `0x12A0660` and returns a Boolean. This is a
 representative recipient of the observed `0x7FE1C0` insertion path, not proof
 that every `0xBD7460` vector or the `0x7FDC60` context's `+0xB0` state uses
 that class: no direct call from `0x7FDC60` to `0x7FE1C0` was found, and the
-shared `+0xB0` offset alone does not establish object identity. The
-`context+8` route to `0x81BB90` remains separate; its concrete
+shared `+0xB0` offset alone does not establish object identity. The writer
+returned by `0xBD7EA0` is stored at enclosing object `+0xB4` and
+passed as the first argument of `0x7FE1C0` (`0x7FE4D2–0x7FE50A`,
+`0x7FE569–0x7FE56F`). The latter appends that argument, then calls its
+slot `+4` with the selected state pointer and does not test the result
+(`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
+which accepts that pointer as a 24-byte write source on a conditional path.
+This is a candidate dispatch, not evidence of live vptr selection or I/O.
+The `context+8` route to `0x81BB90` remains separate; its concrete
 `tfGameProtocolHandler` recipient and selector-`0x53` slot mapping below do
 not identify the fan-out recipient type or message namespace.
 
