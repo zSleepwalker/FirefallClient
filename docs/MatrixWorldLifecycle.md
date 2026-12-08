@@ -259,7 +259,10 @@ universal VA delta. No runtime execution or IDB write was performed.
   via `[[0x1E60EA4]]` slot `+0x24` and still returns the object. On the full
   table branch, the jump at `0xF104C0` goes to `0xF104CF`, bypassing the
   insertion and index stores at `0xF104C2`/`0xF104C9`; that branch does not set
-  `+0x27C` to 32, and its resulting value is unknown.
+  `+0x27C` to 32. The base constructor called at `0xF0FD0A` writes
+  `0xFFFFFFFF` to `+0x27C` at `0xE12173`; absent an intervening write, that
+  is the value at the full-table branch. Intervening helper effects and
+  subsequent mutations remain unknown.
 - Init-failure rollback in `0xED1650`: raw `0xED194C` loads the old API pointer
   from `0x1DE05FC`; `0xED1952` stores the texture-manager placeholder at
   `0x1DE0600`; if the API pointer is non-null, raw `0xED1964` calls its slot 0

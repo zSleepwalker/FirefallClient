@@ -479,6 +479,14 @@ a missing lookup returns false before the text checks. Otherwise it checks
 table-derived text, localized text, then a category-derived fallback. Exact
 table types and category meanings remain unresolved.
 
+For that fallback, raw `0x63D227–0x63D253` reads byte `+0x2A` and uses
+the pointer table at VA `0x1DFF754` for values 0–4; higher values select
+literal `invalid`. The file-image table entries, in order, point to
+`TestZone`, `OpenWorld`, `Adventure`, `Holmgang`, and `OpenWorldPvP` (table
+raw `0x19FDB54`). The selected text is passed to the matcher, not returned
+as the result. The table is writable; its live contents and the categories'
+semantics are not established by these initial bytes.
+
 The string matcher searches case-insensitively through native helper
 `0x12B9D60`, using CRT `tolower`, then requires the **first** occurrence to
 start at the filter's beginning or after `;`, and end at string end or
