@@ -452,13 +452,13 @@ argument from the pump. The retained `0xA0`-byte operation record at socket
 On the success path, the caller invokes `0xBE3A00` with data derived from the
 operation record, pushes that helper's EAX and a stack-relative value, sets
 ECX to the socket, and calls packet entry `0xBD3030` at `0xBD2F25`; the call
-uses socket buffer `+0x278` downstream. Interpreting the helper as decoding
-the sender sockaddr and the stack-relative value as the transferred byte
-count is consistent with the surrounding API/caller shape, but is not fully
-proven by these windows. In particular, the latter operand refers to the
-earlier bytes-out local only if ESP after the opaque helper at `0xBD2F19`
-equals ESP at the original call setup. The projections do not model or
-establish that equality. After the packet-entry call returns, the callback
+uses socket buffer `+0x278` downstream. Both normal epilogues of `0xBE3A00`
+use `ret 4` (`0xBE3AFB`, `0xBE3B49`), removing its one stack argument.
+Consequently, after the push of its return value, the operand at `0xBD2F1F`
+addresses the same local passed as the API's bytes-out pointer at
+`0xBD2EC0–0xBD2EC4`. The value is the reported transferred count if the
+API writes it and intervening calls do not alter it; live API binding and
+runtime behavior remain unknown. After the packet-entry call returns, the callback
 reposts
 `WSARecvFrom` at `0xBD2FE2` with the same retained OVERLAPPED, sender
 storage, and 1400-byte buffer; the completion-routine argument is null.
