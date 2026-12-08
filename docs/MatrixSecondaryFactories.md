@@ -674,6 +674,14 @@ The file-image vtable at VA `0x1C73D78` selects `0xBED590` at slot
 `+0x1C` and `0xBEDAA0` at slot `+0x14` (raw slot addresses `0x1872994`
 and `0x187298C`). This is a candidate producer/pump association; live
 vptr selection, publication and consumption of the token remain unknown.
+Both methods pass their receiver `+8` to their respective queue helpers.
+In `0x12CE310`, the count increment and tail-pair CAS precede stores of
+the argument and new-node pointer to the old tail (`0x12CE327–0x12CE32A`,
+`0x12CE3A5–0x12CE3ED`). In `0x12CE400`, a stable null link returns
+zero; a successful head-pair CAS precedes a count decrement, reading the
+old head's `+4`, and recycling that head (`0x12CE410–0x12CE49C`).
+These instructions support compatible publication and consumption paths,
+not proof that the same live queue publishes or returns a particular item.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
