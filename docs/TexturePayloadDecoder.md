@@ -144,6 +144,13 @@ stack argument (`0x12AC18D`, `0x12AC2AE`, `0x12AC2CF`, `0x12AC2F8`,
 `0x1308970`. The slot targets and the direct helper's transitive effects
 remain unknown, so this is not evidence that the writer is unreachable.
 
+At `0x12ABDF0`, a nonzero receiver `+0x4C` returns before the callbacks.
+Otherwise, zero receiver `+0x30` or a mismatch between `+0x3C` and the
+computed size reaches calls through callback-object `+4` and then `+0`;
+the second call receives the computed value in EDX and its EAX is stored
+at receiver `+0x30` (`0x12ABDFF–0x12ABE4B`). This is allocation-shaped,
+but does not prove a live target or exclude an indirect writer path.
+
 On each callback iteration that reaches `0x15A1BF5–0x15A1CB3`, two calls
 to `0x12C8A20` supply values stored into indexed output arrays. A zero
 result enters a diagnostic; if it returns, control still reaches the
@@ -175,6 +182,14 @@ Otherwise a null state `+0xF8` gates an indirect allocation call with size
 the call to `0x12AC170` at `0x12AE0E1`. The writable table's initial bytes do
 not prove live targets. The argument's meaning, runtime outcomes, and any
 residual-writer link remain unresolved.
+
+At `0x12A94D0`, the pointer loaded from `[ebp+8]` is used for an earlier
+allocation-shaped call at `0x12A94ED–0x12A94F8`. The later calls to
+`0x12AE070` and `0x12AC170` instead receive `[ebp+0xC]` as their fourth
+stack argument (`0x12A95FE–0x12A9648`); their equality is not established by
+this caller. In the `0x12AE070` route, that fourth argument is used for the
+conditional `0x440000` call and passed on to `0x12AC170`
+(`0x12AE0A8–0x12AE0E1`).
 
 `0x12AE7C0` initializes writable callback fields. When its context `+0x48`
 equals 2, it writes VA `0x16AE360` (raw `0x12AD760`) to object `+0x174`.
