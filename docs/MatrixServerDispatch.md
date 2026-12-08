@@ -814,7 +814,10 @@ Separate writer method `0xBD8260` sets writer `+0x58` to 24 and `+0x54`
 to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
 block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
 `0xBD8480` path does not itself assign `+0x58`; prior calls or intervening
-effects determine its value at that point.
+effects determine its value at that point. The writer constructor stores
+file-image vtable VA `0x1C73ADC`, whose slot `+4` selects `0xBD8260`
+(`0xBD7ECD–0xBD7EE6`, raw vtable `0x18726DC`); a live indirect caller is
+not established.
 Writer method `0xBD8380` obtains a 64-bit helper result from object `+0xC`,
 places its low DWORD in a local if its high DWORD is the low DWORD's sign
 extension, otherwise stores `-1`, and passes that four-byte local to
@@ -858,6 +861,12 @@ loop it calls owner vtable slots `+8` and `+0xC` with a value derived from
 a global DWORD multiplied by 1000 (`0x65EBA6–0x65EC21`). The candidate
 does not directly read its incoming stack argument in this routine; live
 dispatch, global values, indirect effects and loop termination are unknown.
+The LookingGlass primary file-image vtable VA `0x1C6781C` selects
+`0x65C1F0` and `0x65C360` for owner slots `+8` and `+0xC`, respectively
+(raw vtable `0x186641C`). If both candidate vtables are selected and the
+loop reaches slot `+8`, it can reenter the direct worker call described
+above. Worker identity, intervening state, actual recursion and runtime
+termination are not established.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
