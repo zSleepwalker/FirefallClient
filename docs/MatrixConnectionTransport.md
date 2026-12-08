@@ -521,7 +521,13 @@ The later active-sample final-release trace resolves a separate path:
 socket vector for the supplied timeout, joins the worker with INFINITE
 timeout, deletes residual socket entries, closes IOCP at `0xBBD6CA`,
 then calls WSACleanup at `0xBBD6DA`. It runs only for the last network
-reference; nonfinal release merely decrements the owner-thread-affine count.
+reference on the normal nonzero-count path; nonfinal release decrements the
+owner-thread-affine count. An initially zero count exits immediately
+(`0xBBD578–0xBBD57C`). After a thread-ID check and possible diagnostic, the
+routine reloads the count: greater than one decrements and returns, one
+enters cleanup, and zero enters a diagnostic before cleanup if it returns
+(`0xBBD5AA–0xBBD5D9`). The zero-on-reload case is a static path, not an
+observed concurrent change or runtime outcome.
 
 For concrete ManagedUDP, vtable VA `0x1C73D78` slot `+0x1C`
 resolves to `0xBED590`, which queues sentinel 1; `0xBEDAA0` consumes

@@ -174,7 +174,11 @@ unknown; this does not identify a producer for the pending-message cell.
 
 The zone-list construction lies in the state dispatcher at `0x63E390`,
 which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
-`0xA3F574` translates to raw `0x63E974` in **.text**, not .rdata. State 2
+`0xA3F574` translates to raw `0x63E974` in **.text**, not .rdata.
+An unsigned comparison at `0x63E3C4–0x63E3C7` sends values above 7 directly
+to the epilogue, so they do not index the table. The state-7 case stores
+`0xFFFFFFFF`; if unchanged before another dispatch, it takes that
+out-of-range path. Runtime states and other writers are not established. State 2
 enters raw `0x63E454`; if the text at Login `+0xA1C` is nonempty, it calls
 the character-refresh builder, then conditionally constructs the zone-list
 request based on additional text/parse checks. This is not an unconditional
