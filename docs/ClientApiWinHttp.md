@@ -859,6 +859,16 @@ Runtime API behavior and notification ordering are not observed.
   kind-2 producer is unverified, and kind 3 can be the unset-kind
   `HANDLE_CLOSING` fallback, not proof of a specific cancellation action.
   Detached cleanup can preclude delivery.
+- A `REDIRECT` handler ordinarily returns zero, but failure of its
+  `WinHttpCrackUrl` call or cross-host `WinHttpAddRequestHeaders` call
+  routes through failure helper `0xBC1C40` and returns its result
+  (`0xBC1F8C–0xBC1FA5`, `0xBC2085–0xBC2154`). On normal return that helper
+  produces a negative value. If callback context `+0x14` was zero, the
+  callback stores the result and sets response kind 4 only if that kind is
+  still zero (`0xBC2751–0xBC277D`). If the worker later observes a negative
+  context result, it enters the error path before the retry limit and
+  eligibility checks (`0xBC32D6–0xBC32ED`, `0xBC358F–0xBC35A4`). This
+  conditional chain does not establish a runtime redirect failure or retry.
 - In `ClientApi_PumpRequestWorker` (`0xBC2B30`), the retry branch at
   `0xBC3592` compares request byte `+0x3E` with limit byte `+0x3D` using an
   unsigned comparison, then calls the helper at `0xBC359D`. When the count is
