@@ -617,6 +617,16 @@ the old count is one, it calls that object's vtable slot `+8` with argument
 `1`. These are numeric routing facts only; no message semantics are inferred
 from the tag byte.
 
+On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
+input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
+header `+4` supplies the payload length, while header byte `+6` is a distinct
+byte copied into the queue record and later used for callback routing. The
+former path reads the length at `0xBDA5F4` and accesses payload at `+8`; the
+latter copies the header at `0xBDFE88–0xBDFE8F` and reads its length at
+`0xBDFEBF`. The parsed object's discriminator at `+0x10`, including `0x75`,
+is a different field. These observations do not exclude an upstream
+convention correlating them, and do not establish all callers' header sources.
+
 The ReplayReader context type and primary vtable are now identified from the
 registration path. At `0x65DB3F`, `ReplayReader_Initialize` calls constructor
 `0x7FD670`; the return in EAX is copied to ESI and stored directly at
