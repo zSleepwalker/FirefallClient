@@ -660,6 +660,14 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   `+0x1C` for normal result delivery. Its error-capture path calls imported
   `GetLastError` and `ClientApi_WinHttpFailureHelper`; exact setup operation
   ownership remains unresolved.
+- A distinct no-request-handle predecessor also reaches the kind-4 store.
+  When worker `+0x20` is nonzero, `WinHttpOpenRequest` is called at
+  `0xBC2DB7`; a null return reaches `0xBC3236` and the store at `0xBC3273`.
+  A zero worker `+0x20` skips the API call and reaches the same branch.
+  Intervening cleanup and another call precede `GetLastError`, so its value
+  is not established as the original WinHTTP error. Kind 4 passes the retry
+  eligibility helper, subject to the separate retry limit and other gates;
+  actual API failure and retry remain unobserved.
 
 # Round 45: ClientApi empty-body status correction
 

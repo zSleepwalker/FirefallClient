@@ -327,6 +327,15 @@ passing index 1 takes a separate call to `0xED8D60`; other passing indices
 take the result-copy path. No-match initialization, indirect callees and
 downstream opening are not established by this trace.
 
+On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
+the local three-DWORD result to the consumer at `ESI+0x1C` through
+`0x393B30`. For each of its first two differing fields the helper releases
+the old value and, for a non-null new value, atomically increments the DWORD
+at pointer-minus-four; it copies the third DWORD directly. A zero index also
+branches to this copy without that status check, but its result initialization
+is unresolved. Neither the record's field meanings nor a later file open are
+established.
+
 The selector optionally skips a leading `$` or `@`, requires at least
 `0x11` remaining characters, a separator at index 8, matching bytes at
 indices 0–4 and 9–13, and `000` at indices 5–7. Its meaning and runtime
