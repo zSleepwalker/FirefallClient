@@ -764,6 +764,13 @@ using reader `+0x44` is attempted even when the status is already false
 read are not established. After cleanup or both failed opens, control can
 still enter the separately gated auxiliary-open path before passing the
 status to `0xBD6A80` (`0xBD7933–0xBD798E`, `0xBD7A82–0xBD7A8D`).
+Constructor `0xBD74E0` installs vtable VA `0x1C80CC4` at embedded object
+`+0x60` (`0xBD753C`). If retained at those calls, file-image slots `+0x14`
+and `+0x1C` select `0x12CBA00` and `0x12CBAC0`, respectively. They call
+`0x12CBCB0` with `(0, 0)` and `(reader+0x3C, 1)` respectively
+(`0x12CBA00–0x12CBA09`, `0x12CBAC0–0x12CBACE`, raw table
+`0x187F8C4`). This is conditional static dispatch; allocation outcome,
+live vptr and values after a partial read remain unknown.
 The first 24-byte block is stored at reader `+0x30`: its DWORDs at
 relative `+0` and `+4` are compared to `NSRD` and 5, respectively. If
 relative `+0xC` is nonzero, the code passes relative `+8` to a seek helper
@@ -897,7 +904,9 @@ The called helper `0x129F500` returns all ones for a null object or a
 64-bit pair at object `+8/+0xC`, adding object `+0x50/+0x54` only when
 object `+0x58` is nonzero (`0x129F500–0x129F55C`). The writer can pass
 the resulting `-1` DWORD to `fwrite`; it does not reject that sentinel
-before the call (`0xBD839A–0xBD83C1`).
+before the call (`0xBD839A–0xBD83C1`). If that write reports one item, the
+counter increment and `+0x60` clear still occur even for the sentinel; the
+four-byte local is written in the x86 little-endian memory representation.
 In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
 enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
 captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
