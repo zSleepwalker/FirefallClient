@@ -508,6 +508,10 @@ the instance and indirect-call effects are still unobserved. A null argument
 instead reaches the separate slot-`+0x3C` accessor and its returned object's
 slot-`+8` call at `0x10D8DD3–0x10D8DFC`. On the non-null path, zero AL
 from slot zero exits before the later setup (`0x10D8C7F–0x10D8C83`).
+If that call returns nonzero, argument byte `+0x11` separately gates an
+indirect call through the object loaded from VA `0x1E69348`
+(`0x10D8CC6–0x10D8CE4`). The byte's meaning and live call target remain
+unknown.
 
 - **Observed (addressing).** The constructor function starts at raw `0xE4DFA0`
   (size `0x15E`) and stores vtable VA `0x1C77C2C` at raw `0xE4DFDE`

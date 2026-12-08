@@ -318,6 +318,11 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   points. `dispatch_control_routine_BC43C0` (`0xBC43C0`) links the request into
   the tracker at `0xBC4503`, then calls the import at `0xBC4508` and stores the
   result at request `+0x6C` (`0xBC4512`).
+  The lookup's nonnull node value bypasses route-entry setup; otherwise a
+  second slot lookup may allocate a `0x38`-byte entry
+  (`0xBC445D–0xBC44D4`). If that path still yields null, a diagnostic
+  precedes the common call; if it returns, the call is made with null ECX
+  (`0xBC44E3–0xBC4503`). Runtime allocation and diagnostic effects are unknown.
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) calls the `WinHttpOpenRequest`
   IAT at `0xBC2DB7` when a URL is available. The worker loads the
   `timeGetTime` IAT entry into a stack-local function pointer at `0xBC2B9D`;
