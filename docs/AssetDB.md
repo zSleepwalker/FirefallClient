@@ -347,10 +347,25 @@ passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
 scans the NUL-terminated input and searches backward for a dot, excluding
 the first character. If found, its offset is used; otherwise the full
 length is used (`0xDD87B5–0xDD8809`). It passes that count, input pointer,
-and a stack buffer to an indirect call, writes a zero at buffer plus count,
+and a stack buffer through IAT VA `0x1AC486C`, writes a zero at buffer plus count,
 and passes the buffer and a constant address to `0xDD89B0`
 (`0xDD880A–0xDD8830`). This body does not establish a file open, the
-indirect call's identity, a bound on the input length, or the live outcome.
+loaded call target, a bound on the input length, or the live outcome.
+`0xDD89B0` obtains two pointers through helpers and calls through IAT VA
+`0x1AC49B0` with the second pointer, `0xFFFF`, its first argument, and the
+address of its second argument. If that result is `-1`, it returns
+constant VA `0x1BD9820` after other calls. Otherwise, it checks the
+32-bit sum of the result, one, and a cursor at the first pointer's
+`+0x10000`; if the sum is at least `0x10000` unsigned, it resets the
+cursor to zero. It copies bytes from the second pointer through the
+terminating zero to the resulting cursor position, then adds the result
+plus one to the cursor and returns that position after further calls
+(`0xDD8A2B–0xDD8B22`). The result's relationship to the copied
+length, pointer validity, concurrent use and runtime behavior are unknown.
+REA's PE import parser identifies the file-image IAT entries as
+`MSVCR120.dll!strncpy` and `MSVCR120.dll!_vsnprintf`, respectively
+(evidence `ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`).
+This import metadata does not observe the loaded IAT or execution.
 
 The called `0xEDA860` compares its argument against the range described by
 receiver `+0/+4`, and calls `0xEDAA90` if receiver `+4` equals `+8`.
