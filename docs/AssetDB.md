@@ -343,6 +343,11 @@ at `+8`; it returns true only for 2. A true result takes the output
 `+0x0C = 3` path and false takes `+0x0C = 4`, subject to intervening
 diagnostic calls returning. The copy and read are separate cases, not proven
 sequential invocations, and the status check does not establish a file open.
+The switch at `0xED925C–0xED9269` selects the status-containing case for
+argument 2; argument 1 selects the resolver-copy case. In case 2, null
+values at the two fields of the structure addressed by `[EBX]` lead to
+the status call (`0xED9457–0xED9471`); `EBX` comes from `[EBP+0x0C]`.
+The structure's provenance and field meanings remain unknown.
 
 The selector optionally skips a leading `$` or `@`, requires at least
 `0x11` remaining characters, a separator at index 8, matching bytes at
