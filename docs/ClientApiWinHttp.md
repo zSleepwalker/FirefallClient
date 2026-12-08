@@ -801,6 +801,11 @@ Runtime API behavior and notification ordering are not observed.
   `ClientApi_WorkerDetachCompletionOnTeardown` (`0xBC2890`), then destroys
   the worker. That helper marks callback-context byte `+0x11` if present,
   closes and clears the WinHTTP handle at worker `+0x20`.
+- The expiry check examines `+0x1C` on the same saved worker pointer later
+  passed to teardown (`0xBC3FC3–0xBC3FD4`, `0xBC4062–0xBC4065`). If that
+  field remains zero until teardown's reload, the helper skips its flag
+  store. Calls and concurrent changes between the two checks are not ruled
+  out; neither callback delivery nor a kind-2 producer follows from this.
 - No correction for `timeGetTime` wrap is visible before the unsigned
   subtraction; the C# model records the resulting underflow behavior. The
   constructor seeds the timestamp at `0xBC2831`, and the pump path rewrites it
