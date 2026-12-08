@@ -651,9 +651,9 @@ of following the ordinary pending-queue insertion path:
 | `2` | `tfWorld` (`0x64AE40`) |
 | `3` | `tfLookingGlass` (`0x65A190`) |
 
-The helper at raw `0x30D590` (`AppMode_QueueLookingGlassMode`) enqueues `{3,0}`
-and copies the caller's `0x34`-byte request-context region to application
-`+0x9F0`. The `tfLookingGlass` constructor copies that region to mode `+0x18`,
+The helper at raw `0x30D590` (`AppMode_QueueLookingGlassMode`) can attempt
+to enqueue `{3,0}` and copy the caller's `0x34`-byte request-context region
+to application `+0x9F0`. The `tfLookingGlass` constructor copies that region to mode `+0x18`,
 preserving shared-text references at context `+0x14` and `+0x1C`; the other
 context fields are opaque. `tfLogin` Update (`0x6385C0`, vtable slot `+0x0C`)
 also has a direct World-mode request path in its switch default branch
@@ -662,7 +662,12 @@ the DWORD stored at VA `0x1E5CAA4` points to an object whose byte `+0x40` is
 zero, branch `0x638AC6` reaches `0x638B89`, which builds `{2,0}` and calls the
 pending-mode queue at `0x638BAF`; mode ID 2 constructs `tfWorld`. If that guard
 byte is nonzero, this default-branch path can instead request LookingGlass
-mode 3 through `0x30D590`. `Login_StartAutoLogin` is on a separate Update
+mode 3 through `0x30D590`. Before that call, two object bytes independently
+skip their respective indirect slot `+0x88` calls when equal to 1
+(`0x638AD1–0x638B14`); both paths rejoin before the mode-3 helper, assuming
+intervening calls return normally. A zero helper result selects the
+diagnostic at `0x638B64`, and both paths then proceed to cleanup.
+`Login_StartAutoLogin` is on a separate Update
 control-flow path at `0x638BCD`/`0x638C12`, not an outcome of the guard-set
 default branch. The guard's writer and the producer of selector values greater
 than 4 remain unresolved.

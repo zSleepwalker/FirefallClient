@@ -96,9 +96,8 @@ handler registries at `+0x24` and `+0x2C`. If the low byte is zero, it compares
 `message+0x10` with the nested-message sentinel at `0x1DFC030`; a match takes
 the nested path. Otherwise, a non-null callback-context `+8` receiver is
 passed the unchanged message pointer at `0x81BB90`. The actual QWORD values
-are runtime input and no sample stream was supplied. The Vehicle route admits
-the more specific conditional inference below; the other classes are not
-assigned to a callback branch here.
+are runtime input and no sample stream was supplied. The Vehicle and Character
+route examples admit the more specific conditional inferences below.
 
 An independent static check of the pinned active `FirefallClient.exe`
 (SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
@@ -112,6 +111,15 @@ sentinel comparison and direct `0x81BB90` call. `0x800420` may look up a
 runtime registry receiver and indirectly invoke its slot `+4`; this does not
 establish delivery, its concrete class, or whether it forwards downstream.
 Runtime forwarding and the final receiver remain unknown.
+
+For Character route 0, the same pinned table maps low bytes `0x01..0x0E`
+to route 0. For selector `0x71`, the route's jump table uses index `0x1E`
+(`0x71 - 0x53`) and reaches the `Character::ForcedMovement` case at
+`0x81D54F`, which passes the key DWORDs to `0x526230`. If that message
+reaches `0x7FDC60` with its copied key unchanged, the nonzero low byte
+selects `0x800420`, bypassing the direct `0x81BB90` call. Selector `0x71`
+also bypasses the keyed helper's selector-9 special case and reaches its
+general `0x800070` call. This establishes neither a registry hit nor delivery.
 
 The nonzero-key branch is backed by two ordered, QWORD-keyed trees embedded in
 the `tfGameSocketHandler` object. At raw `0x7FD670`, its constructor calls
