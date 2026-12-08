@@ -497,8 +497,12 @@ ManagedUDP's receive path is distinct from GameSocket's. It owns a persistent
 reposts at `0xBED8F5`; nonempty results first enqueue a separate packet.
 At the IOCP layer, error 995 skips callbacks, while other nonnull-operation
 failures reach slot `+0x20`. Inside ManagedUDP result retrieval, error 996
-instead suppresses callback/repost and 995/10038 become zero. Error slot
-`0xBED5F0` always queues close token 2; zero suppresses logging only.
+instead suppresses callback/repost and 995/10038 become zero. At
+`0xBED75E–0xBED763`, the transformed value is pushed and the original
+receiver is placed in ECX before the call through slot `+0x20`. The
+file-image slot selects `0xBED5F0`, which passes token 2 to the queue
+helper after any argument-dependent calls return; zero skips those calls.
+Live vptr selection and token publication are not established.
 Persistent receive storage is freed by destruction, not those error paths.
 Queued `0x38`-byte packets contain independent blob byte snapshots before
 receive-buffer reuse. States 1/2 synchronously lend packet blob/endpoint and
