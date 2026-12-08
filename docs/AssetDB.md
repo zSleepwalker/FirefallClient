@@ -353,6 +353,11 @@ receiver, calling `0x659660` with their respective `+8` addresses between
 the initial and remaining copies (`0xEDE900–0xEDE9CA`). Its direct body
 does not identify a file-open operation; the helper's effects and field
 meanings remain unknown.
+`0x659660` clears receiver `+0/+4/+8`, computes a value from the first two
+source DWORDs, and calls `0x659390`. If its `AL` is nonzero, the helper
+calls `0x659530` using source-derived values and stores the result at
+receiver `+4` (`0x65968B–0x6596E4`). The two callees' effects, source
+contents and ownership are not established.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through

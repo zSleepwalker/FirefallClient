@@ -647,6 +647,14 @@ file-image jump table: values 1 and 2 select the path that writes 4 to
 `+0x54` and calls `0xBED0F0` (`0xBED20B–0xBED24A`; table raw
 `0xBED2C8`). Values 0 and 3 select separate paths writing 5. Callee
 effects, actual state and receiver identity at runtime remain unknown.
+In `0xBED0F0`, a nonzero byte at receiver `+0x81` skips its indirect
+call. Otherwise it sets that byte to 1, then calls the object at `+0x3C`
+through slot `+8`, passing the receiver and address of `+0x44`
+(`0xBED135–0xBED16F`). A null `+0x3C` takes a diagnostic path but still
+reaches a dereference if that call returns. After the indirect call, a
+`+0x44` value other than `-1` takes another diagnostic path
+(`0xBED172–0xBED18E`). The indirect target, diagnostic effects and actual
+close or later state transition remain unobserved.
 In its subsequent 40-byte entry pass, `0xBE0A80` tests entry `+0x24` for
 nonzero and compares the wrapped difference between a captured
 `0x1AC4D24` result and entry `+0x20` against three times entry `+0x24`,
