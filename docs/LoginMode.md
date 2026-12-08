@@ -701,6 +701,11 @@ empty, byte `+0xA38` nonzero, a nonempty local value, and App mode
 local context; the caller does not test the helper's return. The meanings of
 the byte and local value, runtime reachability, and queue acceptance remain
 unresolved.
+In the adjacent nonzero-AL branch at `0x63E6AC`, the DWORD at VA
+`0x1E4B210` is compared signed with 4: values greater than 4 skip
+`0x12C2030`, while other values call it before rejoining cleanup
+(`0x63E6B0–0x63E6D1`). This is not a gate on the `0x63E853` call, which
+lies on the zero-AL branch. The DWORD's meaning and runtime value are unknown.
 
 Neither `Login_HandleLoginResponse` nor `Login_HandleCharacterRefreshResponse`
 has a direct call edge to this queue path. The default-update mode-2 request is
