@@ -386,6 +386,13 @@ range and that pointer to `0xEDEA10`, conditionally calls `0xEDE150` and
 `0x12C8D60` for the old `+0` pointer, and updates receiver `+0/+4/+8`
 (`0xEDAD23–0xEDAD7C`). The invoked helpers' effects, allocation
 outcomes and actual relocation are not established.
+`0xEDEA10` loops from its `ECX` source toward `EDX` in `0x54`-byte
+steps, conditionally calling `0xEDE900` with the current source and stack
+destination, then advances the destination by `0x54` as well
+(`0xEDEA3B–0xEDEA74`). A zero destination skips the current call but is
+still advanced; a later iteration can therefore call through a
+zero-derived address. Range validity, termination and runtime effects
+remain unknown.
 
 On the passing nonzero, non-1 index path, raw `0xED935C–0xED9364` copies
 the local three-DWORD result to the consumer at `ESI+0x1C` through
