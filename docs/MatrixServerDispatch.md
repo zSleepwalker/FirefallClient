@@ -650,6 +650,21 @@ nonmatching discriminator, `0x81BB90` is called only when callback-context
 field `+8` is non-null; this remains conditional on the earlier `+0x18`
 low-byte test being zero.
 
+For that non-nested branch, the pointer returned by `0x821BA0` is copied into
+the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
+at `0xBD6699` and passes a local pointer's address through slot `+8` at
+`0xBD66F2` or `0xBD6702`. In active mode, `0x7FDC60` loads that pointer at
+`0x7FDC6E` and passes it by value at `0x7FDD4E` to `0x81BB90`; the selector
+`0x75` case pushes the same value at `0x81C9D5` before calling slot `+0x158`.
+For the documented handler table, that slot contains VA `0xECE9E0`
+(`0xACDDE0`). No pointer replacement is visible on this direct route before
+that receiver. It is conditional on successful registration, record byte
+`+6` being `2` or `3`, active mode, the message gates, a non-null receiver,
+and that handler table. The record byte's relationship to selector `0x75`,
+the nested path and other callback targets remain unresolved. The interface
+allows replacement in general: the consumer reloads its local after the
+callback.
+
 That `+8` value is not a fixed global target. In `ReplayReader_Initialize`,
 the object in EDI invokes its vtable slot `+0x24` at raw `0x65DB10`; the
 returned pointer's field `+0x78` is loaded at `0x65DB38` and passed as the

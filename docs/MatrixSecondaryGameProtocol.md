@@ -28,8 +28,10 @@ constructor `0x5264C0`. The constructor passes selector `0x75` to helper
 DWORDs.
 
 Reader `0x5EF090` has the same observed field-access pattern as `0x5EF1F0`:
-DWORDs at `+0x28` and `+0x2C` through `0x3370A0`, then a virtual slot `+0x10`
-call on `+0x30` using the remaining stream length. That slot resolves to the
+DWORDs at `+0x28` and `+0x2C` through `0x3370A0`, then, if bytes remain,
+a virtual slot `+0x10` call on `+0x30` using the entire remaining stream length
+and advancing past it. No separate blob-length prefix is read in this reader.
+That slot resolves to the
 shared `slBlob` reader, which resizes and copies the remaining bytes only if
 its storage pointer at `+4` is non-null. Shared layout and reader shape do not
 establish matching event semantics. The blob's semantic meaning and
@@ -161,10 +163,17 @@ effects remain unknown.
   Their key at `+0x10` is looked up or inserted into a distinct owner-state
   tree at `+0x2C`, and the value at `+0x14` is copied to the selected record.
   The parser instead initializes message `+0x30` as an embedded `slBlob`
-  whose first DWORD is vtable VA `0x1C80CC4`; no intervening conversion is
-  established. This is a static producer/consumer layout discrepancy, not a
-  runtime outcome. Source/destination field meanings remain unknown. No direct
-  `uiManager` dispatch call is visible in this helper body.
+  whose first DWORD is vtable VA `0x1C80CC4`. The direct non-nested callback
+  route passes the parser-returned pointer to this receiver without visible
+  replacement under the conditions documented in `MatrixServerDispatch.md`;
+  other routes and runtime reachability remain unresolved. This is a static
+  producer/consumer layout discrepancy, not a
+  runtime outcome. If the parser's object reaches this receiver unchanged
+  and execution reaches the second traversal, its first load from the
+  purported tree header reads the vtable's first entry, VA `0x16CC3A0`
+  (table raw `0x187F8C4`). The preceding `+0x28` traversal may itself affect
+  whether that point is reached. Source/destination field meanings remain
+  unknown. No direct `uiManager` dispatch call is visible in this helper body.
 
 Focused December 4 cross-check evidence: Ghidra address mapping
 `ev_45111e0a73497cdd9c933bcd8738b22cf232c12530bb5d656d0acff73fc38bdf`;
@@ -181,9 +190,9 @@ and inspected pages
 `ev_3370c3cbacd2cc2466248d2fdf3123432225e67c4363416ac64ebe3ffd2c61a6`.
 The Ghidra constructor-function boundary did not match the direct IDA entry,
 so its record supports address mapping only, not constructor pseudocode. The
-callback-route pointer-preservation assertion is not established by this
-audit. The identical-evidence review pair is concurrence, not independent
-binary verification.
+identical-evidence review pair is concurrence, not independent binary
+verification. A subsequent bounded callback-route check is documented in
+`MatrixServerDispatch.md`; it does not establish runtime reachability.
 
 * **`0x76 AbilityCooldowns` → `0xACE210`.** The receiver treats state
   `+0x28/+0x2C` as range endpoints, computes `(end-begin)/0x40`, and walks
