@@ -799,6 +799,12 @@ values at inner `+0xA8` and `+0xAC`, clears `+0xB1`, and sets `+0xB0`
 (`0xBD5F75–0xBD5FB4`). The preceding pushed `ECX` value is not read by
 this helper; live object identity, state effects in callees and meanings
 of these fields remain unknown.
+Another reader method, `0xBD7D50`, calls `0xBD7E10`; on a non-null
+selection it invokes its own vtable slot `+0xC` with `(outer+0x58 - 1) *
+outer+0x28` when `+0x58` is nonzero, or zero otherwise
+(`0xBD7D53–0xBD7D86`). The `DefaultReplayReader` file-image vtable VA
+`0x1C73ABC` selects `0xBD7C20` at that slot (raw table `0x18726BC`).
+Live vptr selection and file-derived values remain unknown.
 Separately, constructor `0xBD7EA0` initializes another object's 24-byte
 block at `+0x44` with `NSRI`, DWORD 5, and four zero DWORDs
 (`0xBD7FF0–0xBD8013`). In `0xBD8480`, if its `+0x10` handle is non-null
