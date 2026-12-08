@@ -625,6 +625,9 @@ contents or key ordering.
   callback `+0xB0` aliases manager `+0xB4`. The constructor clears that
   manager field at `0xBDCF3C`, and `0xBDE327–0xBDE32C` atomically increments
   it after `0xBC43C0` returns nonzero and any intervening diagnostic returns.
+  The separate field test at `0xBDE2FE–0xBDE30B` skips the diagnostic when
+  the field is zero; a nonzero field reaches the same increment if that
+  diagnostic returns.
   The constructor also builds a callback record with the manager pointer,
   target `0xBDDFB0`, and zero adjustment at `0xBDCF9D–0xBDCFAD`. If that
   record is dispatched through `0xBDE9E0`, the target receives the manager;

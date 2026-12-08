@@ -512,5 +512,8 @@ pointee `+0x10`, whose full layout remains unknown.
 The `+0x24` pointer test at `0x10D8D50` gates the InstallDir text call to
 `0xE9BDA0` at `0x10D8D7F`. A separate consumer at `0xEBA0E0` receives the
 text as its sixth argument and passes it to `0xEC2D60` at `0xEBA1EE` while
-building/registering configuration state. These static initialization routes
-do not establish a physical read root or write destination.
+building/registering configuration state. Its call at `0x10D8DC9` is gated
+by the descriptor's separate `+0x28` pointer test at `0x10D8D8C–0x10D8D91`;
+a null `+0x24` pointer reaches that test rather than skipping it. These
+static initialization routes do not establish a physical read root or write
+destination.
