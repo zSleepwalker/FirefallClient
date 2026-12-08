@@ -756,7 +756,12 @@ The first 24-byte block is stored at reader `+0x30`: its DWORDs at
 relative `+0` and `+4` are compared to `NSRD` and 5, respectively. If
 relative `+0xC` is nonzero, the code passes relative `+8` to a seek helper
 and uses `+0xC` as a read length; it later passes relative `+0x14` to
-that helper (`0xBD7873–0xBD7908`). The second 24-byte block is stored at
+that helper (`0xBD7873–0xBD7908`). Both inputs are sign-extended; the
+subsequent checks require the returned high DWORD to equal the low DWORD's
+sign extension and reject `-1`, not equality to the requested position.
+The helper has a conditional branch calling the `_lseeki64` import with
+origin 1 (`0x129F39F–0x129F3BD`); other helper paths do not establish an
+OS seek. The second 24-byte block is stored at
 reader `+0x18` and passed to the worker helper below. Apart from these
 uses, the fields' format meanings and actual data remain unknown.
 Before returning, `0xBD7710` passes its validation-status byte and
@@ -773,12 +778,23 @@ callback and return before this check; intervening state changes and live
 execution remain unknown.
 Both paths use slot `+4` of worker `+0x28`: the earlier path supplies 1
 and tests `AL`, while the failure path supplies 0 and does not test the
-result (`0xBD6395–0xBD63E3`). One file-image context candidate, the
-`tfGameSocketHandler` vtable VA `0x1C6D624`, selects `0x7FDBE0` for that
-slot; this handler calls an indirect diagnostic and returns without explicitly
-setting `EAX` (`0x7FDBE0–0x7FDBFA`). The construction path supplies enclosing
-object `+4` as worker `+0x28`, but its live type and vptr are unproved, as
-are the diagnostic's effects and returned value.
+result (`0xBD6395–0xBD63E3`). The source constructor stores its first
+argument at source `+4` before calling `0x3823F0`
+(`0x381A41–0x381A4B`, `0x381AD7–0x381AE0`); the worker construction
+passes that field to worker `+0x28`. One caller supplies its LookingGlass
+object's `+4` GameInterface subobject (`0x65D7B6–0x65D7BF`), whose
+file-image vtable VA `0x1C6786C` selects `0x65E870` at slot `+4`.
+This is a conditional static route, not proof of live vptr selection.
+The separate `tfGameSocketHandler` candidate at `0x7FDBE0` has no proven
+connection to this worker context.
+For the LookingGlass file-image candidate, `0x65E870` interprets `ECX`
+as the `+4` subobject, clears byte `[ECX+0x1351]`, and, for a nonzero
+argument, calls `0x65D880` with `ECX-4`; a nonzero `AL` returns 1.
+Argument zero or an initialization failure reaches `0x65E4B0` with `ECX-4`
+and then returns 0 (`0x65E896–0x65E92E`). That helper clears the owner
+field `+0x1334` and, if its prior value was non-null, calls `0x381C80`
+and `0x12C8D60` (`0x65E4B9–0x65E4D7`). Intervening cleanup effects and
+live callback selection remain unresolved.
 When at least two buffered input bytes begin
 `1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
 internal processor `0x129D090` through `0x129FA90`, which publishes its
