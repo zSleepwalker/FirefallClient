@@ -741,12 +741,12 @@ The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
 assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
 `"rb"`, then, on a null result, a `"%s.nsr"` fallback. The opener's selected
 branch calls the import slot for `MSVCR120!_open` and stores its result in
-reader `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
+the underlying reader's `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
 slot with that value. These are static import identities, not observed live
 targets or filesystem results. A non-null primary open skips the `.nsr`
 open; later validation failure does not retry it. A separate conditional
 path may instead open formatted `"%s.index"` and then `"%si"` names into
-reader `+0x14` (`0xBD798A–0xBD7A46`); those opens do not change the
+outer `DefaultReplayReader+0x14` (`0xBD798A–0xBD7A46`); those opens do not change the
 failed validation status. After a successful open, `0xBD7710` requires
 two 24-byte reads, the first beginning with `NSRD` and a DWORD value 5 at
 object `+0x34`; additional conditional reads and a seek-result check also
@@ -768,6 +768,15 @@ origin 1 (`0x129F39F–0x129F3BD`); other helper paths do not establish an
 OS seek. The second 24-byte block is stored at
 reader `+0x18` and passed to the worker helper below. Apart from these
 uses, the fields' format meanings and actual data remain unknown.
+Helper `0xBD7E10` selects outer `+0x14` if non-null; otherwise it selects
+outer `+0x10` only when outer `+0x40` is nonzero
+(`0xBD7E1C–0xBD7E2D`). It requests a seek to zero for a distinct auxiliary
+reader, or to the sign-extended outer `+0x40` for the primary reader,
+then checks for a sign-extended result other than `-1`, a 24-byte read into
+outer `+0x48`, `NSRI`, and DWORD 5 (`0xBD7E2F–0xBD7E7B`). Failure goes
+through a logging call, and on normal return the helper still returns the
+selected pointer, not a validation boolean (`0xBD7E7D–0xBD7E97`). This
+does not establish a successful runtime read or additional format semantics.
 Before returning, `0xBD7710` passes its validation-status byte and
 `reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
 After the header-pointer push, the status DWORD is read from the shifted
@@ -780,6 +789,12 @@ nonzero, it conditionally calls context slot `+4` with zero, sets worker
 (`0xBD63C5–0xBD63FE`). An earlier `+0x8E` path can invoke a different
 callback and return before this check; intervening state changes and live
 execution remain unknown.
+One direct caller, `0x65C1F0`, checks owner `+0x1334`, loads source
+`+0x18C`, and if both are non-null invokes `0xBD62F0` with that worker,
+the caller's stack argument and its address (`0x65C21F–0x65C245`).
+When the call returns false it branches past the immediate worker-field
+reads (`0x65C24A–0x65C25F`). This static callsite does not establish that
+the callback or cleanup paths execute or return at runtime.
 Both paths use slot `+4` of worker `+0x28`: the earlier path supplies 1
 and tests `AL`, while the failure path supplies 0 and does not test the
 result (`0xBD6395–0xBD63E3`). The source constructor stores its first
