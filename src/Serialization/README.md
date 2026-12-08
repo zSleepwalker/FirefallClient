@@ -259,6 +259,15 @@ The parser reports malformed inputs rather than guessing a schema; it returns de
   targets, and any alias to a database object are not established. The
   lookup tests the node against the sentinel, not the node's value for null.
 
+  The retry counter starts at zero and increments after a failed atomic
+  attempt. Counter values not divisible by 64 take `pause`; on multiples
+  of 64, a second thread-ID comparison against the DWORD at PE VA
+  `0x1E4AC8C` also takes `pause` on equality. Otherwise multiples of 1024
+  call the file-image `SleepEx` slot with `(1, 0)`, other multiples of 512
+  call it with `(0, 0)`, and the remaining multiples of 64 call the
+  file-image `SwitchToThread` slot (`0x12CD1D6–0x12CD222`). These are
+  counter-value conditions, not observed scheduling behavior.
+
   **Caller-source sample (original client, base-zero IDA addresses are raw file offsets).** IDA reports 283 direct code-call xrefs. A static sample across the image found field addresses rather than a single shared constant source: raw `0x3090F0` passes two cells in a runtime table at `base + recordIndex*16` and offsets `+0/+4`; `0x38BCD0` passes input-record `+0x10`; `0x797580` first loads a cell from context `+4`; `0x63D160`, `0x4B6B40`, `0x6A8610`, `0xAB60C0`, `0x1333080`, and `0x9E6C50` pass member addresses reached through map lookups; `0x88BE20` passes a cache-derived member value; `0x1338B00` passes fields at `+0x94` and `+0xB0`. Thin wrappers at `0x2FE4D0`/`0x2FE4F0`, `0xA7F260`, `0x1340150`/`0x1340360`, and `0x11BC560` pass `this` or `this+fieldOffset`. These callers consume the results as string-like data (for example `strlen` at `0x88BECC` and text assignment at `0x7975F1`), supporting a shared string/buffer-reference interpretation. This 15-function sample is not a classification of all 283 xrefs, and it does not identify a common owner or prove how every field is constructed.
 
   Byte fingerprints from the same raw-offset IDB: decoder `0x131233C` begins `8B 0B 8A 03 D1 E9 24 01 74 05 8D 79 02 EB 08 8B F9 81 E7 FF FF 7F 00 84 C0 74 0B A1 D0 BA E4 01 0F B7 34 01 EB 04 0F B6 73 03`, directly showing the low-bit split, both displacement formulas, the load from the global slot at PE VA `0x1E4BAD0` followed by the 16-bit read, and the inline high-byte read. Wrapper `0x2FE4D0` begins `55 8B EC 56 8B 75 08 56 51 51 E8 ...` and calls with `arg1=this`; `0x2FE4F0` begins `55 8B EC 56 8B 75 08 8D 41 04 56 50 51 E8 ...` and passes `arg1=this`, `arg2=this+4`. No binary or IDB changes were made.

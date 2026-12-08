@@ -76,7 +76,10 @@ raw `0x1312065` calls that slot. Success callback `0x32C070` later rebinds the
 triples. Exception and concurrent-reader behavior remain unestablished.
 Helper `0x6AA040` assumes primary rows sorted by unsigned key `+0x18` with
 stride `0x1C`; it performs a lower-bound search and neither sorts nor validates
-them. The caller rejects the end pointer and otherwise accepts only when its
+them. Equality at `0x6AA082–0x6AA097` keeps the lower half rather than
+returning the midpoint. For a valid range sorted in nondecreasing unsigned
+order, this selects the first duplicate when a key repeats; runtime ordering
+and duplicate contents are unknown. The caller rejects the end pointer and otherwise accepts only when its
 unsigned requested key is at least the candidate key; with sorted rows that
 means equality. Binding at `0x32C457–0x32C481` obtains the rows and count via
 metadata key `0x97DFAFF9` and helper `0x1310670`, which looks up a holder and
