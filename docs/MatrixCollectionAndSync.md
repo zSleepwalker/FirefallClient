@@ -949,6 +949,18 @@ and actual execution remain unresolved. Existing binary and model
 checks were inspected, not run; this pass does not establish invalid-index
 behavior or runtime results.
 
+On one conditional backend path, `0x12C8DC1–0x12C8DC3` subtracts the DWORD
+at the derived pointer from that pointer, so the resulting ESI is not
+necessarily the original receiver minus eight. The loop at
+`0x12C8DE0–0x12C8E35` calls through file-image imports `VirtualQuery`
+(`0x1AC42A8`) and, after checking the returned data, `VirtualFree`
+(`0x1AC42B4`) with ESI, zero, and `0x8000`. A zero return from either call
+branches away. These import identities come from REA PE-import evidence
+`ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`;
+loaded IAT targets, branch reachability, actual release, and other backend
+paths remain unknown. Instruction bytes were checked against the pinned
+sample; this is static evidence, not an observed API call.
+
 ### MT19937 array initialization and inclusive unsigned range
 
 Array seeder`0x1280010` is standard `init_by_array`: begin with scalar
