@@ -495,6 +495,14 @@ slot `+4` with the selected state pointer and does not test the result
 (`0x7FE29A–0x7FE2BB`). The writer file-image slot `+4` selects `0xBD8260`,
 which accepts that pointer as a 24-byte write source on a conditional path.
 This is a candidate dispatch, not evidence of live vptr selection or I/O.
+Before the replacement, `0x7FE466–0x7FE473` passes a nonnull current
+`+0xB4` value to `0x7FE2D0`. Following the allocation and optional
+constructor call, `0x7FE4E1–0x7FE504` diagnoses a nonnull candidate equal
+to the field but continues if the diagnostic returns. It then reloads the
+field, stores the candidate even when zero, and calls the reloaded old
+pointer's slot `+0` with argument 1 if nonnull (`0x7FE504–0x7FE518`).
+The prior helper and diagnostic may affect state; actual aliasing, virtual
+target, and ownership effects remain unknown.
 For a selected writer slot `+0xC`, `0xBD8410` first passes the header
 pointer and length eight to `0x12A0660`, requiring a return of eight; it then
 passes the payload pointer and zero-extended WORD at header `+4`, returning
