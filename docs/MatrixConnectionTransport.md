@@ -333,6 +333,11 @@ preparation only when the unsigned 32-bit time difference is at least 250
 into the pointer walk; `0xBE47AA` can return to the entry scan instead of
 exiting it. Pointer validity, helper effects, runtime ordering, timestamps,
 and delivery remain unobserved.
+On the below-250 path, nonzero node byte `+0x0D` skips the pointer-walk
+updates and compares the same node pointer to `[queue+0x50]`
+(`0xBE4761–0xBE4765`, `0xBE47A7–0xBE47AA`). Equality exits; inequality
+returns to the entry checks without a local pointer advance on that branch.
+This does not establish node type, pointer validity or eventual termination.
 It also feeds elapsed time back into the capped retry interval. Its
 peer frontiers, optional exact-sequence list, and matching outbound builder
 are described below; the remaining receive-window and reliability behavior
