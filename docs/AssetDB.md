@@ -518,6 +518,12 @@ another `0x131A5C0` call, and other values also repeat the call
 `0x131A8E9` calls slot `+4` of the receiver loaded from the record's first
 DWORD, with record `+0x1C` and two local addresses. That target and its
 effects are unknown; this trace does not establish a file open or read.
+When record `+0x50` is zero, `0x131A686` skips the preceding range-processing
+block and joins the `0x131A490` call. If that helper and any diagnostic
+return normally, execution still reaches the indirect provider call at
+`0x131A8E9` (`0x131A889–0x131A8E9`). The caller at `0x131B452` stores
+1 to record byte `+0x22` before entering this routine, but the intervening
+helper's effects and the live provider target remain unknown.
 
 Before that test, `0x131B3DA` ORs the byte with `[ESI+4]` and passes its
 address to `0x131C3C0`. If it is zero afterward, `0x131B3F1–0x131B416`
