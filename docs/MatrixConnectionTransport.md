@@ -454,6 +454,17 @@ PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 `CreateIoCompletionPort`, using **GameSocket* as the completion key**.
 It does not require a socket backpointer in the operation record.
 
+On the first-reference path, `0xBBD110` sets Network `+8` to 1 before
+calling `WSOCK32.dll!WSAStartup` with version `0x202` at `0xBBD20A`.
+A nonzero result takes the reporting and cleanup path, calls `0xBBD570`
+with `0xBB8`, and returns AL zero on normal continuation
+(`0xBBD210–0xBBD229`, `0xBBD3BD–0xBBD453`). The import at VA
+`0x1AC4DA0` on that path is `WSAGetLastError`. At the separate client
+initializer call `0x307208`, AL zero reports `Unable to init networking`
+and reaches its false-return cleanup (`0x30720D–0x30721F`,
+`0x3079A0–0x307A11`). This does not establish a live failure or a
+universal policy for other callers.
+
 The second inspected caller of network initialization, raw `0xE9BE03`, does
 not test its initializer result before continuing. On the completion-port
 creation failure path, `0xBBD110` calls cleanup `0xBBD570`; for its
