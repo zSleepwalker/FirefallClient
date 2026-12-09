@@ -537,6 +537,11 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
 # Round 33: ClientApi redirect header replay
 
 ## Observed
+- On dispatch of status `0x4000`, the redirect arm clears response `+8`
+  before checking request header count and context byte `+0x10`
+  (`0xBC1F3D–0xBC1F5B`). Either a zero count or nonzero byte then reaches
+  the zero-result epilogue without replay. This assumes valid pointers and
+  normal return; a pre-existing nonzero context `+0x14` prevents dispatch.
 - In `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`), the `0x4000`
   redirect branch calls `WinHttpCrackUrl` at `0xBC1F8C` and compares its
   parsed host text with the request's stored host text through `0x2FC540`
