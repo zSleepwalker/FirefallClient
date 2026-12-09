@@ -54,6 +54,14 @@ The UI manager constructor at raw file offset `0xBF7A80` sets the word at `+0x67
 
 On the successful UI-manager initialization path, raw `0xBFB310` receives a descriptor pointer as its eighth explicit stack argument (`[EBP+0x24]`). The call at `0xBFB8C6` invokes virtual slot `+0x30` on the object pointer at UI-manager `+0x974`, with argument `1`; its return value is ignored. The initializer then stores the original descriptor pointer verbatim at UI-manager offset `+0xA08` (`0xBFB8CE`) before setting the ready byte at `+0x672` (`0xBFB8DC`). In a separate caller sequence, the indirect getter call at raw `0x30B1B4` is followed by `ADD EAX, 0x48` at raw `0x30B1D8`; the adjusted pointer is then passed to another virtual call. This is pointer arithmetic, not a dereferenced field, and the concrete source object remains unresolved.
 
+Earlier, `0xBFB4F8–0xBFB51A` stores the value of stack argument
+`[EBP+0x10]` at manager `+0x974`. If the gate at `0xBFB537` passes but
+child initializer `0xCA66F0` returns zero, `0xBFB549` branches directly
+to the zero-return epilogue at `0xBFB668`. That caller edge performs no
+explicit rollback of the earlier store and bypasses the later `+0xA08`
+and ready-byte stores. Called or indirect code may still affect these fields;
+this is not a guarantee of their final runtime values.
+
 Coordinator Ghidra cross-checks for the initializer are mapped by
 `ev_200ded2b1b64d62db6f044a0d7fcdf68a63dc62d011411d74eb687a2cb3d9676` and
 pseudocode `ev_da8ec2556711b1fae71cc8b3b30b19999824a2d2c00c924ead94ece57778cd28`.
