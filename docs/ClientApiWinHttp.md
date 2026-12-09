@@ -667,7 +667,10 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
 - Resolved the callback-context `+0x11` cleanup flag's nonzero source.
   `ClientApi_WorkerDetachCompletionOnTeardown` (`0xBC2890`) tests worker
   `+0x1C` and writes `1` to its context's `+0x11` at `0xBC28CB`; it separately
-  closes and clears worker handle `+0x20`. The registered WinHTTP callback
+  calls `WinHttpCloseHandle` for a nonzero worker handle `+0x20`, then
+  clears that field without testing the call's return value
+  (`0xBC28CF–0xBC28DD`), if the call returns normally. This does not prove
+  a successful close. The registered WinHTTP callback
   checks the same context byte on `HANDLE_CLOSING` and releases/clears response
   pointer `+0x18` before releasing the context. Sample checks now cover both
   sides of that flag, the context pointer store at `0xBC3280`, and the separate
