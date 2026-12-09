@@ -388,6 +388,12 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   close path. IDA and pinned file bytes support this subset only; lower
   statuses, exceptional cookie behavior, live notification values, and
   other effects remain outside this conclusion.
+- Status `0x400000` branches to `0xBC263F`: it calls slot `+0x0C` on the
+  embedded request object at `+0x2C`, then compares context `+4` unsigned
+  with the returned value. If context `+4` is at least that value, it clears
+  request `+0x64` and calls `WinHttpReceiveResponse` with context `+0` and
+  zero (`0xBC2588–0xBC258E`, `0xBC263F–0xBC26B4`). The virtual target,
+  live status, API result and side effects remain unobserved.
 - The previous bounded local audit of
   `FirefallClient.exe.original` reported the same callback store/call
   addresses, and CompanionTools checks those instructions and the import

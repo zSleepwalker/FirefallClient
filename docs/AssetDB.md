@@ -319,6 +319,14 @@ Evidence: caller mapping `ev_b26819491bd9eab02b2665350e7ed5a34bf240ba5c035e0d2c1
 
 ### Conditional AssetDB-list resolver
 
+Before the operation switch containing the call to `0x1318C50`, handler
+`0xED91D0` checks DWORD `+0x0C` of its second stack argument. When it is
+2, the handler optionally calls slot 0 of receiver field `+0x28` with 1,
+then clears that field and returns EAX 1 if the call returns, bypassing the
+switch and resolver (`0xED9201–0xED923A`). Value 1 instead calls a
+diagnostic-shaped target, then reaches the switch if it returns
+(`0xED923D–0xED9269`). Field semantics and live indirect targets are unknown.
+
 The distinct resolver at raw `0x1318C50` can traverse the manager's
 `this+0x10` list. At raw `0xED92A9–0xED92B4`, a caller loads the manager
 from global cell VA `0x1DFFF5C` and calls it with an object-derived path or
