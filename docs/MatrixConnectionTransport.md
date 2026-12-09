@@ -313,6 +313,14 @@ value 1 wraps to `0xFFFE` before the unsigned checks and locally yields
 `N=32767`; masked values 0 and 2 fail the odd check. This arithmetic alone
 does not establish that an outer parser admits these values, that the input
 buffer is long enough, or that the loop completes at runtime.
+On the documented `0xBD3140` parser-to-queue path, the unsigned 16-bit
+`length-2` check at `0xBD322F–0xBD3235` admits lengths 2 through 1392 and
+rejects 1 before the normalized header is stored at `0xBD338D–0xBD33AE`.
+If that header is retained, parser-originated lengths passing the ACK
+arithmetic are odd values 7 through 1391, with `N` at most 694. Other
+producers, pointer validity and runtime behavior remain unresolved; the
+handler's own shorter-than-3 diagnostic falls through if it returns
+(`0xBD37AD–0xBD37D8`).
 The later retry scan initializes a marker from `+0x2E`, conditionally
 updates it while processing the optional WORD list, and enters the tree scan
 only when `(frontier - marker) & 0xFFFF` is at least `0x8000`

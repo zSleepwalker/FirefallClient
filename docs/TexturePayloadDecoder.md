@@ -18,6 +18,14 @@ less than one (`0xE98B9A–0xE98BB6`). If it remains unchanged during those
 calls, this produces one pass before reconstruction. Runtime memory and
 codec effects remain unknown.
 
+The wrapper saves the DWORD at its input-count pointer, clears that DWORD
+and the DWORD pointed to by EDX, then compares the saved value unsigned
+against 5 (`0x12ABBFD–0x12ABC19`). Values below 5 return 6 on normal
+cookie-check continuation. Each mode-16 caller tests this return and branches
+to the shared failure path on nonzero (`0xE98AD1–0xE98AD8`,
+`0xE98B2F–0xE98B36`, `0xE98B8D–0xE98B94`). Input-count values and actual
+decoding remain unobserved.
+
 For mode 13, `0xE98535–0xE98546` branches directly to the mode dispatch,
 skipping the scratch reuse, allocation and null check used by modes 0, 1,
 15 and 16. The byte table at raw `0xE98D58` selects jump-table entry 2,
