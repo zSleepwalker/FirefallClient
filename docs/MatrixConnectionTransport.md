@@ -303,6 +303,16 @@ The exact half-range takes the update path. The skip reaches `0xBE4567`, not
 a return: if the low WORD of the second stack argument exceeds 2, the code
 continues reading WORDs starting at input `+4`. This does not establish
 runtime receipt or complete selective-ack semantics.
+The opcode-2 and opcode-3 callers derive that count by masking the header
+WORD with `0x7FF`, subtracting 3 in 16 bits, rejecting results below 4 or
+odd, then shifting right once (`0xBD38E1–0xBD3920`,
+`0xBD3940–0xBD397F`). The handler initializes its optional-WORD loop count
+to the low WORD of `N-2` and advances the input by two on each completed
+iteration (`0xBE456B–0xBE4594`, `0xBE46ED–0xBE46F6`). Notably, masked
+value 1 wraps to `0xFFFE` before the unsigned checks and locally yields
+`N=32767`; masked values 0 and 2 fail the odd check. This arithmetic alone
+does not establish that an outer parser admits these values, that the input
+buffer is long enough, or that the loop completes at runtime.
 The later retry scan initializes a marker from `+0x2E`, conditionally
 updates it while processing the optional WORD list, and enters the tree scan
 only when `(frontier - marker) & 0xFFFF` is at least `0x8000`
