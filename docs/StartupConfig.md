@@ -320,6 +320,12 @@ downloader `0x386D90` to `0x3865C0`.
   raw `0xE53760`. The result reaches the epilogue without a local overwrite;
   this assumes the call and cookie check return normally. Runtime message
   delivery and teardown effects remain unknown.
+- Message `0x84` (`WM_NCHITTEST`) selects handler raw `0xE530CB` through
+  index byte raw `0xE537C8` and target slot raw `0xE53738`. The handler
+  calls a getter at global VA `0x1DFE970` slot `+0x3C`, then slot `+0x13C`
+  on its result. Zero AL selects the common `DefWindowProcW` path; nonzero
+  returns 1 through the epilogue (`0xE530CB–0xE530F1`). Live receiver,
+  callback target and message delivery remain unknown.
 - Message `0x1C` (`WM_ACTIVATEAPP`) branches directly to `0xE52EA3`.
   A nonzero result from callback `[EDI+0x4C]` returns zero immediately;
   otherwise the handler calls slot `+0x13C` and compares `wParam` with 1.
