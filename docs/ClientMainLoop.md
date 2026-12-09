@@ -78,6 +78,14 @@ of these paths execute or that preceding calls return.
   not tested before the shared call to `0xE4FE10` (`0xE55B5C–0xE55B73`).
   This continuation assumes a normal callback return and does not exclude
   side effects on later work.
+- In `0xE4FE10`, a zero receiver byte `+0` returns immediately. Otherwise,
+  a nonzero byte `+0x18`, or an unsigned index `+0x10` at least the
+  arithmetic-shifted `(end-begin)/4`, selects mask `0xFF`; the other path
+  takes the indexed entry's DWORD `+0x14` as the mask. For each indexed
+  entry, a nonzero intersection with its DWORD `+0x14` invokes its slot
+  `+8`; the return is not tested, and the loop recomputes its range after
+  each iteration (`0xE4FE13–0xE4FE6C`). Entry validity, mutations, mask
+  semantics, indirect targets and runtime calls remain unknown.
 - So the message pump and render-side per-frame calls are in this slot, not inline in RunLoop. No `Sleep`/`timeBeginPeriod` call was seen in `0xE55990` itself (scope: that function body only, not its callees).
 - `0x3289D0`: gated by `byte_1E4677A`; handles `dword_1E68204` (1 -> call imported function pointer `dword_1AC5054`, which resolves to `twitchsdk_32_release.dll`; 2 -> lookup + `dword_1E69348` +0x98 call, clear), then switches on `dword_1E6819C-1` (cases 0..3, jump table VA `0x729CF4`). Decompile fails (alignment-stack prologue `53 8B DC 83 EC 08 83 E4 F0`). Also called from bootstrap shutdown when the gate byte is set.
 - `0x30E1D0`: periodic status/log text builder (float compares at `dword_1E7354C+44` / `dword_1E734E4+44`, throttle fields App+0xBD4..0xBE0, `dword_1E60EA4`, `0x2FCC90`, `0xE546A0`).
