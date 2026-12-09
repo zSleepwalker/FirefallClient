@@ -209,8 +209,18 @@ adjustment, so invoking this slot forwards the Login object as `this` to the
 stored response-handler address. The response pointer already on the stack
 is preserved across the tail call.
 
+For response kind 4, the first dispatch table selects the `WinHTTP Error`
+literal and marks the non-kind-1 path (`0x63B864–0x63B8B3`, table entry
+raw `0x63C5D0`). If the marker is retained and the re-read response kind is
+still 4, the later dispatch selects the same literal and calls the global
+receiver's slot `+0xAC` with message ID `0x145` and a local buffer
+(`0x63BF4D`, `0x63C134–0x63C168`, `0x63C1E2–0x63C1F5`). The following
+code tests Login byte `+0x9E1`, clears `+0x9E0`, and reaches the retry gate
+on the zero branch (`0x63C206–0x63C214`). Live state, receiver identity and
+intervening call effects remain unknown.
+
 The login-response handler has a bounded retry branch: after clearing the
-response-in-progress byte at `+0x9E1`, it retries only when the Login
+response-in-progress byte at `+0x9E0`, it retries only when the Login
 member `+0x9E2`, which records the submission option, is nonzero and the
 response contains nonempty text.
 It decrements the counter at `+0x9E4`, initialized to 3 by the constructor.
