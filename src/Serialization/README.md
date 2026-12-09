@@ -134,6 +134,12 @@ For a nonempty table, the mapper first constructs a 0x20-byte result holder (`0x
 
 At final selection (`0x1311FDF`–`0x1312001`), if destination layout `+0x20` is non-null, the callback receives `(rowCount, ESI, &destinationRowStride)` and its returned EAX is stored in result-holder `+0x0C`; otherwise ESI is stored there directly. For zero rows, the mapper returns before constructing the result holder (`0x1311C18`). This recovers the branch and callback wiring, not pointer validity, ownership, or proof that the callback completes. The offline C# converter always returns independent byte arrays and does not emulate either native path.
 
+For the `0x8E3A6BCC` example below, the file-image entry's `+0x20` is
+nonzero (raw `0x19DB064` contains VA `0xB13420`, raw code `0x712820`).
+The mapper's zero-row exit therefore bypasses this callback's own
+zero-count return on that path; invocation still depends on reaching final
+selection and the live callback pointer remaining unchanged.
+
 One dispatch edge is now bounded: for unequal type IDs, the unsigned test at
 `0x1311151–0x1311157` sends source ID 0 or greater than 26 to
 `0x1311847`. On normal diagnostic return, that handler returns `AL=0`;

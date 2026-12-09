@@ -258,6 +258,9 @@ outstanding-tree count `+0x54` is below 512, it pops pending fragments from
 queue `+0x38`, assigns fragment sequence WORD `+2` from queue WORD
 `+0x28`, increments that WORD (wrapping at 16 bits), and inserts records
 into tree `+0x50`. This is queue promotion, not itself a Winsock send.
+Before assigning the sequence, a nonzero existing fragment WORD `+2` calls
+another diagnostic-shaped target; if it returns, the same overwrite and
+counter increment follow as for a zero WORD (`0xBE4A3D–0xBE4A69`).
 
 It considers records only while unsigned 16-bit
 `fragmentSequence - peerWindowSequence(+0x2C) < 256`. Records whose
