@@ -600,6 +600,12 @@ attempts to post a zero-byte/null-overlapped completion using the first
 argument as completion key (`0xBBD9DF–0xBBDA10`). Posting, dequeue and
 live callback delivery are not established by this static path.
 
+At `0xBD2D13–0xBD2D68`, handle `+0x118` unequal to `-1` and an already
+nonzero byte `+0xD94` each select a diagnostic, not a local early return.
+If those diagnostics return, execution stores 1 to `+0xD94` and calls
+`0x12CE310` with receiver `this+0x260` and argument 1 in either case.
+Diagnostic side effects and runtime queue behavior remain unknown.
+
 GameSocket vtable slot `+0x1C` is raw `0xBD2D10`; it marks byte `+0xD94`
 and drains the queue, but does not close the socket. The GameSocket deleting
 destructor (`0xBD03D0` -> `0xBD0410`) checks socket handle `+0x118` and, when
