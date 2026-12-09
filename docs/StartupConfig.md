@@ -252,6 +252,10 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 
 **Observed**
 - `0x12DD300` (this = ini object) handles lines starting with `.`; after the dot it string-compares (`dword_1AC4894`, inferred strncmp) against `include ` (8), `include? ` (9) and `include-all ` (12). Other text logs "Did not understand INI processor instruction '%s'". `.include-all` logs ".include-all '%s': directory does not exist" if the directory is missing and otherwise loads each listed file via `0x12DCE00`; a failing file aborts it. `.include?` dispatches through gate `0x12B78F0`: a false gate skips the loader and succeeds; a true gate invokes `0x12DCE00` and propagates its result. Since a `_wstat64i32` error (including not-found at check time) yields a false gate, that case skips successfully; this is not a reliable existence guarantee, and loader failure on the true-gate path still fails the directive. See Round 10 for the predicate and CRT return-value source. The only caller of ini constructor `0x12DAD70` seen is hotfix `0x386D90`; other ini users use other paths (scope: IDA xrefs).
+- For an unmatched directive, the logger call at `0x12DD50D` is followed
+  by AL zero and the epilogue (`0x12DD515–0x12DD528`) if it returns.
+  The file-image import at VA `0x1AC4894` is `MSVCR120.dll!strncmp`;
+  its runtime binding and caller handling of this failure remain unknown.
 - On the `.include-all` enumeration path, `0x12DD477` calls `0x12B6C60`
   with a zero-initialized output vector. The caller does not test the
   helper's return value; it computes `(end - begin) >> 2` using signed
