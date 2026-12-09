@@ -520,6 +520,14 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   response text at `+0x1C`, then requests more available data. A zero-byte
   read assigns observed response kind 1 if unset and returns the terminal
   result.
+- On the nonzero `0x80000` path, the byte count is added to context `+8`
+  modulo 32 bits. If context `+0xC` is zero, a `content-length` header
+  lookup and base-zero conversion supply a cached value, with missing or
+  zero converted values replaced by 1. A cached value greater than 1 is
+  used as the progress denominator; otherwise a separate calculation is
+  used. The resulting floating ratio is stored at request `+0x64`
+  (`0xBC2443–0xBC250C`). Its fallback policy and runtime values remain
+  unknown.
 - Statuses `0x10000`, `0x200000`, and `0x4000` have separate secure-failure,
   request-error, and redirect handling paths. Redirect policy and the exact
   response-kind meanings are not fully established.
