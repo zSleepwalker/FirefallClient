@@ -1046,6 +1046,19 @@ and returns `AL=1`, assuming the call returns (`0xBD6401–0xBD6423`,
 `0xBD6844–0xBD6858`). Nonzero passes this gate, not necessarily later queue
 conditions. The byte's semantics, other writers and live callback effects
 remain unknown.
+If the previously traced reader or wrapper construction path still supplies
+worker `+0x24` with its original vptr at that call, their file-image slot
+`+0x18` entries select different targets: `DefaultReplayReader` table raw
+`0x18726D4` contains VA `0xFD89C0` (raw `0xBD7DC0`), and the wrapper
+table raw `0x18728D8` contains VA `0xFE0D00` (raw `0xBE0100`). The latter
+forwards to slot `+8` of wrapper `+8` without explicit null checks; its
+nested target is unresolved. The former returns `AL=0` when reader `+0x0C`
+is zero. Otherwise it calls the `timeGetTime` import and tests the sign bit
+of the wrapping DWORD expression `reader+0x70 - tick + 0x1F4`. If set, it
+stores the tick at `+0x70` and calls `0x129F6C0` for each nonnull pointer
+at `+0x10` and `+0x14`, then returns `AL=1` if calls return
+(`0xBD7DC0–0xBD7E04`). These are conditional file-image candidates, not
+proof of the live receiver or any runtime timing or cleanup effects.
 If a later `0xBD62F0` invocation reaches the `+0x8D` check with that byte
 nonzero, it conditionally calls context slot `+4` with zero, sets worker
 `+0x54`, and returns `AL=0` before the reader slot `+8` call
