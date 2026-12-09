@@ -501,6 +501,11 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   headers through `WinHttpQueryHeaders` (`0x1AC4CE4`). The parsed header
   pairs are inserted into the response tree at `+0x10`, then the dispatcher
   calls `WinHttpQueryDataAvailable` (`0x1AC4CE8`).
+- The header parser treats normalized `content-type` specially: after
+  lowercasing the name, an exact comparison selects the value-assignment
+  helper on response `+0x18`, while other names reach tree insertion at
+  response `+0x10` (`0xBC22C6–0xBC2313`). Actual headers, prior field state
+  and runtime helper effects remain unknown.
 - For the numeric query at `0xBC2184`, zero return takes the error-helper
   path; a nonzero return stores the output DWORD at response `+0x0C`.
   The following raw-header query at `0xBC21C6` uses a null buffer and a
