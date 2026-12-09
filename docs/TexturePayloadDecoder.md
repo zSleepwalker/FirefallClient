@@ -26,6 +26,15 @@ to the shared failure path on nonzero (`0xE98AD1–0xE98AD8`,
 `0xE98B2F–0xE98B36`, `0xE98B8D–0xE98B94`). Input-count values and actual
 decoding remain unobserved.
 
+On the count-at-least-5 path, helper `0x12ABA30` reads five bytes from
+the property pointer, stores a clamped DWORD in its local state, then returns
+4 when the first byte is at least `0xE1` (`0x12ABA30–0x12ABA69`). The
+wrapper propagates that value through its normal cookie-check return
+(`0x12ABC33–0x12ABC51`, `0x12ABCFD–0x12ABD0D`). At the first mode-16
+call, that byte was copied from input offset `+9`; the nonzero result
+selects the shared failure path. The count check does not establish pointer
+validity, and live input or decoding outcomes remain unknown.
+
 For mode 13, `0xE98535–0xE98546` branches directly to the mode dispatch,
 skipping the scratch reuse, allocation and null check used by modes 0, 1,
 15 and 16. The byte table at raw `0xE98D58` selects jump-table entry 2,
