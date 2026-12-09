@@ -432,6 +432,10 @@ gate when result field `+8` is zero and returns whether that field is 2. A
 passing index 1 takes a separate call to `0xED8D60`; other passing indices
 take the result-copy path. No-match initialization, indirect callees and
 downstream opening are not established by this trace.
+If the index is nonzero and `0x1319290` returns false, the caller invokes
+a diagnostic, writes 4 to output `+0x0C`, and branches to the common
+continuation (`0xED92D0–0xED9303`), assuming the diagnostic returns.
+An index of zero bypasses that helper and reaches the result-copy path.
 
 After `0xED8D60` returns on the index-1 path, the caller stores its EAX at
 object `+0x28` and writes 3 to output `+0xC` without testing EAX
