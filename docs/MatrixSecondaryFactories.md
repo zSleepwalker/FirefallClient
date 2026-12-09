@@ -72,6 +72,13 @@ route dispatchers.
 | Turret route 5 | `0x81F2EF` / direct case | `0x81F2F9` | `Turret::WeaponProjectileFired` | `0x48` | `0xDC` at `0x81F307` | `0xB36520` → `0xB47D90` | `0x1BB033C` (`msg-83…`) | `0x1C726E8` / `.?AVWeaponProjectileFired@Turret@firefall@@` |
 | LootStoreExtension route 6 | `0x81F34A` / direct case | `0x81F354` | `LootStoreExtension::LootObjectCollected` | `0x40` | `0xDD` at `0x81F362` | `0xB43A70` → `0xB48040` | `0x1BB0280` (`msg-83…`) | `0x1C72608` / `.?AVLootObjectCollected@LootStoreExtension@firefall@@` |
 
+In the route-2 selector `0x53` case, a null allocation sets the message
+pointer to zero but still passes it to reader `0x83AD90`
+(`0x81EF1C–0x81EF53`). That reader forms addresses at pointer offsets
+`+0x28`, `+0x30` and `+0x38` for its callees (`0x83AD90–0x83ADBC`).
+These null-derived addresses do not establish the callees' effects, runtime
+allocation outcomes or safety.
+
 The base helpers temporarily install a common vptr and then a class-specific
 base vptr at `+0x00`; the derived constructors replace that with each
 route-specific primary vptr. The helpers initialize `+0x08` to 1, store the
