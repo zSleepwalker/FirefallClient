@@ -145,6 +145,12 @@ One dispatch edge is now bounded: for unequal type IDs, the unsigned test at
 `0x1311847`. On normal diagnostic return, that handler returns `AL=0`;
 the row mapper clears the current bit and resumes field iteration at
 `0x1311ED7` (`0x1311F73–0x1311F9F`), rather than immediately returning.
+An in-range example also reaches that handler: with `[EBP+0x10] = 11` and
+`[EBP+8] = 1`, byte-table entry raw `0x13118CE` is `0x0C`, selecting jump
+table entry raw `0x13118C0` containing VA `0x1712447` (raw `0x1311847`).
+If the handler's diagnostic is skipped or returns normally, its zero result
+causes the same bit-clear path. This example does not establish live data
+or the destination contents.
 IDA instructions and pinned sample bytes support this local path, not all
 unsupported pairs, overall conversion success, or runtime behavior.
 
