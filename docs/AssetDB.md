@@ -103,6 +103,13 @@
   `0xE52370`, after a nonempty result from a `localassets` list query.
 - `0x38B310` is an asset-path reconfigure routine. On the initializer path, raw `0x306D6B` loads global VA `0x1DFFFD4` into ECX and raw `0x306D77` calls it; the prologue copies ECX to EDI. It separately loads global VA `0x1DFFF5C` for the search-list manager's lock and list operations. It reads config via `0x12DC080` (ini get) for `Preview`, `searchlocalfirst`, `[FilePaths] AssetPath` (default `system/assetdb`), and `InstallDir` / `Development`; the selected `AssetPath` value reaches the AssetDB-list add wrapper `0x38D2B0` / `0x1318080`.
 - `0x1317AD0` normalises a path (length <= 0x200, appends separator, validates), logging on failure.
+- For null, empty, or longer-than-`0x200` input, `0x1317AD0` calls
+  `0x2ED250` with its output and an empty literal (`0x1317B01–0x1317B2F`,
+  `0x1317CD7–0x1317CE4`). The helper clears the output DWORD and returns
+  on the empty-literal path (`0x2ED27D–0x2ED294`). On normal return,
+  writer `0x1318080` tests that DWORD and skips insertion when zero, but
+  returns the output-object pointer on either path (`0x13180CB–0x1318136`).
+  Runtime input and helper effects outside this bounded path are unknown.
 - A pinned-image follow-up distinguishes the query result from the add input:
   `0xE52370` queries the ordinary list for literal `localassets` via
   `0xE56C00`/`0x1317DC0`. If its argument is nonnull and the byte at its
