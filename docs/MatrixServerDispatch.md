@@ -1059,6 +1059,14 @@ stores the tick at `+0x70` and calls `0x129F6C0` for each nonnull pointer
 at `+0x10` and `+0x14`, then returns `AL=1` if calls return
 (`0xBD7DC0–0xBD7E04`). These are conditional file-image candidates, not
 proof of the live receiver or any runtime timing or cleanup effects.
+When the sign bit is clear, that reader also returns `AL=1` without the
+tick store or cleanup calls; the worker does not test the slot return.
+Helper `0x129F6C0` returns without its later stores unless child `+0x10`
+is `0x1C4F` or `0x79B1`. The former clears `+0x40/+0x44`. Both accepted
+values clear `+0x5C`; for nonnull `+0x60`, they call the file-image `free`
+import unless `+0x5C` equals `-4`, then clear `+0x60` on normal continuation
+(`0x129F6C7–0x129F712`). Child identity, aliasing and runtime effects remain
+unknown.
 If a later `0xBD62F0` invocation reaches the `+0x8D` check with that byte
 nonzero, it conditionally calls context slot `+4` with zero, sets worker
 `+0x54`, and returns `AL=0` before the reader slot `+8` call
