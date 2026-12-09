@@ -518,6 +518,11 @@ outer stop byte is reread at `0xBBC9CE`; a quiet worker can reach that read
 through the empty-dequeue path if the relevant calls return normally, but the
 exact wait depends on `EBX` at the fallback test. Callbacks and maintenance
 may delay progress.
+At entry, `0xBBC878–0xBBC87C` sends a nonzero worker byte `+4` directly to
+the exit call through VA `0x1DF9760`; otherwise the batch runs. After the
+batch, zero at `0xBBC9CE` repeats the outer loop, while nonzero falls through
+to that exit call and return (`0xBBC9D5–0xBBC9E7`). These gates do not
+establish that sockets close or network teardown completes.
 
 On a successful dequeue, the native path tests the completion key; if it is
 null, it calls a diagnostic and reloads the key, then dereferences it at
