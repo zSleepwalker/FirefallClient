@@ -178,7 +178,12 @@ The tree walk and final unsigned key check select either a candidate or the
 sentinel; only a non-sentinel candidate reaches conversion. The sentinel path
 calls a diagnostic and, if it returns, advances to the next catalog entry
 (`0x1310E37–0x1310E9E`). Diagnostic effects and runtime tree contents are
-unverified.
+unverified. At each searchable node, keys greater than or equal to the
+requested hash retain that node and traverse left; smaller keys traverse
+right. The final gate rejects a candidate strictly greater than the hash
+(`0x1310E40–0x1310E5B`). Under the ordered-tree invariant, the retained
+candidate is a lower bound and acceptance implies equality; the instructions
+do not independently validate tree ordering.
 
 Catalog index 2 points to raw `0x19D9D5C`, hash `0x63B20BB7`, stride 8 and
 two destination fields. Its initializer pointer at `+0x1C` resolves to raw
