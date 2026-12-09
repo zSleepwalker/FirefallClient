@@ -385,9 +385,15 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   reaches `0xBC2594`, which jumps to the zero-result epilogue at `0xBC20CD`.
   With the stack-cookie check taking its normal matching path, EAX remains
   zero and the callback's result test at `0xBC2767` skips its nonzero-result
-  close path. IDA and pinned file bytes support this subset only; lower
+  close path. IDA and pinned file bytes support this subset only; other
   statuses, exceptional cookie behavior, live notification values, and
   other effects remain outside this conclusion.
+- Separately, status `1` reaches the same zero-result epilogue via
+  `0xBC1DE5–0xBC1E1B`. If context `+0x14` is zero and the cookie check
+  returns normally with EAX preserved, the callback skips its error-state
+  and close path; a nonzero context skips dispatch instead. A handle mismatch
+  can still invoke the earlier diagnostic. This is a static route, not an
+  observed notification.
 - Status `0x400000` branches to `0xBC263F`: it calls slot `+0x0C` on the
   embedded request object at `+0x2C`, then compares context `+4` unsigned
   with the returned value. If context `+4` is at least that value, it clears
