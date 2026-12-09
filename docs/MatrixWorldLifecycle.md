@@ -109,6 +109,14 @@ the database's flat/raw code addresses are not treated as PE VAs.
   observed allocation sizes and field destinations, not semantic class names.
   In the `TfWorld_Initialize` call, ECX is zero; the optional allocations at
   root `+0x2C`, `+0x50`, and `+0x88` are therefore on the taken path.
+- In the pinned `FirefallClient.exe` sample, the `0x60`-byte child allocation
+  for root `+0x18` selects zero on allocation failure and skips the equality
+  diagnostic (`0x9B7448–0x9B74A0`). If the root field access is valid, the
+  join stores that zero and, if its prior value was nonzero, calls `0xA78200`
+  and then `0x12C8D60` with the old pointer. It continues to the next
+  allocation if those calls return (`0x9B74A0–0x9B74BC`). The root
+  constructor initially zeroes `+0x18` at `0x9B8334`; intervening effects,
+  allocation outcomes and runtime reachability remain unknown.
 - Root `+0x14` receives a `0x188`-byte child. Constructor `0x9B5440` receives
   root `[0]` and installs vtable VA `0x1C70968`; following the original PE
   section/RTTI records identifies this child's type as
