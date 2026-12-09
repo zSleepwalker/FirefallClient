@@ -843,6 +843,10 @@ Runtime API behavior and notification ordering are not observed.
   it computes unsigned 64-bit elapsed microseconds from `timeGetTime()*1000`
   and the worker timestamp at `+0x28/+0x2C`. Elapsed time must be strictly
   greater than `0x07270E00` (120 seconds) to remove the worker.
+- With elapsed high DWORD zero and low DWORD at or below `0x07270E00`,
+  including equality, the unsigned branch at `0xBC4007` skips removal and
+  continues the scan at `0xBC4073–0xBC4083`; an exhausted scan falls through
+  to the separate pool-growth gates. This does not establish pump cadence.
 - A pinned-image trace ties `+0x1C` to the WinHTTP callback-context pointer;
   its presence does not by itself prove request completion or success. The
   route pump calls `0xBC2B30`, whose response-completion path contains a

@@ -53,6 +53,11 @@ the candidate's `+4`. The search at `0x6A9FC0` acts as a lower-bound search;
 only if keys are ascending does that gate imply equality and preserve the
 original ID for a missing key. Ordering, the flag's semantic meaning and
 runtime values remain unknown.
+When the flag is zero and remap count is zero, the computed base and end
+are equal. Search `0x6A9FC0` returns the base without examining a row, and
+the caller passes the original ID to `0x6A6B00`
+(`0x6A8BF3–0x6A8C23`, `0x6A9FC9–0x6A9FD0`, `0x6AA005–0x6AA00A`).
+This empty-table case does not depend on key ordering.
 
 At raw `0x390F20`, the result of `0x3914F0` gates the call to wrapper
 `0x3909C0`: nonzero is forwarded to the wrapper, while zero instead calls
