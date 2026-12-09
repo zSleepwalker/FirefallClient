@@ -303,6 +303,17 @@ downloader `0x386D90` to `0x3865C0`.
 - A pinned-image PE/Capstone trace found that the constructor initializes the `this+0xB8` block through raw `0x3248F0`, zeroing those six fields. On the non-bypassed startup path, raw `0xE54C33–0xE54C3A` copies an incoming argument into that block through `0xE551F0`; the argument's producer and contents remain unknown. The later helper `0xE53AC0` tests and calls the `+0xF0` value at raw `0xE53E5F–0xE53E69`. No other field's invocation was established in the bounded paths, and no indirect target or runtime call was observed.
 - Window helper `0xE546F0` registers procedure VA `0x01253940`, which maps to raw `0xE52D40` (not raw `0x1253940`). A pinned-image PE/Capstone trace found four stack arguments, message-specific dispatch and a common `DefWindowProcW` path at raw `0xE535C2–0xE535CC`. The procedure uses indirect callbacks whose targets remain unresolved; the trace did not observe Windows messages or establish the six guarded fields' roles.
 - Coordinator IDA instruction and jump-table bytes (index table raw `0xE5371C`, target table raw `0xE53708`) show that `WM_DESTROY` (`2`) selects raw `0xE52FEC` and returns zero, while `WM_CLOSE` (`0x10`) selects `0xE52E94`, calls an unresolved pointer at `[EDI+0x50]`, then returns one on normal continuation regardless of that call's result. These routes bypass the common `DefWindowProcW` path; no runtime messages or callback invocations were observed.
+- The same tables map message `5` (`WM_SIZE`) to raw `0xE533AA`
+  (index byte raw `0xE5371F` is 1; target raw `0xE5370C` is VA
+  `0x1253FAA`). A nonzero global byte VA `0x1EDB5F8` calls `InvalidateRect`
+  and then returns zero on normal continuation. Otherwise the handler calls
+  `GetClientRect` without testing its result, calls object slot `+0x58`,
+  and, subject to message-parameter and rectangle gates, calls slot
+  `+0x54` with a selected state and rectangle-derived dimensions
+  (`0xE533C5–0xE5344B`). That path also clears EAX and jumps directly to
+  the epilogue at `0xE535D2`, bypassing `DefWindowProcW`. Indirect targets,
+  valid rectangle contents, message delivery and runtime effects remain
+  unverified.
 - A pinned-image PE/Capstone trace connects that pointer to the guarded block on the normal helper setup path: raw `0xE55086–0xE55099` passes `this+0xB8` to `0xE546F0`, which passes that value to `SetWindowLongA` with index `-21` at `0xE548D8–0xE548DC`; the procedure retrieves index `-21` with `GetWindowLongA` at `0xE52DB5–0xE52DC5`. If that stored value is retrieved, `[EDI+0x50]` aliases `this+0x108`, copied from incoming argument `+0x50` by raw `0xE55323–0xE55326`. The bounded procedure path does not check the retrieved pointer or callback for null before the close call, and the helper does not establish that the store succeeded. The actual runtime target remains unknown.
 - A null `CreateWindowExW` result branches away from the userdata store at
   `0xE54855–0xE54857`. On the nonnull path, the code does not test the
