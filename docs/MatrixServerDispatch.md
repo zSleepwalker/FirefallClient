@@ -1399,7 +1399,12 @@ policy/ownership transfer remain unproven.
 The parser's returned pointer is still passed through EAX by both `0x821BA0`
 and the wrapper `0x821DE0`. The registration field is therefore distinct
 from the readiness probe at `0xBD68F4`, which calls a vtable slot through an
-object at `this+0x24`; its AL result sets or clears `this+0xB1`. The separate
+object at `this+0x24`. Nonzero `this+0x8D` or zero `this+0x8C` returns
+AL zero without invoking the probe or locally writing `this+0xB1`
+(`0xBD68D3–0xBD68E3`, `0xBD6908–0xBD690B`). Otherwise the routine writes
+1 to `+0xB1` before the call and clears it if the call returns zero; a
+nonzero return leaves any intervening changes intact (`0xBD68E5–0xBD6907`).
+The live state and indirect target remain unknown. The separate
 store of `0xC227A0` into `qword_1EDD1EC` at `0x7FE9F0` remains an independent
 state update. No code or data xrefs to raw `0x821DE0` or mapped VA `0xC229E0`
 were found in the current IDA database; the wrapper's application caller and
