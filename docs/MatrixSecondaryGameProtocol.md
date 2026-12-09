@@ -10,12 +10,17 @@ constructor `0x5263D0`. The constructor passes selector `0x74` to helper
 object `+0x30`: DWORD `0x1C80CC4` followed by three zero DWORDs.
 
 Reader `0x5EF1F0` reads DWORDs at `+0x28` and `+0x2C` through `0x3370A0`.
-It then invokes virtual slot `+0x10` on the state at `+0x30`, passing the
-remaining stream length and input pointer. The shared `slBlob` method resizes
-the blob to that length without preserving prior contents, then copies the
-remaining bytes if its storage pointer at `+4` is non-null. Their semantic
-interpretation remains unknown. On allocation failure, ESI is zeroed before
-the reader setup; runtime consequences are not inferred.
+If the remaining stream length is zero, it skips the blob call and cursor
+update (`0x5EF213–0x5EF218`, `0x5EF24B`). Otherwise it invokes virtual slot
+`+0x10` on the state at `+0x30`, passing the saved length and input pointer.
+If the constructor's vtable remains installed, this slot selects the shared
+`slBlob` method, which resizes the blob to that length without preserving
+prior contents, then copies the remaining bytes if its storage pointer at `+4`
+is non-null. The reader advances the cursor by the saved length and subtracts
+it from the current remaining count; a smaller current count takes a diagnostic
+before subtraction if the diagnostic returns (`0x5EF223–0x5EF248`). Their
+semantic interpretation remains unknown. On allocation failure, ESI is zeroed
+before the reader setup; runtime consequences are not inferred.
 
 ### Selector 0x75: `AbilityFailed`
 
