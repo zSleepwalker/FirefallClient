@@ -136,6 +136,12 @@ layout reaches the mapper or that either runtime descriptor is valid.
 
 When layouts differ, the mapper at `0x1311BD0` scans source descriptor hashes in order for every destination field (`0x1311D26`–`0x1311D58`), recording the first match's zero-based index or `-1` when absent. `MapSourceFieldsByHash` reconstructs that map. The mapper checks per-row source null bits at row base + table null-bitmap offset (+12) + field null-bit index (+8) divided by eight; `0xFF` means the field has no null bit (`0x1311E65`–`0x1311EA6`). `IsSourceFieldNull` reconstructs this check with bounds validation. On a null source, a present destination null-bit index is set in its row (`0x1311EAC`–`0x1311ED2`); `MarkDestinationFieldNull` reconstructs that operation. The mapper calls `0x1311100` for present fields.
 
+When a source null bit is set and the destination index is `0xFF`,
+`0x1311EB1` skips the destination bitmap write and reaches the next-field
+continuation at `0x1311ED4`, bypassing conversion for that field
+(`0x1311EAC–0x1311EE7`). This does not establish the destination's prior
+contents or that the branch occurs in a live table.
+
 For a negative mapped index, including the absent-field sentinel `-1`,
 the signed branch at `0x1311E49–0x1311E4B` skips descriptor handling,
 null-bit propagation and conversion, then advances the field loop at
