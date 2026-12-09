@@ -68,7 +68,10 @@ Another consumer, raw `0x669090`, iterates `0x2C`-byte candidate records and
 compares each candidate's primary-row `+0x10` text with the string at its
 input object's `+0`. A missing row uses an empty string; only bytewise
 equality reaches the candidate's `+0x24` gate helper `0x777400`
-(`0x6690D1–0x66919C`). If that helper returns nonzero, a separate `0x6A6B00`
+(`0x6690D1–0x66919C`). A text mismatch advances to the next candidate,
+but a matching candidate whose helper returns zero immediately returns
+`AL=0` instead of trying later candidates (`0x669162–0x66919C`). If that
+helper returns nonzero, a separate `0x6A6B00`
 lookup uses the other input's `+8` ID, and a found row's `+0x10` text is
 copied through the destination at input `+4` (`0x66919E–0x6691FF`); empty
 or null text instead takes the helper path at `0x669200`. Both accesses use
