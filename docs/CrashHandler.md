@@ -418,3 +418,12 @@ signed comparison permits the tag check and the prior value's low nibble
 is 3 or 4. After further processing it calls the walker with the same
 context and mode 5 (`0xC29484–0xC2948B`). This slot is not established
 as one of the linked frames, and its ownership and removal remain unknown.
+
+At `0xC2942D–0xC29468`, the caller tests the low nibble of the tag at
+`context[+8]-0x10`, offset `+8`. Tag 3 optionally calls `0xCD9E00` when
+`[[context+0x0C]+0x0C]` is signed-positive, reloads `context+8`, and calls
+`0xCD6550`; it then joins tag 4 in deriving a value from the slot's first
+DWORD plus `0x10`. Other tags use zero. At `0xC2946B–0xC2947F`, a signed
+global threshold greater than 5 skips a call to `0x12C2030`; both paths
+reach the mode-5 walker on normal continuation. Helper effects, slot
+identity after the reload and live tag or threshold values remain unknown.
