@@ -332,6 +332,12 @@ Null and empty path arguments also bypass scanning and list selection
 (`0x1318CFC–0x1318D07`), reaching `0x1318BB0` with a local three-DWORD
 value initialized to `{0, 0, 1}` (`0x1318CD7–0x1318CF2`,
 `0x131923F–0x1319248`). The resulting status semantics remain unknown.
+For unchanged local values, `0x1318BB0` writes `{0, 0, 1}` to the result
+destination; its conditional reference increments are skipped for the two
+zero source pointers (`0x1318BE5–0x1318C37`). This branch contains no
+direct store to the separately supplied index output; the caller subsequently
+reads that output, whose prior value and possible indirect changes are not
+established by this trace.
 The caller at `0xED928F–0xED92B4` substitutes VA `0x1C5EA68` when its
 `+0xC` member is null; the pinned file image at raw `0x185D668` begins with
 a NUL byte, so an unchanged fallback takes that empty-path branch. A nonnull

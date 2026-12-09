@@ -269,6 +269,12 @@ One worked callback example (table hash `0x8E3A6BCC`, destination stride 8 bytes
 
 The row-handle vtable pointer in that example is PE VA `0x1C6883C`, at raw file offset `0x186743C` according to the PE section table; its first two entries are `0x00B0DFF0` and `0x00B25720`, mapping to raw code offsets `0x70D3F0` and `0x716B20`. Slot 0's bytes begin `55 8B EC F6 45 08 01 56 8B F1 C7 06 30 88 C6 01`; it writes the object vtable to `unk_1C68830`, tests the low bit of the first stack DWORD, and conditionally calls raw offset `0x12C8D60`. Slot 1 begins `8B 0D 54 FC E4 01 A1 50 FC E4 01 C7 05 48 FC E4 01 00 00 00 00`; direct instruction decoding shows it clears several globals and zeroes a 16-bit member at `+8` in 12-byte entries across a global range. The purpose of those actions relative to this row-handle type is not established; neither slot is named as a generic destructor beyond the direct call behavior. `Sdb_InitConvertedTableResult` at raw `0x130FBD0` initializes holder `+0x18` to null, and the traced row mapper does not assign that field. Reset performs the observed counter updates and conditional slot calls for this field only when non-null; their semantics and ownership implications are not established, so its non-null producer, if any, remains unknown. `SdbNativeRowHandle32` and `SdbNativeRowHandleVTable32` preserve the observed pair layout and address constants without implementing either native call.
 
+The reset's `+0x18` handle path reaches the `+8` decrement only when the
+first decrement at handle `+4` produces zero and slot 0 returns normally.
+A nonzero first result skips both slot 0 and the second decrement
+(`0x13120AC–0x13120D9`). The earlier catalog callback may affect the
+subsequently loaded handle.
+
 If an element still has the builder's `0x1C6883C` vtable at cleanup, the
 zero argument pushed at `0x712958` makes slot 0's bit test branch around
 its conditional `0x12C8D60` call (`0x70D3F3–0x70D407`); slot 0 still
