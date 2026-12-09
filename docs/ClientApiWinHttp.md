@@ -767,6 +767,18 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   Short status data is treated as a zero mask without an assertion. The
   sample-backed model records the labeled-bit mask `0x8000007F`; individual
   client text labels are still encoded and unnamed.
+- The dispatcher selects this path only for status `0x10000`
+  (`0xBC1E15–0xBC1E1B`). It passes 12175 to helper `0xBC1C40`
+  (`0xBC1F13–0xBC1F18`), whose positive-code conversion returns
+  `0x80072F8F` on normal continuation (`0xBC1D1A–0xBC1D23`,
+  `0xBC1D62`). A status-information length below four skips the mask read
+  but still reaches that fixed error path. The dispatcher preserves the
+  helper result across cleanup and bypasses its zero-result instruction at
+  `0xBC20CD`; if callback context `+0x14` is still zero, the callback stores
+  the error, sets response kind `+8` to 4 only if unset, and calls the
+  `WinHttpCloseHandle` import (`0xBC2767–0xBC2785`). This is conditional
+  static flow, not evidence that WinHTTP emits the notification or that the
+  API call succeeds.
 
 # Round 44: ClientApi pre-send failure handoff
 
