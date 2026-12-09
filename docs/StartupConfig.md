@@ -314,6 +314,14 @@ downloader `0x386D90` to `0x3865C0`.
   the epilogue at `0xE535D2`, bypassing `DefWindowProcW`. Indirect targets,
   valid rectangle contents, message delivery and runtime effects remain
   unverified.
+- Conditional on the engine-system instance and its constructor-installed
+  vtable VA `0x1C77C2C` being in use at each call, file-image slots
+  `+0x58/+0x54` select raw `0xE4FB20/0xE53FA0`, respectively. The former
+  returns receiver field `+0x130`. Alias initialization copies the address
+  of the factory's instance slot through globals at raw
+  `0x2D2D60–0x2D2D75`; the handler reloads its global before the second
+  virtual call. Neither actual receiver nor retained vtable is established
+  at runtime.
 - A pinned-image PE/Capstone trace connects that pointer to the guarded block on the normal helper setup path: raw `0xE55086–0xE55099` passes `this+0xB8` to `0xE546F0`, which passes that value to `SetWindowLongA` with index `-21` at `0xE548D8–0xE548DC`; the procedure retrieves index `-21` with `GetWindowLongA` at `0xE52DB5–0xE52DC5`. If that stored value is retrieved, `[EDI+0x50]` aliases `this+0x108`, copied from incoming argument `+0x50` by raw `0xE55323–0xE55326`. The bounded procedure path does not check the retrieved pointer or callback for null before the close call, and the helper does not establish that the store succeeded. The actual runtime target remains unknown.
 - A null `CreateWindowExW` result branches away from the userdata store at
   `0xE54855–0xE54857`. On the nonnull path, the code does not test the

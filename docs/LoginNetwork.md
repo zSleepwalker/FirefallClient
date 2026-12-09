@@ -50,6 +50,16 @@ substitutes the candidate's `+0` only after its bounded search accepts it
 (`0x6A8BEE–0x6A8C23`). The flag's semantic meaning and runtime values are
 unknown.
 
+At raw `0x390F20`, the result of `0x3914F0` gates the call to wrapper
+`0x3909C0`: nonzero is forwarded to the wrapper, while zero instead calls
+`0x3915F0` with the destination and returns that destination. The latter
+passes immediate VA `0x1B3FDB9` to `0x2ED250` (raw `0x3915F6–0x391605`);
+the file byte at that VA is zero. Within `0x3914F0`, a null `0x391680`
+result or null first pointer produces zero; otherwise the returned value is
+the pointed object's `+4` field (`0x39155B–0x391571`, `0x3915D0`).
+Other causes of zero and the helper's effects remain unresolved; this is
+static control flow, not an observed lookup.
+
 Manager `+4` supplies the selector at raw `0x3909D9`. The table at VA
 `0x1DE0868` maps selectors `0..5` to `en/ko/de/fr/zh/ru`, respectively, and
 text-pointer offsets `+0x10/+0xC/+0/+4/+0x14/+8`. Null or empty selected text
