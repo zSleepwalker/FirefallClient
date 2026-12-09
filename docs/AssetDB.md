@@ -492,6 +492,16 @@ another `0x131A5C0` call, and other values also repeat the call
 DWORD, with record `+0x1C` and two local addresses. That target and its
 effects are unknown; this trace does not establish a file open or read.
 
+Before that test, `0x131B3DA` ORs the byte with `[ESI+4]` and passes its
+address to `0x131C3C0`. If it is zero afterward, `0x131B3F1–0x131B416`
+passes the callee's return without a null test to queue helper `0x12CE310`,
+using receiver `EDI+0xD8+index*0x18`, calls an unresolved IAT target with
+`[EDI+0x1D0]`, and returns the saved value if calls return. The helper
+increments queue `+0x10`, allocates a node, exchanges a tagged pair with
+`lock cmpxchg8b`, and stores the value and link (`0x12CE32A–0x12CE3ED`).
+Its null-allocation branch reaches a write through zero; successful enqueue
+and runtime execution are not established.
+
 Before those indirect calls, `0xED8DE5–0xED8DF6` selects either the
 nonzero pointer read from the text-wrapper result or a constant fallback,
 passes it in ECX to `0xDD87A0`, and saves EAX for later use. The helper
