@@ -212,7 +212,9 @@ forcing reliable fragmentation” and changes the channel to 2. This
 establishes that channel 3 is an unreliable path and channel 2 supplies
 the promoted reliable-fragment path; channel 1's complete delivery policy
 is still unknown. Native code asserts channel-3 payloads over `0x56C`
-(1388 bytes).
+(1388 bytes). If that diagnostic returns, the oversized channel-3 path
+continues to the same channel-2 promotion (`0xBD3BBC–0xBD3C04`); the
+diagnostic's runtime behavior and later queueing remain unverified.
 
 For channels 1/2, each fragment retains a reference to the **original**
 application buffer at fragment `+8` and stores its payload slice offset
