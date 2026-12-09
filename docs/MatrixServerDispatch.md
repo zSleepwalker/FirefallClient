@@ -1666,5 +1666,10 @@ Selector `0x55`'s 12-byte temporary prefix and selector `0x6D` body
 consumption also remain open. The immediate `0x81CC50` pass-throughs, dialog
 primary-vftable roles, ReplayReader registration, and conditional recipient
 dispatch through `0x81BB90` are recorded above. The indirect parser invocation
-and parsed-object ownership details are still open; numeric application codes
-are not assigned event names.
+and queue-to-consumer pointer path are now byte-traced: insertion copies the
+returned pointer without a visible retain, and the worker decrements the
+current pointer only on the non-null-context path after callback dispatch.
+For route-2 selector `0x53`, the object starts with reference count 1, but
+callbacks may replace the pointer and the null-context path skips the
+decrement. Generic ownership transfer, aliases, and final release remain
+unresolved; numeric application codes are not assigned event names.

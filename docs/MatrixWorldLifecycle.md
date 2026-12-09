@@ -102,8 +102,10 @@ the database's flat/raw code addresses are not treated as PE VAs.
   to `0x9B82C7` on zero. That path calls `0x9B8490` and `0x12C8D60`
   with the root, then returns zero if both calls return normally. The first
   two fields are read again for the checks, so stability across intervening
-  calls is not established. The actual virtual targets, helper effects, and
-  resource-provider type remain unresolved.
+  calls is not established. For this `.original`-only trace, the actual
+  virtual targets and provider type remain unresolved; the separate pinned-
+  sample follow-up below identifies static targets but not live instance
+  state.
 - Factory allocations are recorded as `(root field, byte count, conditional)`
   in `SceneFactoryNativeLayout.KnownChildAllocations`; those records preserve
   observed allocation sizes and field destinations, not semantic class names.
@@ -141,7 +143,51 @@ the database's flat/raw code addresses are not treated as PE VAs.
   to `[*VA 0x1E00060]+0xF8` at `0x9B2D66–0x9B2D6F`.
   LookingGlass initialization reaches that helper at `0x65A903` and checks
   its return. The global pointer cell is zero in the file image; its live
-  value and the scene receiver remain unobserved.
+  value and the active factory's live provider receiver remain unobserved.
+
+### Pinned-sample provider and publication follow-up
+
+This follow-up uses the pinned
+`D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`
+(40,197,848 bytes; SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`), not
+the `.original` sample used above. Code addresses are raw offsets; VAs are
+mapped using `BinaryLayout.md`.
+
+**Observed**
+
+- The factory reads the global at VA `0x1DFE970`; its file-image dword is
+  `0x1C7870C`, the `oRenderSystem` vtable. Its slot `+0x3C` at VA
+  `0x1C78748` points to raw `0xE96380` (VA `0x1296F80`). That getter returns
+  the dword at VA `0x1DE05FC`, whose file-image value is `0x1E72DF8`. This
+  value falls in the `.data` virtual range beyond its raw-backed extent, so
+  the live object and its current vptr are not established by the file image.
+- At raw `0x9B7D11–0x9B7D2E`, the factory calls the getter with the global-cell
+  address as `this`, then uses the returned pointer as `this` for slot `+0x30`
+  with key `"RenderScene"`. It repeats this for `"WorldMapScene"` and
+  `"SinvironmentScene"` at `0x9B7D41–0x9B7D70`, storing the results at root
+  `+0`, `+4`, and `+8` before checking them. The file-backed `oD3DRenderAPI`
+  vtable at VA `0x1C79ED4` has RTTI name `.?AVoD3DRenderAPI@@`; slot `+0x30`
+  points to raw `0xF255A0` (VA `0x13261A0`). That routine allocates
+  `0x18F48` bytes and constructs a named scene. The static slot target and
+  RTTI do not prove the live object's vptr or that these calls execute.
+- `TfWorld_Initialize` calls the root factory at `0x64B500` with `ECX=0`,
+  stores its result at `tfWorld+0x14`, and on a non-null result publishes
+  root `[0]` to `[VA 0x1E00060]+0xF8` (`0x64B4F8–0x64B52F`). Cell
+  `0x1E00060` is zero in the file image. Its conditional creator and
+  `fx::ParticleManager` RTTI are detailed in the factory-node record below.
+- The separate `oEngineSystem` vtable at VA `0x1C77C2C` has slot 0 pointing
+  to raw `0xE54BF0` (VA `0x12557F0`). This is not the next call in the scene
+  factory path: the later call at `0x64B54D` uses the `tfWorld` receiver's
+  own slot `+0x3C`, not the `oEngineSystem` vtable. The `oEngineSystem`
+  slot-0 body and caller remain outside this trace.
+
+**Limits**
+
+All chains above are static file observations. The zero-filled provider
+object region, root/publication cells, helper effects, and runtime call
+outcomes prevent conclusions about live receiver identity, scene creation, or
+publication.
 
 Another direct call to `0x9B2D00` is at `0x6384C0`. A zero
 `[EBX+0x10]` enters a diagnostic; nonzero skips it, and both paths reach the
@@ -154,7 +200,8 @@ identity, live receiver, and runtime reachability remain unknown.
   conditional create path, slot `+4` calls raw `0x311970`, which allocates
   `0x218` bytes and writes the constructed pointer, or zero on allocation
   failure, to that cell at `0x3119FC`. Constructor `0x1026F70` installs
-  vtable VA `0x1C7B240`; its RTTI names `fx::ParticleManager`. Thus the
+  vtable VA `0x1C7B240`; its RTTI name is `.?AVParticleManager@fx@@`
+  (`fx::ParticleManager`). Thus the
   publication targets that object's `+0xF8` only if this constructed instance
   remains in the cell. Factory execution, intervening writes and live identity
   remain unknown.
