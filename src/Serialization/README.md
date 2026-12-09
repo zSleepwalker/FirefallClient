@@ -71,6 +71,13 @@ into a word and returns `AL=1`; for example `0xFF` produces `0xFFFF`
 (`0x131142D–0x131143D`). This establishes the instruction outcome, not that
 the pairing occurs in live data.
 
+For source type 8 and destination type 1, selector bytes at raw
+`0x13118CB` and `0x1311AE0` select `0x131157F` and then `0x1311185`.
+The latter reads and writes one byte and returns `AL=1`
+(`0x1311185–0x1311192`). The mapper's return gate then sets a bit
+(`0x1311F81–0x1311F8C`); the bit's meaning, pointer validity and live
+occurrence of this pairing remain unverified.
+
 Ghidra evidence for the nested type-dispatch reconstruction: function dossier
 `ev_95874da7b5ba6325247611794b49dad23258ccf651799b9ac84247a258ed5f66`,
 PE-VA mapping `0x17124C4`

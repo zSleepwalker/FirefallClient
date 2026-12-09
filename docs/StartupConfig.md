@@ -326,6 +326,13 @@ downloader `0x386D90` to `0x3865C0`.
 - A pinned-image PE/Capstone trace found that the constructor initializes the `this+0xB8` block through raw `0x3248F0`, zeroing those six fields. On the non-bypassed startup path, raw `0xE54C33–0xE54C3A` copies an incoming argument into that block through `0xE551F0`; the argument's producer and contents remain unknown. The later helper `0xE53AC0` tests and calls the `+0xF0` value at raw `0xE53E5F–0xE53E69`. No other field's invocation was established in the bounded paths, and no indirect target or runtime call was observed.
 - Window helper `0xE546F0` registers procedure VA `0x01253940`, which maps to raw `0xE52D40` (not raw `0x1253940`). A pinned-image PE/Capstone trace found four stack arguments, message-specific dispatch and a common `DefWindowProcW` path at raw `0xE535C2–0xE535CC`. The procedure uses indirect callbacks whose targets remain unresolved; the trace did not observe Windows messages or establish the six guarded fields' roles.
 - Coordinator IDA instruction and jump-table bytes (index table raw `0xE5371C`, target table raw `0xE53708`) show that `WM_DESTROY` (`2`) selects raw `0xE52FEC` and returns zero, while `WM_CLOSE` (`0x10`) selects `0xE52E94`, calls an unresolved pointer at `[EDI+0x50]`, then returns one on normal continuation regardless of that call's result. These routes bypass the common `DefWindowProcW` path; no runtime messages or callback invocations were observed.
+- Message `3` (`WM_MOVE`) selects the common `DefWindowProcW` path: byte
+  raw `0xE5371D` is 4, selecting target slot raw `0xE53718`, whose VA
+  `0x12541C2` maps to raw `0xE535C2`. The path calls the file-image
+  `USER32!DefWindowProcW` import and reaches the epilogue without a local
+  result overwrite (`0xE535C2–0xE535ED`). This assumes preceding calls
+  and the cookie check return normally; an optional earlier helper can
+  affect a saved argument. Actual delivery and live import binding are unknown.
 - Message `0x82` (`WM_NCDESTROY`) instead selects the common
   `DefWindowProcW` path at raw `0xE535C2` via byte raw `0xE537C6` and target
   raw `0xE53760`. The result reaches the epilogue without a local overwrite;
