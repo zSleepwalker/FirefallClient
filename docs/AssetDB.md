@@ -501,6 +501,15 @@ The latter calls `0x131C3C0`, and conditionally calls `0x131A5C0`
 not proof of an open or of the live receiver. Downstream indirect calls and
 filesystem effects remain unresolved.
 
+If the initial receiver byte is nonzero, the first `0xF74890` result and
+its `+0x18` are nonzero, the byte remains nonzero, and the second lookup
+returns null, `0xF6088F` selects VA `0x1B63C2B`, an empty string in the
+file image (raw `0x176282B`). The `$` and `@` checks then fall through
+(`0xF608A3–0xF608AF`). If the intervening calls return and the byte remains
+zero, the resolver takes its empty-path branch to the `{0, 0, 1}` local
+result described above. The two lookup results need not be equal; no file
+open or runtime provider outcome follows from this static path.
+
 After `0x131C3C0`, `0x131B380` tests the returned flag byte: zero takes
 the enqueue-and-return path, while nonzero reaches `0x131A5C0`. Its first
 return of 0 or 1 exits; 2 or 3 trigger an indirect slot `+0xC` call before
