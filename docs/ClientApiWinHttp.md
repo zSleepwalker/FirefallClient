@@ -617,16 +617,24 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   `0xBC2F44` calls `WinHttpSetOption(handle, 0x59, &value, 4)`. Original
   sample IAT slot `0x1AC4D08` resolves to `WinHttpSetOption`. Microsoft's
   WinHTTP option reference names `0x59` as
-  `WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS`; the value initialized and
-  passed by the client is 5. The adjacent byte `+0x3D` is a separate retry
+  `WINHTTP_OPTION_MAX_HTTP_AUTOMATIC_REDIRECTS`; the initialized value is 5,
+  while the call reads the current byte. The adjacent byte `+0x3D` is a separate retry
   limit initialized to 2, and `+0x3E` is the retry counter cleared at reset;
   their worker use is detailed in Round 50. CompanionTools checks the IAT,
   reset bytes, complete option-setup instruction sequence, and modeled
   redirect limit.
+- The return is tested at `0xBC2F4A`: a zero result logs
+  `Unable to limit redirects to %d` using the current request byte
+  (`0xBC2F4E–0xBC2F62`, literal at raw `0x18722D4`). If the diagnostic
+  returns, both outcomes join at `0xBC2F65`, which tests request `+0x24`;
+  zero branches to `0xBC3104`. This failure branch does not itself return
+  or set a response kind.
 
 ## Interpreted
-- The WinHTTP request handle is configured with a five-redirect automatic
-  redirect ceiling per request.
+- The client attempts to set the automatic redirect ceiling, initially five.
+  A zero API return does not establish that the ceiling was applied; later
+  request outcome, runtime byte value, and diagnostic side effects remain
+  unknown.
 
 # Round 38: ClientApi per-URL proxy configuration
 
