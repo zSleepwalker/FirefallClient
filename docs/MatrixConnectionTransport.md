@@ -280,9 +280,14 @@ the diagnostic returns. The interval addition above is 32-bit arithmetic.
 If a due record's attempt counter is at least 16, and socket flag `+0x100`
 is clear, the queue sets failure byte `+0x1C` and writes code 1 to `+0x20`
 only if that DWORD was zero; a nonzero existing value is retained at this
-site (`0xBE4AF2–0xBE4B2E`). A full 256-sequence window
-persisting at least 15000 milliseconds marks code2 under the same flag
-condition. The flag's formal purpose is unproven; it suppresses these two
+site (`0xBE4AF2–0xBE4B2E`). When the unsigned 16-bit difference between
+queue `+0x28` and `+0x2C` is at least 256, and unsigned 32-bit elapsed
+time from `+0x34` is at least 15000 milliseconds, the same socket-flag
+condition sets `+0x1C` and writes code 2 only if `+0x20` was zero
+(`0xBE4B61–0xBE4B99`). A smaller sequence difference refreshes `+0x34`
+with the current time sample. Activation also initializes that timestamp
+and clears both failure fields (`0xBE3FCD–0xBE3FED`); intervening writes
+remain possible. The flag's formal purpose is unproven; it suppresses these two
 failure transitions in the observed code. These are not oracle-ticket
 retry delays, which are measured in seconds and capped at 300.
 

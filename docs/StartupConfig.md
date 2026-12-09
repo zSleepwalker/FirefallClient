@@ -247,6 +247,12 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   `AL=1` after cleanup returns (`0x12DD44B–0x12DD491`,
   `0x12DD4CC–0x12DD4F4`, `0x12DD379`). An empty output alone does not
   establish why enumeration yielded no entries.
+- That call supplies pattern `*.ini`. In `0x12B6C60`, `_wfindfirst64i32`
+  returning `-1` branches past the append and `_findclose` paths to cleanup
+  (`0x12B6D23–0x12B6D31`, `0x12B6E4C–0x12B6E62`). If the initially empty
+  output remains unchanged by intervening calls, the caller selects the
+  zero-count path. This sentinel alone does not distinguish no initial match
+  from an error, nor establish a live filesystem result.
 - `0x38B310` (the asset-path reconfigure, this = `dword_1DFFFD4`) callers: `ClientApplicationInitialize` (0x306D77), `0x3865C0` and `0x9B2F10` (called from Login_PickBackgroundZone, AppMode_LookingGlass_Initialize, ReplayReader_Initialize).
 - `0x3865C0` is called from `0x386430`. It passes two local arrays through
   `0x412FC0`, then calls `0x413960` against `bin\`, `\clientdb.sd2`, and
