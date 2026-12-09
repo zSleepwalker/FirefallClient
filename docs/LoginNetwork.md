@@ -78,6 +78,11 @@ or null text instead takes the helper path at `0x669200`. Both accesses use
 the field mapped to English above, with no selector-dependent offset in
 this body. Purpose, row ordering, extractor output validity, gate semantics,
 and runtime display remain unestablished.
+Within `0x777400`, after an earlier call, `0x327890` receives a pointer to
+the saved candidate `+0x24` value. A null result, or a zero DWORD at that
+result, takes the `AL=0` return (`0x777414–0x777431`,
+`0x777779–0x777781`). This identifies two local false paths, not all
+possible false causes or the effects of the earlier call.
 
 The active sample identity was rechecked after a prior hash transcription
 error; its SHA-256 is

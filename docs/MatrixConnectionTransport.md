@@ -249,8 +249,11 @@ It initializes maximum segment size to `0x56C` (1388) through the packed
 DWORD store at raw `0xBD012C`; the 1400-byte receive buffer is a separate
 limit, not the fragment queue's 1392-byte bound.
 
-Queue method `0xBE49E0` requires active byte `+0x0C`, rejects an already
-failed queue (`+0x1C`), and samples `timeGetTime` in milliseconds. While the
+Queue method `0xBE49E0` checks active byte `+0x0C`: zero calls a
+diagnostic-shaped indirect target, but if that returns, control continues
+to the separate `+0x1C` failed-queue check (`0xBE49EB–0xBE4A0F`). A
+nonzero `+0x1C` returns false; otherwise the method samples `timeGetTime`
+in milliseconds. The diagnostic's runtime effect is unknown. While the
 outstanding-tree count `+0x54` is below 512, it pops pending fragments from
 queue `+0x38`, assigns fragment sequence WORD `+2` from queue WORD
 `+0x28`, increments that WORD (wrapping at 16 bits), and inserts records
