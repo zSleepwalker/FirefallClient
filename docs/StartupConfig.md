@@ -320,6 +320,14 @@ downloader `0x386D90` to `0x3865C0`.
   raw `0xE53760`. The result reaches the epilogue without a local overwrite;
   this assumes the call and cookie check return normally. Runtime message
   delivery and teardown effects remain unknown.
+- Message `0x1C` (`WM_ACTIVATEAPP`) branches directly to `0xE52EA3`.
+  A nonzero result from callback `[EDI+0x4C]` returns zero immediately;
+  otherwise the handler calls slot `+0x13C` and compares `wParam` with 1.
+  The unequal path conditionally calls slot `+0x138` with 0, calls slot
+  `+0x128` with 0, optionally calls `[EDI+0x38]`, and repeats
+  `ShowCursor(1)` while its signed result is negative
+  (`0xE52F61–0xE52FB0`). Normal branches return zero, bypassing the default
+  procedure. Callback targets and runtime message delivery remain unknown.
 - Message `0x14` (`WM_ERASEBKGND`) selects raw `0xE52E23` via index byte
   raw `0xE5372E` and target slot raw `0xE53714`. Depending on global byte
   VA `0x1EDB5F8`, an indirect slot `+0x134` result and another object's
