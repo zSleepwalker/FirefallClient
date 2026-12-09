@@ -3,7 +3,7 @@
 Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\ClientMainLoopNativeLayout.cs`; fingerprints: `StartupBinaryEvidence.cs` ("Binary client main loop"). Related: `MatrixConnection.md` (App/login/oEngineSystem). Offsets below are IDA/file offsets (.text VA = +0x400C00).
 
 ## Observed
-- Bootstrap `0x2EAE70`: `ClientApplicationInitialize(App,"",&v)` at `0x2EB18F`; on success `ClientApplicationRunLoop(App)`; otherwise a severity-5 log. `ClientApplicationShutdown` call at `0x2EB1F9`, followed by teardown helpers.
+- Bootstrap `0x2EAE70`: `ClientApplicationInitialize(App,"",&v)` at `0x2EB18F`; on success `ClientApplicationRunLoop(App)`. On zero AL, the failure diagnostic is called only if the signed DWORD at VA `0x1E80818` is at most 5 (`0x2EB1A5–0x2EB1BD`). Both branches reach common cleanup, including `ClientApplicationShutdown` at `0x2EB1F9`, if intervening calls return. The threshold and diagnostic effects at runtime are unknown.
 - `RunLoop 0x3098C0` (`__thiscall(App*)`): `while(!byte_1E4B0B0)` (quit flag, checked at `0x3098F1` and `0x309F79`). All per-frame work is inline; there is no separate per-frame function. Per-iteration order:
   1. `0x323E00(App+0xA88)` frame timer (reads `dword_1AC43B8`, 11-sample ring).
   2. `0xBBDB60(dword_1DFFF70)` pump: calls slot +0x14 on each object in a vector, records entries whose calls return false, then calls slot +0xC and compacts those entries in a deferred removal pass. If `[obj+0xA0]` is non-null, it calls `0xBC4550` on that object (`ClientApi_PumpRoutes` is an analysis label).
