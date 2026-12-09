@@ -154,19 +154,27 @@ continues via `0x12A9D70`, `0x12A9900`, and `0x12A94D0`, which selects
 processing calls `0x12AE070` or `0x12AC170`. This does not establish a
 link to the residual writer.
 
-Within `0x12AC170`, the only direct call is to `0x12ABDF0`; other calls
-load targets from slots `+0` or `+4` of the object supplied as its fourth
-stack argument (`0x12AC18D`, `0x12AC2AE`, `0x12AC2CF`, `0x12AC2F8`,
-`0x12AC30F`). Thus its own call instructions do not directly call
-`0x1308970`. The slot targets and the direct helper's transitive effects
-remain unknown, so this is not evidence that the writer is unreachable.
+On the documented `0x12A9D70` path, VA `0x1DF96F0` is pushed twice and
+forwarded through `0x12A9900` and `0x12A94D0` to the later fourth stack
+argument consumed by `0x12AE070` or `0x12AC170`. The PE mapping places this
+callback object at raw `0x19F7AF0`; its file-image slot `+0` contains VA
+`0x16A6610` (raw `0x12A5A10`), a wrapper for imported
+`MSVCR120.dll!malloc` (IAT VA `0x1AC49AC`), and slot `+4` contains VA
+`0x16A6630` (raw `0x12A5A30`), a wrapper for `MSVCR120.dll!free` (IAT VA
+`0x1AC4940`). The other indirect calls in `0x12AC170` also load these
+callback-object slots (`0x12AC18D`, `0x12AC2AE`, `0x12AC2CF`,
+`0x12AC2F8`, `0x12AC30F`), so the file-image values in this path do not
+point to residual writer `0x1308970`.
 
 At `0x12ABDF0`, a nonzero receiver `+0x4C` returns before the callbacks.
 Otherwise, zero receiver `+0x30` or a mismatch between `+0x3C` and the
 computed size reaches calls through callback-object `+4` and then `+0`;
-the second call receives the computed value in EDX and its EAX is stored
-at receiver `+0x30` (`0x12ABDFF–0x12ABE4B`). This is allocation-shaped,
-but does not prove a live target or exclude an indirect writer path.
+the file-image pair therefore calls the `free` wrapper before the `malloc`
+wrapper on this branch. The second call receives the computed value in EDX
+and its EAX is stored at receiver `+0x30` (`0x12ABDFF–0x12ABE4B`). The
+callback object is in writable `.data`, so runtime slot values and
+transitive effects remain unknown; this static mapping does not prove
+runtime reachability or non-reachability of the writer.
 
 On each callback iteration that reaches `0x15A1BF5–0x15A1CB3`, two calls
 to `0x12C8A20` supply values stored into indexed output arrays. A zero
