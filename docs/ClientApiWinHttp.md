@@ -728,8 +728,13 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   clears that field without testing the call's return value
   (`0xBC28CF–0xBC28DD`), if the call returns normally. This does not prove
   a successful close. The registered WinHTTP callback
-  checks the same context byte on `HANDLE_CLOSING` and releases/clears response
-  pointer `+0x18` before releasing the context. Sample checks now cover both
+  checks the same context byte on `HANDLE_CLOSING`; when it is nonzero,
+  the callback conditionally calls the response's virtual slot, clears
+  pointer `+0x18`, and releases the context. With the byte zero, it clears
+  the handle but skips that cleanup sequence (`0xBC2724–0xBC274E`); the
+  preceding kind check dereferences `+0x18`, so a valid response is assumed
+  on this reached path. Neither branch alone establishes eventual ownership
+  or a leak. Sample checks now cover both
   sides of that flag, the context pointer store at `0xBC3280`, and the separate
   handle-close operation. This does not establish cancellation of the request
   handle at context `+0`.
