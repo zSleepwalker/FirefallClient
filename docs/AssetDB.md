@@ -110,6 +110,13 @@
   writer `0x1318080` tests that DWORD and skips insertion when zero, but
   returns the output-object pointer on either path (`0x13180CB–0x1318136`).
   Runtime input and helper effects outside this bounded path are unknown.
+- At the later `0x1317C63` continuation, a byte argument controls a
+  diagnostic call before `0x1317C89` clears the output DWORD. If the
+  temporary string pointer at `[EBP+0x0C]` is nonzero, normal continuation
+  then stores it to the output and atomically increments its preceding
+  DWORD (`0x1317C95–0x1317CAA`) before releasing the temporary
+  (`0x1317CAE–0x1317CBC`). Thus this path is not an unconditional empty
+  result; the live pointer and any downstream insertion remain unknown.
 - A pinned-image follow-up distinguishes the query result from the add input:
   `0xE52370` queries the ordinary list for literal `localassets` via
   `0xE56C00`/`0x1317DC0`. If its argument is nonnull and the byte at its
