@@ -166,6 +166,12 @@ callback-object slots (`0x12AC18D`, `0x12AC2AE`, `0x12AC2CF`,
 `0x12AC2F8`, `0x12AC30F`), so the file-image values in this path do not
 point to residual writer `0x1308970`.
 
+The bounded `.text` scan for literal references to VA `0x1DF96F0` and slot
+VA `0x1DF96F4` found 25 and 13 occurrences, respectively. All 38 decode as
+pointer arguments or reads/calls through the slots; none is a direct store
+to either absolute address. This does not exclude writes through aliases or
+computed pointers, references outside `.text`, or runtime modification.
+
 At `0x12ABDF0`, a nonzero receiver `+0x4C` returns before the callbacks.
 Otherwise, zero receiver `+0x30` or a mismatch between `+0x3C` and the
 computed size reaches calls through callback-object `+4` and then `+0`;
