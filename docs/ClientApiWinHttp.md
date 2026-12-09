@@ -403,6 +403,16 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   or that subtraction cannot wrap. The `0x100000` status arm also falls
   through to this shared comparison after its earlier work
   (`0xBC25D2–0xBC263F`); actual targets and API results are unknown.
+- Request constructor `0x3843F0` installs vtable VA `0x1C80CC4` at
+  `+0x2C` (`0x38444C`), though later calls and live identity can change
+  the applicable value. If retained, its file-image slots `+0x0C` and `+4`
+  select raw `0x12CB9C0` and `0x12CB960`, respectively. The former returns
+  zero for null receiver `+4`, otherwise DWORD `+0x0C` of that pointee.
+  The latter calls its own virtual slot `+0x0C`, diagnoses an unsigned
+  offset above that result, then calls `0x12CBCB0` with the result and 1
+  if the diagnostic returns; afterward it returns pointee `+4` plus offset
+  or zero when receiver `+4` is null (`0x12CB960–0x12CB9CD`). The nested
+  virtual call and helper effects also remain conditional.
 - The previous bounded local audit of
   `FirefallClient.exe.original` reported the same callback store/call
   addresses, and CompanionTools checks those instructions and the import
