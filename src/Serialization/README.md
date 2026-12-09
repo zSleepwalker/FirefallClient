@@ -65,6 +65,12 @@ block. Runtime flag values and helper effects remain unknown.
 
 The broken type-dispatch decompilation at raw `0x1311100` can be diagnosed precisely: its jump table is at **PE VA** `0x1712490`, raw `0x1311890`. Its 13 absolute VA entries translate to raw code offsets `0x1311204`, `0x1311281`, `0x131130C`, `0x13113A3`, `0x1311413`, `0x131149F`, `0x131151A`, `0x131157F`, `0x13116CE`, `0x1311781`, `0x131116B`, `0x13115DB`, `0x1311847`. The current IDA raw mapping instead treats those VA values as code addresses in unrelated sections. Direct disassembly of the corrected targets establishes the subset implemented by `SdbFieldConversion`: identical known types copy their stored bytes, type IDs 1–8 convert among fixed-width integers by source-signed widening or low-bit truncation, and F32/F64 interchange uses SSE scalar widening (`0x131176C`) or narrowing (`0x131181F`). The float dispatch byte tables at raw `0x1311B68`/`0x1311BAC` and target tables at raw `0x1311B40`/`0x1311B84` confirm these destination cases. F16 to F32/F64 uses the 65536-entry lookup table at **PE VA** `0x1C165B8`, raw `0x18151B8`, through cases `0x131169B`/`0x13116B1`; all 65536 table entries were checked against the bit expansion implemented here. F32/F64 into F16 uses the helper at raw `0x12CB220` (F64 first narrows to F32), reached by wrappers including `0x1315850` and `0x1315990`. Unlike the standard C# `Half` conversion, the native path rounds halfway mantissas upward and maps both signs of zero, and underflow below half-subnormal range, to positive zero.
 
+For source type 5 and destination type 2, the byte and pointer tables select
+`0x1311413` and then `0x131142D`. The latter sign-extends the source byte
+into a word and returns `AL=1`; for example `0xFF` produces `0xFFFF`
+(`0x131142D–0x131143D`). This establishes the instruction outcome, not that
+the pairing occurs in live data.
+
 Ghidra evidence for the nested type-dispatch reconstruction: function dossier
 `ev_95874da7b5ba6325247611794b49dad23258ccf651799b9ac84247a258ed5f66`,
 PE-VA mapping `0x17124C4`
