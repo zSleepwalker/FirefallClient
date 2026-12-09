@@ -326,6 +326,11 @@ then clears that field and returns EAX 1 if the call returns, bypassing the
 switch and resolver (`0xED9201–0xED923A`). Value 1 instead calls a
 diagnostic-shaped target, then reaches the switch if it returns
 (`0xED923D–0xED9269`). Field semantics and live indirect targets are unknown.
+Constructor `0xED8FB0` installs vtable VA `0x1C799DC` on its receiver;
+the file-image slot `+4` at raw `0x18785E0` contains VA `0x12D9DD0`,
+selecting handler `0xED91D0` (`0xED8FD6–0xED8FF3`). This conditional
+receiver mapping does not identify the handler's separate second argument
+or the producer of its `+0x0C` value.
 
 The distinct resolver at raw `0x1318C50` can traverse the manager's
 `this+0x10` list. At raw `0xED92A9–0xED92B4`, a caller loads the manager

@@ -394,6 +394,15 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   request `+0x64` and calls `WinHttpReceiveResponse` with context `+0` and
   zero (`0xBC2588–0xBC258E`, `0xBC263F–0xBC26B4`). The virtual target,
   live status, API result and side effects remain unobserved.
+- On the below-threshold branch, the same embedded receiver's slot `+0x0C`
+  is called again. The code subtracts the context `+4` value from this
+  second return modulo 2^32, caps the unsigned result at `0x10000`, and
+  supplies it with the context value and zero to slot `+4`; that return is
+  then used in a `WinHttpWriteData` call (`0xBC2655–0xBC267F`). The first
+  comparison does not prove that the second return or target is unchanged,
+  or that subtraction cannot wrap. The `0x100000` status arm also falls
+  through to this shared comparison after its earlier work
+  (`0xBC25D2–0xBC263F`); actual targets and API results are unknown.
 - The previous bounded local audit of
   `FirefallClient.exe.original` reported the same callback store/call
   addresses, and CompanionTools checks those instructions and the import
