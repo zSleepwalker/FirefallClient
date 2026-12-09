@@ -254,6 +254,17 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   the rest of the routine. Common-path bookkeeping continues to a
   `LastHotfixLevel` registry-write attempt and the applied-level log at raw
   `0x386888`.
+- Before that cvar gate, `0x3865C0` calls `0x494BF0` and sets a local low
+  byte to 1 only when its result is nonnull and the returned object's byte
+  `+0x890` has mask `0x04` set. Otherwise it sets that byte to 0
+  (`0x386723–0x386739`). If the cvar gate permits reconfiguration, it
+  passes the local DWORD as the second explicit argument to `0x38B310`;
+  that callee tests its low byte and, if nonzero, calls `0x389F80` with
+  the argument slot's address (`0x38673D–0x386756`,
+  `0x38B446–0x38B45A`). The helper clears that slot and, if global object
+  VA `0x1E000D8` field `+4` is nonnull and an intervening call returns,
+  stores the field there (`0x389F89–0x389FA4`). The local's upper bytes,
+  field meanings, and runtime values are not established.
 - Raw `0x386813..0x386829` formats `"%s-%u/%u"` and passes value name
   `"LastHotfixLevel"` to `0x389760`; `0x30F5F0` calls `RegSetValueExA` with
   type 3 (`REG_BINARY`). The caller does not check the setter result, so

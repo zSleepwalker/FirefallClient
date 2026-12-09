@@ -1037,6 +1037,15 @@ After the header-pointer push, the status DWORD is read from the shifted
 stack position; the helper tests only its low byte. Under its lock, nonzero
 copies 24 bytes to worker `+0x90` and sets `+0x8E`; zero sets `+0x8D`
 without that copy (`0xBD6A80–0xBD6AEC`).
+When worker `+0x8E` is nonzero, `0xBD62F0` copies 24 staged bytes from
+`+0x90..+0xA7` to `+0..+0x17`, sets `+0x8C` to 1 and clears `+0x8E`
+(`0xBD631E–0xBD6366`), subject to intervening calls returning. After the
+earlier callback and `+0x8D` checks, zero `+0x8C` calls the object at
+worker `+0x24` slot `+0x18`, writes zero to the optional output pointer
+and returns `AL=1`, assuming the call returns (`0xBD6401–0xBD6423`,
+`0xBD6844–0xBD6858`). Nonzero passes this gate, not necessarily later queue
+conditions. The byte's semantics, other writers and live callback effects
+remain unknown.
 If a later `0xBD62F0` invocation reaches the `+0x8D` check with that byte
 nonzero, it conditionally calls context slot `+4` with zero, sets worker
 `+0x54`, and returns `AL=0` before the reader slot `+8` call
