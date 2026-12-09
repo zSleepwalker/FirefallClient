@@ -125,3 +125,9 @@ PE import names identify cell VA `0x1AC4424` as `std::_Xbad_alloc`, `0x1AC45C0` 
 `UiShaderSourcePoolResetIterationTailProjectionRules` distinguishes callback return from removal completion: only callback return reloads begin, cleans the argument, and increments callback count. Both increment the item index with DWORD wrap and compare it unsigned against a fresh captured bound. `UiShaderSourcePoolResetSecondaryRepeatProjectionRules` separately captures the release helper's return and next secondary pop; a zero next pop falls through to count load raw `0x12CDE01`, while nonzero returns to alignment.
 
 `StackAllocationResultProjectionRules` records the stack-byte-count wrapper's captured allocator result and individual normal-return gates for the null-result thunk, formatter, reporter, and cookie check. Returning OOM diagnostics restore the saved zero result before the cookie call. No result or helper effects beyond that call are inferred; normal-return claims for unreached calls are rejected.
+
+The wrapper's allocator target `0x12C8A20` tests DWORD VA `0x1EDAFB8`;
+zero calls `0x12C6A90`, while nonzero skips that call. Both paths reach
+`0x12C8A39` if the helper returns (`0x12C8A26–0x12C8A39`). The tested
+address lies in `.data`'s virtual extent beyond its raw-backed size. Its
+runtime value, the helper's effects and allocation outcome remain unknown.
