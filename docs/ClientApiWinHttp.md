@@ -1001,27 +1001,56 @@ Runtime API behavior and notification ordering are not observed.
 
 ## Unresolved
 - The producer and cause of kind 2 remain unresolved despite Login's
-  `Timeout` label; the separate route-worker expiry is not evidence that it
-  writes kind 2. The November 4 active-sample
-  trace establishes that failed request opening/setup produces kind 4 and
-  the concrete Login response handler labels it `WinHTTP Error`. This is a
-  consumer's translation, not a claim that every producer was traced.
-  The expiry arm at raw `0xBC4009–0xBC4072` has no direct response-kind
-  store: it logs, conditionally replaces an array slot, and calls the removal
-  and teardown helpers. This bounded observation does not exclude writes
-  by those helpers, the earlier worker pump, or concurrent activity.
-  At `0xBC4009–0xBC4019` it saves the current pointer-array count minus one;
-  after logging, `0xBC4048–0xBC405D` conditionally copies the last slot into
-  the current slot and passes that saved count to `0xBC5530`. If the array
-  still has the same valid, nonzero count at the helper, its
-  `0xBC553A–0xBC5553` branch moves the end pointer back by four bytes and
-  returns without clearing the removed slot or calling its growth helper.
-  Intervening mutation and helper effects outside that branch remain unknown.
+  `Timeout` label. The expiry/removal path and its direct teardown behavior are
+  further traced in Round 51; no direct kind-2 store or response-completion
+  callback call was observed there. Indirect cleanup effects, the earlier
+  worker pump, and concurrent activity remain outside that bounded trace. The
+  November 4 active-sample trace establishes that failed request opening/setup
+  produces kind 4 and the concrete Login response handler labels it
+  `WinHTTP Error`; this is a consumer translation, not complete producer
+  coverage.
   `0x12CE310` requeues the request pointer on the same tracker queue;
   failed setup either retries or invokes an acquired weak callback before
   destroying the request. Response storage is recycled and callback context
   freed on both paths; exact callsites are in `Handoff.md`.
   The refresh flag argument is observed; effective cache behavior is not.
+
+# Round 51: ClientApi route-worker expiry teardown helpers
+
+## Observed
+- The expiry arm at `0xBC4009–0xBC406D` saves the worker-array count minus one,
+  logs, conditionally copies the last pointer-array entry into the current
+  slot, calls helper `0xBC5530`, then calls teardown `0xBC2890` and frees the
+  worker. These are static call and data-flow observations.
+- Helper `0xBC5530` compares the current array count, computed as
+  `(end-begin)/4`, with the saved count. If the count is still `n > 0`, the
+  saved value is `n-1`; the `0xBC5544–0xBC5553` path moves the array end back
+  by four bytes and returns without clearing the removed slot or calling the
+  growth helper. Other count relationships take a separate branch that can
+  call `0xBC5D40` and zero array entries; these operations affect the pointer
+  array, not the response-kind field.
+- Teardown `0xBC2890` sets callback-context byte `+0x11` when worker `+0x1C`
+  is non-null, then calls the `WinHttpCloseHandle` import for a nonzero worker
+  handle `+0x20` and clears that handle if the call returns normally. It does
+  not directly call the response-completion callback.
+- In the callback's `HANDLE_CLOSING` path (`0xBC270C–0xBC2746`), response
+  kind `+8` is set to 3 only when currently zero. With the teardown flag set,
+  the callback then invokes the response object's virtual slot. This path
+  does not store kind 2; whether WinHTTP later delivers that notification is
+  not established. The expiry logging edge reaches a category/logging sink,
+  not the response context.
+
+## Interpreted and unresolved
+- In the inspected expiry arm, array helper, teardown body, and callback
+  branch, no direct store of response-kind 2 or direct completion-callback
+  invocation was observed. This bounded negative result does not exclude
+  effects through teardown's indirect cleanup slots at `0xBC292E` and
+  `0xBC294F`, the earlier worker pump, or concurrent activity; those paths
+  were not transitively traced.
+- Therefore this trace does not identify a kind-2 producer or establish that
+  timeout expiry causes callback delivery. The static analysis used local
+  x86-32 Capstone disassembly of the pinned image and did not execute or modify
+  the target.
 
 # November 4: admission and application-shutdown boundaries
 
