@@ -226,6 +226,12 @@ The field is writable and object identity at the indirect call is conditional;
 this position-difference operation is not evidence that the residual bit
 writer receives its output.
 
+For selector 3, candidate `0x12AD7B0` also returns on zero count; otherwise
+it derives a masked index from three input bytes and a lookup-table value,
+writes current position minus the indexed previous value as a DWORD, then
+updates that value (`0x12AD7BA–0x12AD7F8`). Its decoded body has no calls.
+This does not exclude a later or indirect path from its output to the writer.
+
 The candidate callback `0x12AD760–0x12AD79F` has no call instructions. If
 it returns to the consumer, `0x12ADA86–0x12ADAAE` advances fields and calls
 through IAT VA `0x1AC425C`; the return value selects either `0x12AD911`
