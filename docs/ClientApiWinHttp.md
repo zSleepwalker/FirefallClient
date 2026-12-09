@@ -558,9 +558,10 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   `WinHttpAddRequestHeaders` at `0xBC2085` with `0x80000000`
   (`WINHTTP_ADDREQ_FLAG_REPLACE`). It then sets context byte `+0x10` at
   `0xBC20B5`.
-- The request gate's purpose and the host comparison's case sensitivity are
-  unresolved. CompanionTools checks the import names, host-comparison call,
-  replacement flag, header submission, and one-shot context-flag store.
+- Round 34 identifies the request gate as a header count; Round 35 resolves
+  the host comparison's file-image import. CompanionTools checks the import
+  names, host-comparison call, replacement flag, header submission, and
+  one-shot context-flag store.
 
 # Round 34: ClientApi request header tree count
 
@@ -583,6 +584,10 @@ cited Ghidra and PE-import records above are the active-sample cross-checks.
   for a zero return. Resolving the slot in the original PE import table
   identifies it as `_stricmp`, so redirect host comparison ignores ASCII
   case.
+- An equal-host result branches directly to local cleanup and the zero-result
+  epilogue, bypassing the `+0x10` store (`0xBC1FF0–0xBC1FF7`,
+  `0xBC20B5–0xBC20CD`). Thus this branch does not locally consume the
+  replay flag; later callback ordering and other writers remain unknown.
 - The request URL parser at `0xBCE800` stores the host at request `+0x10`
   and calls `0x12B9B00` to lowercase the host; that helper calls imported
   `tolower` at IAT slot `0x1AC4978`.
