@@ -278,7 +278,9 @@ nonzero. Its virtual-call failure reaches a diagnostic but continues if
 the diagnostic returns. The interval addition above is 32-bit arithmetic.
 
 If a due record's attempt counter is at least 16, and socket flag `+0x100`
-is clear, the queue marks failure with code1. A full 256-sequence window
+is clear, the queue sets failure byte `+0x1C` and writes code 1 to `+0x20`
+only if that DWORD was zero; a nonzero existing value is retained at this
+site (`0xBE4AF2–0xBE4B2E`). A full 256-sequence window
 persisting at least 15000 milliseconds marks code2 under the same flag
 condition. The flag's formal purpose is unproven; it suppresses these two
 failure transitions in the observed code. These are not oracle-ticket
