@@ -72,6 +72,10 @@ registers it with a service, and calls transport open `0xBD0960`. On failure
 it cleans up the transport and records an error; on success it sets connection
 state to 3 and invokes packet-building/sending helpers. This is a transport
 opening boundary, not proof of a server handshake or World-mode transition.
+The branch at `0x4961B2` tests the open call's `AL`: nonzero leads to the
+state-3 store at `0x4962C3`; zero leads to the state-1 store at `0x49627E`,
+provided their respective intervening calls return normally. These stores
+are on owner `+0x0C`, not socket state `+0x108`.
 
 When the response parser fails while connection state is still 2, the handler
 updates the retry-delay DWORD at `+0x18` using
