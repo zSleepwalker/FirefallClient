@@ -42,13 +42,17 @@ Primary localization lookup `0x6A6B00` searches records at VA `0x1E55E48`,
 count VA `0x1E55E4C`, stride `0x1C`, using the unsigned key at record `+0x18`.
 Optional remapping uses pointer/count VAs `0x1E55DD8/0x1E55DDC` only when the
 flag low byte is zero; each 8-byte record contains the original ID at `+4`
-and replacement ID at `+0`. No match preserves the original ID.
+and replacement ID at `+0`.
 In wrapper `0x3909C0`, the flag comes from caller-object byte `+0x13`
 (`0x3909C9–0x3909E8`). The helper's nonzero branch bypasses remapping but
 still calls the primary lookup with the original ID; the zero branch
 substitutes the candidate's `+0` only after its bounded search accepts it
-(`0x6A8BEE–0x6A8C23`). The flag's semantic meaning and runtime values are
-unknown.
+(`0x6A8BEE–0x6A8C23`). Specifically, the returned pointer must differ from
+the computed end and the input ID must be unsigned-greater-than-or-equal to
+the candidate's `+4`. The search at `0x6A9FC0` acts as a lower-bound search;
+only if keys are ascending does that gate imply equality and preserve the
+original ID for a missing key. Ordering, the flag's semantic meaning and
+runtime values remain unknown.
 
 At raw `0x390F20`, the result of `0x3914F0` gates the call to wrapper
 `0x3909C0`: nonzero is forwarded to the wrapper, while zero instead calls
