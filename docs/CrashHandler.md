@@ -427,3 +427,15 @@ DWORD plus `0x10`. Other tags use zero. At `0xC2946B–0xC2947F`, a signed
 global threshold greater than 5 skips a call to `0x12C2030`; both paths
 reach the mode-5 walker on normal continuation. Helper effects, slot
 identity after the reload and live tag or threshold values remain unknown.
+
+The two context fields used here are distinct in the pinned instructions:
+the walker reads its linked-list head from `context+0x10` and follows node
+`+8`, while this caller reads and updates its cursor at `context+8`. On the
+append branch at `0xC2941A–0xC29429`, it writes a value at the cursor, writes
+a tag at cursor `+8`, then advances the cursor by `0x10`; it does not
+directly change the walker's head or node links. For tag 3,
+`0xCD6550` replaces the selected slot's value and tag (`0xCD65B5–0xCD65BF`)
+but does not directly remove it. No paired removal is visible in this
+caller or the walker. This narrows the observed cursor update but does not
+establish that it is a linked-frame insertion, who owns the slot, or whether
+other helpers perform cleanup.
