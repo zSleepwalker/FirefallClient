@@ -953,6 +953,10 @@ This is consistent with a request-shaped object but does not prove its
 identity. An IDA xref query for raw `0xBC13F0` returned no references;
 computed and indirect calls are not excluded. Response-kind 2's producer
 remains unresolved.
+For comparison, the worker's request-shaped `+8` value 2 selects the POST
+entry in its method switch (`0xBC2C81–0xBC2C93`, table raw `0xBC38C0`).
+If `0xBC13F0` receives that same request type, its store is consistent with
+that selection; the shared object identity is not proven.
 Manager initialization enables `+0x21` only after successful WinHttpOpen;
 normal application startup does not continue to mode creation if that
 initialization fails. Conditional rejected-submission traces therefore do

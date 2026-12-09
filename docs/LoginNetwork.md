@@ -43,6 +43,12 @@ count VA `0x1E55E4C`, stride `0x1C`, using the unsigned key at record `+0x18`.
 Optional remapping uses pointer/count VAs `0x1E55DD8/0x1E55DDC` only when the
 flag low byte is zero; each 8-byte record contains the original ID at `+4`
 and replacement ID at `+0`. No match preserves the original ID.
+In wrapper `0x3909C0`, the flag comes from caller-object byte `+0x13`
+(`0x3909C9–0x3909E8`). The helper's nonzero branch bypasses remapping but
+still calls the primary lookup with the original ID; the zero branch
+substitutes the candidate's `+0` only after its bounded search accepts it
+(`0x6A8BEE–0x6A8C23`). The flag's semantic meaning and runtime values are
+unknown.
 
 Manager `+4` supplies the selector at raw `0x3909D9`. The table at VA
 `0x1DE0868` maps selectors `0..5` to `en/ko/de/fr/zh/ru`, respectively, and
