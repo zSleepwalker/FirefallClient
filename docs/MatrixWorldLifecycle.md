@@ -179,8 +179,9 @@ mapped using `BinaryLayout.md`.
 - The separate `oEngineSystem` vtable at VA `0x1C77C2C` has slot 0 pointing
   to raw `0xE54BF0` (VA `0x12557F0`). This is not the next call in the scene
   factory path: the later call at `0x64B54D` uses the `tfWorld` receiver's
-  own slot `+0x3C`, not the `oEngineSystem` vtable. The `oEngineSystem`
-  slot-0 body and caller remain outside this trace.
+  own slot `+0x3C`, not the `oEngineSystem` vtable. A separate pinned-client
+  trace found a conditional slot-zero candidate at raw `0x10D8C7F`; alias
+  initialization, the live instance and vptr, and execution remain unobserved.
 
 **Limits**
 
@@ -554,12 +555,32 @@ for name-keyed registries (only direct string refs were searched).
 the CRT initializer entry VA `0x1AC78D4` points to raw `0x2D2E00`, which
 links the candidate factory node. Raw `0xE4F630` also contains link/setup
 code, but its invocation is not established by that CRT entry. A separate
-alias chain reaches a conditional slot-zero dispatch at raw `0x10D8C7F`;
-if the instance has the candidate vptr, it targets raw `0xE54BF0`.
-Allocation failure can leave the factory marked created with a null instance.
-Runtime registration, instance contents and vptr are unobserved. See
-`CrashHandler.md` for the pinned-client trace. The earlier claims below
-must not be treated as proof of the pinned client's complete caller set.
+alias chain reaches a conditional slot-zero dispatch at raw `0x10D8C7F`.
+The code at `0x2D2D60` copies the value from VA `0x1DFC82C` to alias
+`0x1E60E3C`, and `0x2D2D70` copies that value to `0x1E60EA4`; the source
+cell maps to raw `0x19FAC2C` and contains pointer `0x1E00470`, the factory's
+instance cell. The copy routines are registered in the same CRT initializer
+table: raw `0x16C64C4`/`0x16C64C8` contain VAs `0x6D3960`/`0x6D3970`,
+which map to raw `0x2D2D60`/`0x2D2D70`; a later entry at raw `0x16C64D4`
+points to raw `0x2D2E00`. Registration is observed; initializer execution is
+not.
+The aliases are in the zero-fill tail of `.data`. The 19 IDA references to
+source VA `0x1DFC82C` are all loads; no direct write reference was found, but
+computed writes remain possible. `0x10D8A40`, called from
+application initialization at `0x30705A`, loads through the final alias and
+calls the resulting object's vtable slot zero at `0x10D8C7F`. If the instance
+cell is populated and its object has candidate vtable VA `0x1C77C2C`, the call
+targets raw `0xE54BF0`. Allocation failure can leave the factory marked
+created with a null instance. Under the PE section map in `BinaryLayout.md`,
+factory VA `0x1E00460` maps to raw `0x19FF860` and its instance cell
+`0x1E00470` to raw `0x19FF870`; this corrects the earlier raw-offset mapping
+for this pinned sample. The file-backed cell begins with bytes `49 47 61 6D`,
+not zero. The setup routine at raw `0xE4F630` writes vtable VA `0x1C77C1C`
+to the factory and zeroes the instance cell, but its invocation is not
+established by the `0x2D2E00` CRT entry. Runtime cell contents, vptr identity
+and dispatch remain unobserved. See `CrashHandler.md` for the pinned-client
+trace. The earlier claims below must not be treated as proof of the pinned
+client's complete caller set.
 
 At `0x10D8A6D–0x10D8AC6`, the checks of bytes `+4` and `+5` each either
 skip an indirect diagnostic or continue after it returns; neither branch
@@ -581,18 +602,20 @@ unknown.
   (`C7 07 2C 7C C7 01`). It zero/initialises
   fields through `+0x168` (`+0x164 = 0x8F`, `+0x134 = 1`, `+0x158/0x15C = -1`).
 - **Observed (constructor caller).** Sole direct caller is `0xE4E660` (call at `0xE4E6E3`):
-  allocates `0x170` bytes via `0x12B7FB0`, runs the ctor, stores the object at `factory+0x10`,
-  copies old list head `dword_1E4B0A8` to `factory+0xC`, makes `factory` the new head, sets
+  requests `0x170` bytes via `0x12B7FB0`, runs the ctor on successful allocation,
+  and stores the result at `factory+0x10` (null on allocation failure). It copies
+  old list head `dword_1E4B0A8` to `factory+0xC`, makes `factory` the new head, and sets
   `factory+4 = 1`. It has no direct callers: it is slot 1 of a factory vtable
   (VA `0x1C77C1C`, raw `0x187681C` = `{0x124F410, 0x124F260(=0xE4E660), 0x124F320}`).
 - **Observed (factory).** The factory is a static `.data` object at VA `0x1E00460` (raw
-  `0x19FE860`, holds `0x1C77C1C`). Its static initializer at raw `0xE4F630` links it into
-  list head `dword_1E4B0A4` (`+8` = next) and sets vptr/flag. No `0x1E00470`
-  (instance slot) code reference exists except accessor `0xE4E630` (`mov eax,1E00470; ret`),
-  which has no direct call/jump xref.
+  `0x19FF860`). Setup code at raw `0xE4F630` links it into list head
+  `dword_1E4B0A4` (`+8` = next), sets vptr/flag and clears instance cell
+  `0x1E00470`; its execution is not established by the CRT entry above.
+  Accessor `0xE4E630` (`mov eax,1E00470; ret`) has no direct call/jump xref.
 - **Observed (who runs the factories).** `0x12C3A80` (called from `ClientApplicationBootstrap`
   `0x2EAE70` at `0x2EAF3B`) walks `dword_1E4B0A4` and calls vtable slot 1 (`+4`) of every
-  factory whose `+4` byte is 0, i.e. it creates `oEngineSystem` (and its siblings).
+  factory whose `+4` byte is 0. If the `oEngineSystem` node is reached and
+  its create slot runs, that slot attempts to create its instance.
   Upward chain: `0x2E9630` (wrapper) <- `0x136AEDA` in `CrtInitializeAndInvokeClient`
   (`0x136ADBA`, the CRT start / WinMain-equivalent). `ClientApplicationBootstrap` then
   runs `ClientApplicationInitialize(dword_1DFFD98)` (`0x3063D0`), `ClientApplicationRunLoop`
@@ -605,12 +628,12 @@ unknown.
   21 `E53FA0` (1717), 22 `E4FB20`, 23 `E54660` (52), 24 `E4FB10`, 25 `E4FB00` (16).
   Slots without a size are not IDA-defined function starts. No slot name is proven by a string
   beyond slot 0's log text.
-- **Interpreted.** Engine-system objects are created lazily by the bootstrap factory walk, not by
-  a direct call; AppMode objects (Login/World) are not on this path - they come from
+- **Interpreted.** The bootstrap factory walk can create the engine-system object through a
+  virtual factory slot, not a direct call; execution and successful allocation are unobserved.
+  AppMode objects (Login/World) are not on this path - they come from
   `dword_1DFFD98` (App) during `ClientApplicationInitialize`/run loop.
-- **Unresolved.** The caller that invokes slot 0 (`E54BF0`) and the others (no direct call or
-  vtable-literal reference found; likely through `factory+0x10` / `0x1E4B0A8` list consumers
-  such as `0x110D060`, `0x2F1540`, `0x311090`; not traced); role names of slots 1-25.
+- **Unresolved.** Whether the static slot-zero candidate `0x10D8C7F` invokes
+  `0xE54BF0` at runtime, other callers, and role names of slots 1-25.
 
 ### Factory list consumers and engine-system init (static pass 2)
 
@@ -643,9 +666,11 @@ unknown.
 - **Observed (negative).** No loop over either list calls a slot on `factory+0x10`; the only list
   consumers are the create and teardown walkers. Hence `oEngineSystem` slot 0 (`0xE54BF0`) is NOT
   invoked by a factory-list init loop.
-- **Unresolved.** The real caller of `0xE54BF0` (likely a virtual call through an interface pointer
-  obtained elsewhere, e.g. a ctor-time global store or `oEngineInterface`); `Init` naming remains
-  inferred from its log strings; init order of the other classes; classes without RTTI-resolved ctors.
+- **Unresolved.** Whether the conditional call at raw `0x10D8C7F` resolves to
+  `0xE54BF0` at runtime; alias initialization, instance contents, vptr identity
+  and execution remain unknown. `Init` naming remains inferred from its log
+  strings; init order of the other classes and classes without RTTI-resolved
+  ctors are also unresolved.
 
 ### Engine-system slot callers and crash-hook pass (static, FirefallClient.exe.original)
 
@@ -653,11 +678,11 @@ Observed:
 - `dword_1DFC82C` (raw 0x19FAC2C, bytes `70 04 E0 01`) holds 0x1E00470 = `factory+0x10`, the oEngineSystem instance slot. Accessor 0xE4E630 is `mov eax,1E00470; ret`. 0x2D2D60/0x2D2D70 copy it into aliases `1E60E3C` and `1E60EA4` (478 raw immediate hits).
 - Consumers load `eax=[cell]; ecx=[eax]; eax=[ecx]; call [eax+disp]`. Slot calls found through `1DFC82C`: +0x44 (0xF5FF6B), +0x54 (0x46CC7A, 0x470F1B), +0x58 (0x46CA6B), +0x5C (0x3D32B6), +0x60 (0xE651D6, 0xE65233, 0xE65339, 0xE66D5C), +0x64 (0x3072B2 with arg 1 after init, 0x30979A with arg 0 in shutdown). Through `1E60EA4` a chain-tracking scan also found +4 (0x30C168), +0x1C, +0x24, +0x2C, +0x30, +0x38, +0x3C, +0x40, +0x44, +0x48, +0x4C, +0x54, +0x58.
 - Direct fields through the same object: +0x160 (byte), +0x164, +0x168, +0x24 (float), +0x78/+0x80 sub-objects; these are fields, not slots.
-- Slot 0 (0xE54BF0) appears only as the vtable literal at raw 0x187682C. No call with disp 0 through either cell was found by the chain scan (cells `1DFC82C` and `1E60EA4` only); the F54D82-area disp-0 hits are loads, not slot calls.
+- Slot 0 (0xE54BF0) appears only as the vtable literal at raw 0x187682C. No call with disp 0 through either cell was found by the historical chain scan (cells `1DFC82C` and `1E60EA4` only); the F54D82-area disp-0 hits are loads, not slot calls. This scan missed the pinned-client conditional dispatch at `0x10D8C7F` through the final alias and is superseded as evidence of no candidate call.
 
 Interpreted: slot +0x64 is a boolean-style toggle (1 at init, 0 at shutdown). +0x60 returns an object pointer that callers null-test. Roles of other slots are unproven.
 
-Unresolved: the caller of slot 0 (indirect calls through other copies of the instance pointer, or through registers not traced, were not searched); the writer that fills `1DFC82C`.
+Unresolved: whether the candidate call targets `0xE54BF0` at runtime and whether other callers exist. The pinned file supplies `0x1DFC82C` with the instance-cell address; its 19 IDA references are loads, although computed writes remain possible.
 
 ### oEngineSystem vtable slot table (static, FirefallClient.exe.original)
 
@@ -674,6 +699,30 @@ Slot index = disp/4; raw targets as in the vtable at raw `0x187682C`. Consumer p
 
 Other slots, bytes only (Observed, no consumer found, role unproven): 3 `E4E1E0` = `mov al,[this+0xBC]`; 4 `E4E1F0` = `mov al,[this+0xBD]`; 5 `E4E200` = `mov al,[this+0xDB]`; 6 `E55370` = returns constant 0x1E81D00; 12 `E55E60` = calls `[this+0x10C]` callback if set; 15 `E4FB80` = `mov eax,[this+0xAC]`; 16 `E4FB60` = bounds-checked (`idx<2`) getter of `[this+0x158+idx*4]`; 18 `E4FB40` getter `[this+0xB0]`; 19 `E4FB30` setter `[this+0xB0]`; 0,1,2,7-11,13,14,20 not characterised here (slot 0 = Init by log strings, earlier pass).
 
-Slot 0 callers (scoped negative): I scanned `ClientApplicationBootstrap` 0x2EAE70, `Initialize` 0x3063D0, `RunLoop` 0x3098C0, `Shutdown` 0x3095D0 and wrapper 0x2E9630 for `call [reg]` (disp 0) and references to cells `1DFC82C`/`1E60EA4`/`1E00470`. No slot-0 call through the engine-system cell exists in them. The only disp-0 call is 0x30976B (deleting-dtor style, `push 1; call [eax]`) on the App member `[esi+0xB98]`, not the engine object. `Initialize` has a direct field write `[[1DFC82C]]+0x164` at 0x3071B9 (field, not slot). Callers elsewhere (other copies of the pointer, other functions) were not searched: slot 0 caller remains Unresolved.
+Slot 0 callers (historical scoped negative): I scanned `ClientApplicationBootstrap` 0x2EAE70, `Initialize` 0x3063D0, `RunLoop` 0x3098C0, `Shutdown` 0x3095D0 and wrapper 0x2E9630 for `call [reg]` (disp 0) and references to cells `1DFC82C`/`1E60EA4`/`1E00470`. No slot-0 call through the engine-system cell was found within those functions. The only disp-0 call found there is 0x30976B (deleting-dtor style, `push 1; call [eax]`) on the App member `[esi+0xB98]`, not the engine object. `Initialize` has a direct field write `[[1DFC82C]]+0x164` at 0x3071B9 (field, not slot). The scan did not include callee `0x10D8A40`, reached from `Initialize` at `0x30705A`; its conditional slot-zero call at `0x10D8C7F` supersedes the earlier conclusion that no candidate caller was identified. The live target remains unresolved.
 
 Checks: `StartupBinaryEvidence` verifies slots 17/21-25 vtable entries, accessor bytes, and the +0x64 init/shutdown call-site bytes. Constants are in `SceneFactoryNativeLayout` (`EngineSystemSlot*`).
+## CRT initializer call-path verification
+
+The pinned executable has SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445` and
+size 40,197,848 bytes. Its PE entrypoint is RVA `0x136B9B0`, which maps to raw
+file offset `0x136ADB0` in `.text`. IDA identifies that entrypoint as
+`ClientProcessEntryThunk`; its call at raw `0x136ADB5` reaches
+`CrtInitializeAndInvokeClient` at raw `0x136ADBA`.
+
+On the initial path, the startup routine's lock and initialization-state
+globals are in the zero-filled tail of `.data` (state VA `0x1F1B46C`, section
+offset `0x15646C`, beyond the section's `0x71800` raw bytes but within its
+`0x15647C` virtual size). With state zero, the code sets it to one and calls
+the stub at raw `0x136B6DE` with bounds VA `0x1AC507C` and `0x1AC8868`. The
+stub jumps through VA `0x1AC47D0`, which the PE import table identifies as
+`MSVCR120.dll!_initterm`; the routine then records state two.
+
+The two alias-copy entries previously identified at raw `0x16C64C4` and
+`0x16C64C8` contain VAs `0x6D3960` and `0x6D3970`. Under the `.rdata` section
+mapping, the slots are VAs `0x1AC78C4` and `0x1AC78C8`, both inside the
+`_initterm` half-open range `[0x1AC507C, 0x1AC8868)`. This establishes a
+static entrypoint-to-`_initterm` path whose range includes both slots; normal
+`_initterm` semantics therefore call the non-null entries. This is static
+control-flow evidence, not observation that the executable was run.

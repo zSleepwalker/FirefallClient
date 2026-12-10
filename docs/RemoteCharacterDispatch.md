@@ -72,6 +72,17 @@ the path marks the state dirty and fires UI event 219; on failure it removes
 the entry. Exact meanings of the key, first DWORD, component value, and byte
 remain uncertain.
 
+For that population path, `0x9D4C00` iterates a second source range in
+20-byte records. A zero byte at record `+0x0C` skips the record. When its
+`+0` DWORD passes the `0x94` predicate and the subsequent lookup accepts an
+entry, the resolver inserts that entry's DWORD `+0x14` with record byte
+`+0x0F` into the inner set (`0x9D4D7E–0x9D4E2A`). Otherwise, a nonzero
+record DWORD `+4` selects another path that multiplies record DWORD `+8`
+by the current multiplier and can recursively invoke `0x9D4C00` on
+16-byte records (`0x9D4FDC–0x9D4FEA`, `0x9D50B0–0x9D50CE`,
+`0x9D5179`). These branches do not establish the semantic meaning of the
+records or cover every population path.
+
 ## Separate adjacent state collections
 
 The shopping state also contains distinct structures that are not part of the

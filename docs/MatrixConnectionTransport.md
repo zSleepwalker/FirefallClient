@@ -109,6 +109,12 @@ configuration/dual-stack policy is not reconstructed.
 The destination must be a specific, nonzero address and have a nonzero port.
 The routine retains the remote address/port at socket `+0x230..+0x248`,
 creates a handle at `+0x118`, and calls `ioctlsocket` before **binding locally**.
+Setup helper `0x48CB80` separately looks up `game_client_port`
+(`0x48CB86–0x48CB9A`) and stores its converted low WORD, or a fallback
+global WORD if the key is absent, in its options object
+(`0x48CBA1–0x48CBCB`). This is the local bind preference, not the parsed
+remote port passed by value at `0x496188–0x49618F`. Actual configuration
+values and bind outcomes remain unobserved.
 It does not call Winsock `connect` on this path. Names such as “connecting”
 in its logs refer to higher-level game-socket operations.
 
@@ -215,10 +221,43 @@ If a channel-3 message exceeds the socket's maximum segment size WORD
 forcing reliable fragmentation” and changes the channel to 2. This
 establishes that channel 3 is an unreliable path and channel 2 supplies
 the promoted reliable-fragment path; channel 1's complete delivery policy
-is still unknown. Native code asserts channel-3 payloads over `0x56C`
-(1388 bytes). If that diagnostic returns, the oversized channel-3 path
-continues to the same channel-2 promotion (`0xBD3BBC–0xBD3C04`); the
-diagnostic's runtime behavior and later queueing remain unverified.
+is still unknown. The buffer's virtual slot `+0x0C` is called twice: the
+first result is checked for zero, and the second is checked for zero and
+compared unsigned with the current `+0x104` WORD. Equality does not take
+the oversized branch (`0xBD3B83–0xBD3BB5`). Only on that branch for
+channel 3 is the second result also compared with `0x56C` (1388); values
+above it call a diagnostic. If it returns, the path continues to the same
+channel-2 promotion (`0xBD3BB7–0xBD3C04`). The virtual target, stability
+of its two results, current limit, diagnostic behavior, and later queueing
+remain unverified.
+
+On the receive side, channel 3 uses its own sequenced queue rather than the
+channel-1/2 reassembly path. Activation sets its last-seen WORD to seed
+minus one (`0xBE58DD–0xBE58E9`). On the inspected client handshake, the
+seed is the first HUGG WORD, at datagram bytes 8–9 in big-endian order;
+zero is permitted (`0xBD3A82–0xBD3AB7`, `0xBD1D1B–0xBD1D30`). An
+alternative local listener path supplies the low WORD of an MT19937 output
+to its socket and conditionally builds HUGG with the same WORD
+(`0xBEA043–0xBEA085`, `0xBD1401–0xBD140F`,
+`0xBEA113–0xBEA151`); this does not establish the original server's
+implementation. At `0xBE5A6E–0xBE5AF4`, let
+`d = (incoming - last_seen) & 0xFFFF`: values 1 through 32768 are
+accepted and immediately replace last-seen; zero or 32769 through 65535
+are dropped. Forward gaps increment a counter by `d - 1`; they do not
+wait for the missing fragments. The accepted fragment's payload is
+conditionally XOR-transformed by its marker and passed to an indirect
+decoder (`0xBE5AF8–0xBE5B6D`). Decoder identity and successful delivery
+remain conditional. Marker 0 skips the transform; markers 1, 2 and 3
+XOR every payload byte with `FF`, `AA` and `CC`, respectively. The
+helper writes through the supplied payload pointer; applying the same
+mask again reverses it (`0xBD58E0–0xBD5953`, mask table raw `0x17B6090`).
+
+The outer chunk parser validates total length against 2–1392 and remaining
+datagram bytes, and rejects channel-3 continuation flags, but does not
+separately require a four-byte channel-3 header before reading the sequence
+WORD (`0xBD322F–0xBD3303`). Lengths 2–3 are not established as valid
+messages: the subsequent 16-bit payload-length subtraction wraps and
+backing-buffer behavior is unresolved.
 
 For channels 1/2, each fragment retains a reference to the **original**
 application buffer at fragment `+8` and stores its payload slice offset

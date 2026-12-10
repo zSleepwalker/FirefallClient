@@ -151,6 +151,19 @@ become socket `+0x30/+0x32`, explaining the default values of POKE/KISS's
 previously opaque WORDs. The second tag numerically matches Login's zone-list
 protocol filter; its derivation/checksum meaning is **not** established.
 
+For an accepted channel-3 result, the state-5 drain conditionally invokes
+the owner's slot `+8` with flag zero (`0xBD542B–0xBD5491`). The file-image
+connection slot resolves to `0x4904C0`, which forwards through its `+0x910`
+receiver's slot `+8` (`0x4904FC–0x49052B`). The constructor installs a
+`0x7FD670` object there (`0x48EEC8–0x48EF0A`); its file-image slot resolves
+to `0x7FDC00` (slot raw `0x186C22C`). If the receiver mode byte `+0x18`
+is nonzero, that handler calls `0x7FDC60`, where a nonzero low byte of
+the message key selects keyed dispatch at `0x800420`
+(`0x7FDC09–0x7FDC52`, `0x7FDC6E–0x7FDD59`). EnterZone can enable the
+mode on its corresponding receiver (`0x490F61–0x490FAA`). These are
+conditional file-image bindings, not observed delivery; channel 1 has a
+separate descriptor-dispatch path.
+
 Channel1 decoder `0x33E2E0` builds a bounded read view from the supplied
 buffer, or an optional alternate buffer, reads a compact message code through
 `0x34A020`, then calls descriptor factory `0x33D4B0`. IDA flags a bad stack value in this
@@ -658,7 +671,10 @@ The constructor installs vtable VA `0x1C723C0` at raw `0xADBABD`; its
 file-image slot `+8` points to raw `0xADBAF0`, which resets the vptr and calls
 allocator-release helper `0x12C8D60` when argument bit 0 is set. Thus if the
 worker's reloaded pointer is still this object and its atomic decrement sees
-old count 1, the worker's argument 1 selects that release path. Callback
+old count 1, the worker's argument 1 selects that release path. The
+`0xADBAF0` body does not explicitly read or separately free a serialized
+buffer or another owned field; indirect allocator effects and separate
+buffer ownership remain unknown. Callback
 replacement, other aliases, intervening changes and other message classes'
 vtable targets remain unverified.
 
@@ -668,9 +684,22 @@ discriminator snapshot is `0x53`, and `0x800070` returns a recipient,
 to that recipient's slot `+4` (`0x800450–0x80046E`,
 `0x8005F3–0x80061D`, `0x800697–0x80069B`, `0x8008D3–0x8008D8`).
 After the enclosing callback returns, the worker reloads its local pointer
-before the decrement (`0xBD6713–0xBD6733`); callback replacement or
-refcount changes can affect that operation. Recipient identity, retention
-and runtime delivery remain unknown.
+before the decrement (`0xBD6713–0xBD6733`). For the registered
+`tfGameSocketHandler` slot-`+8` path, raw `0x7FDC60` saves the pointer-reference
+argument and loads its current value into EBX (`0x7FDC69–0x7FDC6E`). Its
+dispatch branches pass EBX by value to `0x800420` or `0x81BB90`
+(`0x7FDD56–0x7FDD59`, `0x7FDD47–0x7FDD4F`); the function does not write
+through the pointer-reference argument. On the route-key-`0x18`, selector-`0x53`
+candidate path, handler `0xAEE3F0` also receives the message by value. It
+calls an optional observer at receiver `+0x10` through slot `+4` with the
+message and its `+0x24` field, then, when receiver `+0x2C` is non-null and
+message ID `+0x10` is `0x53`, calls that object's slot `+4` with the message
+by value (`0xAEE3FD–0xAEE411`, `0xAEE414–0xAEE45B`). These inspected bodies
+have no direct write to the callback's pointer slot or the message
+reference-count field `+8`. This bounds the direct candidate path; indirect
+callees could still retain aliases or change the count, and other callback
+implementations may use the generic by-reference interface differently.
+Recipient identity, indirect effects, and runtime delivery remain unknown.
 
 The parser selects route 2 using the low byte of the key supplied to its
 constructor: table entries `0x13–0x19` reach `0x81EE63`, and the selected
@@ -1396,6 +1425,29 @@ binary check validates this mapping and the selector-table entries against the
 requested executable. Message-field meanings and producer-side reference
 policy/ownership transfer remain unproven.
 
+Two conditional registration paths populate the fan-out owner at callback
+context `+0xB0`: `0x7FE1C0` creates that separate owner if absent, appends the
+supplied recipient to its vector at owner `+0x2C`, and calls the recipient's
+slot `+4` (`0x7FE1EA–0x7FE2BB`). One path constructs `0xBD7EA0`, stores it
+at context `+0xB4`, and registers it (`0x7FE4D2–0x7FE56F`); its final
+file-image vtable raw `0x18726DC` selects `0xBD8410` at slot `+0x0C`.
+Another constructs `0xBE0340`, stores it at context `+0xB8`, and registers
+it (`0x7FE851–0x7FE923`); its file-image vtable raw `0x18728E0` selects
+`0xBE08A0` at slot `+0x0C`. Actual registration and intervening writes remain
+unobserved.
+
+On the latter image-selected method, `0xBE08A0` reads the header's WORD length,
+requests length plus eight bytes from buffer helper `0xBDFA90`, extends the
+returned buffer, and copies the eight-byte header and that many body bytes
+(`0xBE08D8–0xBE0A24`). When the selected buffer is empty it first requests
+owner-provided bytes and appends byte 1 (`0xBE0902–0xBE0994`). A missing
+buffer or data pointer returns zero; normal completion returns one, but the
+fan-out caller ignores the recipient return. The constructor instruction at
+`0xBE0384` stores PE VA `0x1C73CE0`; the `.rdata` mapping places it at raw
+`0x18728E0`, whose slot `+0x0C` contains VA `0xFE14A0`, mapping to text raw
+`0xBE08A0`. This is a buffer handoff, not evidence of socket transmission or
+live delivery.
+
 The parser's returned pointer is still passed through EAX by both `0x821BA0`
 and the wrapper `0x821DE0`. The registration field is therefore distinct
 from the readiness probe at `0xBD68F4`, which calls a vtable slot through an
@@ -1463,19 +1515,22 @@ relationships as well as constructor bytes.
 The receiver slots below are separate from the dialog-message serialization
 vftables above. Case targets are the switch-table destinations, and the slot
 call sites follow the dispatcher's `4 + 4 * (ID - 0x20)` formula:
+For an unchanged zero-low-byte key, these discriminator values select the
+distinct zero-key classes below, not the keyed dialog classes above; see
+`MatrixSecondaryGameProtocol.md` for the separate factories.
 
-| Dialog message | ID | Case target / slot-call raw offset | Receiver slot | Vtable method VA / raw | Target form |
+| Zero-key message | ID | Case target / slot-call raw offset | Receiver slot | Vtable method VA / raw | Target form |
 | --- | --- | --- | --- | --- | --- |
-| `OpenMovieDialog` | `0x78` | `0x81CA38` / `0x81CA57` | `+0x164` | `0xECEEE0` / `0xACE2E0` | Direct |
-| `PrivateDialog` | `0x79` | `0x81CA63` / `0x81CA82` | `+0x168` | `0xECEF00` / `0xACE300` | Tail-jump thunk to `0xD92110` / `0x991510` |
-| `PublicDialog` | `0x7A` | `0x81CA8E` / `0x81CAAD` | `+0x16C` | `0xECEF90` / `0xACE390` | Direct |
+| `VendorProductsResponse` | `0x78` | `0x81CA38` / `0x81CA57` | `+0x164` | `0xECEEE0` / `0xACE2E0` | Direct |
+| `VendorPurchaseResponse` | `0x79` | `0x81CA63` / `0x81CA82` | `+0x168` | `0xECEF00` / `0xACE300` | Tail-jump thunk to `0xD92110` / `0x991510` |
+| `ConductorGlobalAnnouncement` | `0x7A` | `0x81CA8E` / `0x81CAAD` | `+0x16C` | `0xECEF90` / `0xACE390` | Direct |
 
-One selected path is traced farther: `OpenMovieDialog` handler `0xACE2E0`
+One selected path is traced farther: receiver `0xACE2E0`
 calls `0x991320`, which prepares an application-dispatch record and calls
 `dword_1E002B8` through vtable slot `+0xAC` with numeric event code `228`
-(`0xE4`; immediate at raw `0x99147C`). The `PrivateDialog` thunk reaches
+(`0xE4`; immediate at raw `0x99147C`). The `0x79` thunk reaches
 `0x991510`, which similarly dispatches numeric code `229` (`0xE5`; raw
-`0x99165B`). `PublicDialog` handler `0xACE390` calls `0x49DCC0`, then
+`0x99165B`). Receiver `0xACE390` calls `0x49DCC0`, then
 `0x4D6C10` with the returned value, the message's `+0x28` address, and a
 boolean derived from byte `+0x84`; that helper dispatches numeric code `357`
 (`0x165`; raw `0x4D6D43`). These are observed dispatch codes and arguments,
@@ -1577,18 +1632,18 @@ pointer):
 
 | Receiver route | Numeric code | Prepared record |
 | --- | ---: | --- |
-| `OpenMovieDialog` (`0x991320`) | `228` | `vendor_id` = DWORD at `+0x28`; the separate text pointer at `+0x30` also enters a helper/cache path through the object referenced by global `dword_1E0031C`, but is not placed in the dispatched record. The virtual call receives the record and trailing zero. |
-| `PrivateDialog` (`0x991510`) | `229` | `success` = byte at `+0x28`; `product_id` = DWORD pair at `+0x30/+0x34`; `price_id` = DWORD pair at `+0x38/+0x3C`; `vendor_id` = DWORD at `+0x40`; `code` = NUL-terminated text at `+0x44`. If the success byte is nonzero and the text is absent/empty, the code field is filled with the literal `PURCHASE_SUCCESSFUL`. The virtual call receives this record and trailing zero. |
-| `PublicDialog` (`0x4D6C10`) | `357` | Prepares `action_id` = DWORD at `+0x30` and `activated` = byte at `+0x84`, but the actual `uiManager+0xAC` call passes null for both payload arguments. Do not treat those prepared values as dispatched payload fields. |
+| `VendorProductsResponse` (`0x991320`) | `228` | `vendor_id` = DWORD at `+0x28`; the structure at `+0x30` enters a helper/cache path through the object referenced by global `dword_1E0031C`, but is not placed in the dispatched record. The virtual call receives the record and trailing zero. |
+| `VendorPurchaseResponse` (`0x991510`) | `229` | `success` = byte at `+0x28`; `product_id` = DWORD pair at `+0x30/+0x34`; `price_id` = DWORD pair at `+0x38/+0x3C`; `vendor_id` = DWORD at `+0x40`; `code` = NUL-terminated text at `+0x44`. If the success byte is nonzero and the text is absent/empty, the code field is filled with the literal `PURCHASE_SUCCESSFUL`. The virtual call receives this record and trailing zero. |
+| `ConductorGlobalAnnouncement` (`0x4D6C10`) | `357` | Prepares `action_id` = DWORD at `+0x30` and `activated` = byte at `+0x84`, but the actual `uiManager+0xAC` call passes null for both payload arguments. Do not treat those prepared values as dispatched payload fields. |
 
 These are dictionary keys and a fallback **value**, not event subscription
-names. The `PrivateDialog` handler reads through `+0x44`, beyond the currently
-fingerprinted serialized field set (`+0x28`, `+0x30`, `+0x38`); how the extra
-fields are populated remains unresolved. The local UI assets contain
+names. Reader `0x83B9F0` for zero-key `VendorPurchaseResponse` populates
+fields through `+0x44`; the smaller keyed `PrivateDialog` is a different
+class. The local UI assets contain
 `ON_VENDOR_PURCHASE_RESPONSE` bound to `OnVendorPurchaseResponse`
 (`system/gui/components/MainUI/Panels/Vendor/Vendor.xml:24`); its Lua handler
 uses `product_id`, `success`, and `code` (`Vendor.lua:258-275`). This is a
-plausible content-level candidate for the private record only. Because the
+plausible content-level candidate for the purchase record only. Because the
 name-to-ID insertion order is not reconstructed, it is **not verified** as
 subscriber to numeric code `229`, and no name is assigned to any of the three
 numeric codes.
@@ -1669,7 +1724,9 @@ dispatch through `0x81BB90` are recorded above. The indirect parser invocation
 and queue-to-consumer pointer path are now byte-traced: insertion copies the
 returned pointer without a visible retain, and the worker decrements the
 current pointer only on the non-null-context path after callback dispatch.
-For route-2 selector `0x53`, the object starts with reference count 1, but
-callbacks may replace the pointer and the null-context path skips the
-decrement. Generic ownership transfer, aliases, and final release remain
-unresolved; numeric application codes are not assigned event names.
+For route-2 selector `0x53`, the object starts with reference count 1. Its
+candidate key-`0x18` handler receives the message by value and has no direct
+pointer/refcount update; indirect callees may still retain aliases or change
+the count. The null-context path skips the worker decrement. Generic
+ownership transfer, indirect effects, aliases, and runtime final release
+remain unresolved; numeric application codes are not assigned event names.

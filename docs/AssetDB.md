@@ -203,7 +203,7 @@ calls at `0x38B7A4` or `0x38BA3A`. The lowercase lookup is tested for a
 non-null result, not parsed as a Boolean at that site. These static gates
 do not establish live configuration or a separate ordinary-list writer.
 
-**Unresolved**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Negative claims limited to xrefs IDA reported.
+**Unresolved at this round**: on-disk AssetDB format; the `.include` parser inside ini object (0x12DAD70); caller(s) of `0x38B310`; the "AssetDB"/"fsAssetDB" strings were not located this round. Later rounds below and `StartupConfig.md` trace the directive parser and some callers; runtime behavior remains unobserved. Negative claims are limited to xrefs IDA reported.
 
 ### Ghidra cross-check
 
@@ -298,7 +298,7 @@ downloader `0x386D90` to `0x3865C0`.
 ## Round 10: directory resolver, `.include?`, engine start
 
 **Observed**
-- `0x1319520(this=dword_1DFFF5C, out vector, name)` reads the ordinary list (this+8): converts `/` to `\`, a leading `!` marks the name as already absolute (stripped, returned as-is); otherwise it joins each root with `name`, converts UTF-8 to UTF-16 (code page 65001), calls an inferred GetFileAttributesW and keeps entries that are directories (attr 0x10). Guarded by the lock at this+24. Callers: `0xEE5030`, `0xEE5790` and `0xF07FD6` (with "engine/autodetect" at 0xF07FD0; that site is a data-loading routine with 36-byte records, not a file-open routine).
+- `0x1319520(this=dword_1DFFF5C, out vector, name)` reads the ordinary list (this+8): converts `/` to `\`, a leading `!` marks the name as already absolute (stripped, returned as-is); otherwise it joins each root with `name`, converts UTF-8 to UTF-16 (code page 65001), calls an inferred GetFileAttributesW and keeps entries that are directories (attr 0x10). Guarded by the lock at this+24. Callers: `0xEE5030`, `0xEE5790` and `0xF07FD6` (with "engine/autodetect" at 0xF07FD0; that caller passes results to a helper that reads `*.cfg` and updates 36-byte records).
 - `0x12B78F0` (the `.include?` gate): converts the UTF-8 name to UTF-16 (code page 65001) and calls the `_wstat64i32` import at IAT VA `0x1AC4714`. At raw `0x12B793C`, the gate returns true only when that call returns zero and the tested dword has bit `0x4000` clear; any nonzero result or set bit returns false. The dword starts at stat-buffer `+6`; under a compatible MSVC CRT layout, this is `st_mode` and the bit is `_S_IFDIR`, as detailed in `StartupConfig.md`. Thus the true branch indicates a successful non-directory stat under that assumption, not necessarily a regular file. Stat failure skips successfully, and the later loader can still fail to open the path.
 - `0xE54BF0` (oEngineSystem vtable slot 0, no direct xrefs because it is virtual) is the engine start routine: it logs "Operating System", "Total usable system memory", "Memory constrained mode", "Cinematic mode", "--- Initialization ---", "Initializing Main Window", queries monitors (inferred EnumDisplayDevices/EnumDisplaySettings), sets up window size at this+312..340, requires a windowing callback ("Required windowing callback not set"), then "--- Finished Initialization (%.2f seconds) ---".
 
@@ -310,6 +310,26 @@ downloader `0x386D90` to `0x3865C0`.
 **Observed**
 - `0x1361890` (`__fastcall`-like: ecx = input string vector, edx = output; stack arg = scratch) iterates a vector of strings, expands each through `0x12B6C60` (the same directory/wildcard enumerator used by `.include-all`; it uses MSVCR120 CRT imports `_wfindfirst64i32`, `_wfindnext64i32`, and `_findclose`, not direct Win32 FindFirstFile APIs; see StartupConfig round 5), then calls `0x12BBEC0` to compose candidate paths in local scratch and copies a composed candidate into a vector slot at raw `0x13619E2`. Later in the same block, a collection is counted and iterated; each indexed item reaches a direct call at raw `0x1361AF8`, whose target is raw `0x12BB660`. The record semantics and ultimate application use after return to `0xF07FFB` remain unresolved. This is a `*.cfg` file-list/glob expansion block, not evidence of `.pak` handling. IDA would not decompile it, so this comes from disassembly. Its only caller is the undefined region at `0xF07FFB` (outputs to object+0xC0/+0xCC; the same function that calls `0x1319520` with `engine/autodetect`).
 - `0x12DCE00` (ini file loader used by `.include`/`.include?`): returns false with a logged message if the name is empty, the open through `0x12BB660` fails, or the parsed content cannot be read (`0x12DB5D0`); otherwise it walks a section map (red-black tree) and merges each key/value into the target ini object (`this`), logging a message per key that cannot be inserted. In `.include?`, a false gate bypasses this loader; a true gate invokes it and propagates failure. A stat failure, including not-found at check time, is skipped successfully; a later open failure on the true-gate path is not.
+- The loader constructs a child config, sets its `+0x10` to the parent receiver,
+  copies the parent's `+0x0C` to the child at raw `0x12DCEE8`, and copies the
+  passed name to child `+0`. After `0x12BB660` returns nonzero it calls
+  `0x12DB5D0` at raw `0x12DCF29`; a zero status propagates through
+  `0x12DCF53`. Thus the recursion guard below does not prevent that earlier
+  open/read helper call.
+- In `0x12DB5D0`, a null receiver `+0x0C` is replaced by a local initially
+  empty vector at raw `0x12DB61B–0x12DB625`. For a nonempty `+0` name,
+  existing entries are compared via IAT VA `0x1AC48A8` at raw `0x12DB688`
+  (the pinned PE import is `MSVCR120.dll!_stricmp`; see `StartupConfig.md`).
+  A zero comparison logs `Recursively included '%s'. Stack follows:` (string
+  raw `0x1855C0C`) at `0x12DB6BF`, logs entries via `0x12DB6EA`, and returns
+  zero at `0x12DB6F9–0x12DB6FE` before parsing. Otherwise, a nonempty name
+  is pushed at `0x12DB70B`, then parsing is called at `0x12DB715`. On normal
+  return, the last entry is removed only if helper `0x322E40` tests true at
+  `0x12DB73C–0x12DB751`; a locally installed vector is cleared from `+0x0C`
+  at `0x12DB758–0x12DB760`. This establishes comparisons of stored strings,
+  not canonical filesystem identity, hardlink handling, concurrency, or
+  runtime execution; live import binding, locale, and exceptional cleanup
+  remain unobserved.
 - Shared reader `0x12BB660` has a zero-size success path: after a nonnull
   open and successful status call, size zero branches at `0x12BB71D` to
   the cleanup path, sets its result byte to 1, and returns it without the
@@ -331,10 +351,32 @@ downloader `0x386D90` to `0x3865C0`.
 **Observed**
 - Ghidra pseudocode for VA `0x12E5C30` (raw `0xEE5030`) calls the directory resolver at VA `0x171A120` with `engine/shadermodules`. It appends `.shdmod` to each returned path and checks candidates with `_wstat64i32`; after the search loop it passes the selected name to `0x12E5910`. The containing function's purpose beyond this static sequence is not inferred.
 - `0x12E5910` logs `LoadShaderModule`, calls `0x16BC260` on the selected name, then validates and parses the loaded blob through helper calls including `0x12E5420`. In `0x16BC260`, the candidate path and static `"rb"` string are passed to `0x16BAC30`, the previously mapped `_wfopen` wrapper. The routine uses `_fileno`/`fstat64`, reads the reported file size with `fread`, terminates the blob buffer, and closes the file.
-- Ghidra's direct-caller query for `0x171A120` returns `0x12E5C30`, `0x12E6390`, and `0x1308500`; caller discovery remains unknown. The second caller, `0x12E6390` (raw `0xEE5790`), logs `Loading shader modules` and calls the resolver with the same `engine/shadermodules` string. Its no-directory branch logs a shader-module-directory warning. This confirms a second resolver use in the shader-module subsystem, but not a second file-open path.
-- The third caller, `0x1308500` (raw `0xF04400`), calls the resolver with `engine/autodetect`; after that call its pseudocode continues into entry/data processing. This is distinct from the shader-module path and is not evidence of an AssetDB file reader.
+- Ghidra's direct-caller query for `0x171A120` returns `0x12E5C30`, `0x12E6390`, and `0x1308500`; caller discovery remains unknown. The second caller, `0x12E6390` (raw `0xEE5790`), logs `Loading shader modules` and calls the resolver with the same `engine/shadermodules` string. Its no-directory branch logs a shader-module-directory warning. Its later enumeration and file-open path are traced below.
+- The third caller, `0x1308500` (raw `0xF07900`), calls the resolver with `engine/autodetect` and passes its result to `0x1361890` at raw `0xF07FFB`. That helper enumerates `*.cfg`, reads candidate files through `0x12BB660`, and parses records as detailed in `StartupConfig.md` Round 11. This is distinct from the shader-module path and is not evidence of an AssetDB file reader.
 
-**Interpreted**: Two observed callers in the shader-module subsystem use the ordinary search-root resolver; the traced `.shdmod` open/read chain is established for `0x12E5C30` only. The `engine/autodetect` caller is a separate data-processing route. These results do not show an AssetDB database-file read or generic `.pak` path.
+The second shader caller enumerates each resolved directory through
+`0x12B6A00`, which separates child directories from files; it searches
+each child directory for `*.shdmod` at `0xEE5BFB` rather than using the
+root's file-results vector (`0xEE5A19–0xEE5C14`). A case-insensitive
+lookup skips existing keys (`0xEE5F20–0xEE5F84`). For a new candidate,
+`0xEE6201` calls the same loader `0xEE4D10`; a false result triggers
+record destruction and removal (`0xEE6206–0xEE622D`). The loader calls
+the shared reader `0x12BB660` at `0xEE4D74`, then passes the blob
+pointer and length to `0x12ED1C0` (`0xEE4DFD–0xEE4E10`). A zero
+length makes that parser return false (`0x12ED218–0x12ED22A`). Actual
+directory contents, enumeration order, successful reading, and parsing
+remain unobserved.
+
+For nonempty input, `0x12ED1C0` passes the blob pointer and length to
+`0x13632F0`, then passes that helper's returned buffer to `0x1364780`.
+The latter overwrites the last converted-buffer byte with zero
+(`0x13647B7–0x13647C1`); `0x1364220` also writes through a
+converted-buffer cursor. The loader reloads its blob pointer and length
+before the 64-bit calculation at `0xEE4E3E–0xEE4E51`. These observations
+do not prove the original blob immutable: live allocator targets, buffer
+aliasing, indirect effects, and bounds are not established.
+
+**Interpreted**: Two observed callers in the shader-module subsystem use the ordinary search-root resolver and can reach the same `.shdmod` loader. The `engine/autodetect` caller is a separate data-processing route. These results do not show an AssetDB database-file read or generic `.pak` path.
 
 **Unresolved**: Whether any caller of the resolver uses the AssetDB list at `this+0x10` for database-file lookup; AssetDB file format and generic AssetDB reader remain unidentified. The search results for the decorated `CacheAnimationNetwork` string do not resolve a procedure: Ghidra found one string and no start-address references, while its procedure inventory returned no name match; these searches are bounded to Ghidra's reported inventories and are not proof of absence.
 

@@ -198,6 +198,45 @@ contents or key ordering.
 ## Observed
 - Strings in the earlier `asc_*` IDA labels were junk; decoding at VA-0x401400 gives: `clientapi_host` (0x1B520A8; host key looked up via `0x322CB0(App, this, key)`), `Keep-Alive`/`Connection`, `application/json`, `ver`, `%s/api/v1/oracle/ticket`, `Unable to resolve oracle URL %s`, `Oracle URL [%s] not configured for HTTPS (request must be secure)`, `Oracle auth not available (was cleared?)`, `Accept-Language`, `OS-Language`, `?`, `build`, `matrix`, `squad`, `platoon`, `group`, `Querying Oracle at '%s' with character 0x%016llx`.
 - `0x494E30` requires state 2 and in-flight flag this+0x1C clear. Needs App+0xA28 (2600) object with a flag at +52 set (else text `Oracle auth not available` into this+16 and state=1). Resolves the oracle host from config key `clientapi_host`, formats `%s/api/v1/oracle/ticket` (a request object of 0x78 bytes from `0x3233B0`; URL accepted by `0xBCE800`, HTTPS required: on failure state=1 with an error text at this+16). It then sets method type 2 (POST), copies this+0xB98 auth blob (`0x498680` from this+2968), adds `Connection: Keep-Alive` style header and `application/json` content-type, a timeout from this+0x18 when >0, writes a JSON body beginning with `ver`, (snprintf at `dword_1AC4870` into a 127-byte buffer) then fields through `0x49B050` (character id/`build`, session text this+2976 when non-empty, and chat `squad`/`platoon`/`group` when a current chat exists), adds Accept-Language/OS-Language headers, then submits via `0x49AEF0`; success sets this+0x1C=1. No Matrix UDP host/port is chosen here: they come from the oracle response (`matrix_url`/`ticket`, `0x4956C0`).
+- The suffix is formatted onto the resolved host text **before** URL parsing
+  (`0x494EFB–0x494F06`, `0x494FEC–0x495005`). The parser separates the
+  path at its first slash, then splits that path at `?`
+  (`0xBCE8AB–0xBCE8C0`, `0xBCE95C–0xBCE983`); the request-path helper
+  combines nonempty query text using `%s?%s` (`0xBCE150–0xBCE19C`). Thus,
+  for example, a hypothetical host value `https://example.test/base?token=a`
+  places the appended `/api/v1/oracle/ticket` after the `?`, in the query
+  rather than the parsed path. Actual configuration, network submission,
+  and final wire encoding remain unobserved.
+- The optional chat member is written only if the current object exists,
+  its `+0x118` is nonzero, its `+0x10C..+0x110` 104-byte record range has
+  more than one entry, and the collected vector is nonempty
+  (`0x495271–0x4952CB`, `0x48C2B0–0x48C2DE`). Type 1 selects `squad`,
+  type 3 selects `platoon`, and other types select `group`
+  (`0x4952CD–0x495306`). Collector `0x6E5360` takes each record's first
+  two DWORDs; when a pair matches object `+0x120/+0x124` and the vector is
+  nonempty, it appends the previous first pair and replaces that first pair
+  with the match (`0x6E53D1–0x6E543A`, `0x34F750`). The JSON writer emits
+  the pairs as unsigned decimal 64-bit numbers in an array, with comma-space
+  separators (`0x49A27E–0x49A314`, `0x49A351–0x49A35F`).
+  One conditional update to this same current-chat collection starts at
+  `0x4CF804–0x4CF828`. On the branch where descriptor `+0x40` is empty,
+  the pairs at `+0x28/+0x58` match, and `+0x58` matches chat `+0x120/+0x124`,
+  `0x6E6A10` traverses 16-byte entries
+  from descriptor `+0x48` and places their first two DWORDs into newly
+  constructed records (`0x6E7178–0x6E731E`). Entry byte `+0x0C == 0x11`
+  also selects its pair for chat `+0x120/+0x124`; the new collection is
+  swapped into chat `+0x10C..+0x114` (`0x6E725D–0x6E7271`,
+  `0x6E75BA–0x6E75EA`). Intervening updates can change these values.
+  Multiple entries with byte `0x11` overwrite that pair in iteration order,
+  so the last selects it; if none match, this loop leaves the prior pair
+  unchanged (`0x6E725D–0x6E7271`, `0x6E731E`). If the replacement vector
+  is empty, the subsequent `0x6F4D40` path clears chat `+0x118` and
+  `+0x120/+0x124`, dispatches event 263, and conditionally dispatches
+  event 224 when chat byte `+0x1C8` was set
+  (`0x6E75EE–0x6E75FE`, `0x6F4DCD–0x6F4E70`).
+  The descriptor's conditional secondary selector `0xA9` parser is documented
+  in `MatrixSecondaryGameProtocol.md`; live routing, field semantics, actual
+  request values, and server acceptance are unknown.
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) registers `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) with `WinHttpSetStatusCallback(session, callback, 0xFFFFFFFF, 0)` at `0xBC31E9`. The original sample's IAT slot `0x1AC4D0C` resolves to `WINHTTP.dll!WinHttpSetStatusCallback`. It then passes the 0x1C-byte worker context as `dwContext` to `WinHttpSendRequest` at `0xBC31F8/0xBC3213`; IAT slot `0x1AC4D10` resolves to `WINHTTP.dll!WinHttpSendRequest`.
 - `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) asserts the callback handle matches the handle stored in its context. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets response kind at `[context+0x18]+8` to 3 only if it was unset, clears the context handle, and conditionally releases/clears context `+0x18` when context byte `+0x11` is set. Other statuses are dispatched only while context `+0x14` is zero. A nonzero dispatcher result is stored there if still empty, sets that response kind to 4 only if unset, and closes the WinHTTP handle via `WinHttpCloseHandle`. Remaining status handling and response-kind meanings are still incomplete.
 - `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`) handles `WRITE_COMPLETE` (`0x100000`) by advancing its upload count and request progress, then calling `WinHttpReceiveResponse` once the upload is complete. `HEADERS_AVAILABLE` (`0x20000`) queries the numeric HTTP status and raw headers, inserts parsed header pairs into response `+0x10`, then calls `WinHttpQueryDataAvailable`. `DATA_AVAILABLE` (`0x40000`) reserves response-body capacity and starts `WinHttpReadData`; `READ_COMPLETE` (`0x80000`) appends received bytes to response text `+0x1C` and queries for more data, or marks observed response kind 1 and terminates on zero bytes. `REQUEST_ERROR` (`0x200000`) is an eight-byte async result; `SECURE_FAILURE` (`0x10000`) reports the security flags, and `REDIRECT` (`0x4000`) has a separate path. These status values are modeled as callback notifications, not a complete response-kind enum.
@@ -229,7 +268,121 @@ contents or key ordering.
 # Round 16: oracle parser internals, header-builder callers, sock:// consumer
 
 ## Observed
-- `0x4956C0` is chunked (IDA decompile fails; disasm of the first chunk was followed via call targets, jumps into other chunks were not all followed). Calls: JSON accessors for `matrix_url`/`ticket`/`datacenter`/`operator_override`/`session_id`/`hostname`; for the ticket text it builds a stream object (vtable VA 0x1C80CC4) and calls `0x12CEB00` (decompiled): a standard-alphabet **Base64 decoder** (A-Z a-z 0-9 + /, `=` padding) that writes 3-byte groups through stream vtable+0x18. It then checks the decoded buffer: length > 2 and bytes `'R'`(0x52) `'5'`(0x35) at 0x4959CE; on mismatch the `Invalid decrypted oracle login ticket` / `Decode: invalid oracle login ticket` paths are used. After the prefix check it stores two strings into App+0xA34 and a second App field (matrix_url / hostname-derived, exact roles not proven), then calls `0x495F20 MatrixConnection_OpenTransport(...)` (4 args) at 0x495A43; success logs `Matrix connection initiated to %s (%s)`, failure `Could not initiate Matrix connection ...`. Cleanup path sets this+0x0C = 1 (state 1) and clears this+0x820 (`0xFD2C90` release).
+- `0x4956C0` is chunked (IDA decompile fails; disasm of the first chunk was followed via call targets, jumps into other chunks were not all followed). Calls: JSON accessors for `matrix_url`/`ticket`/`datacenter`/`operator_override`/`session_id`/`hostname`; for the ticket text it builds a stream object (vtable VA 0x1C80CC4) and calls `0x12CEB00` (decompiled): a standard-alphabet **Base64 decoder** (A-Z a-z 0-9 + /, `=` padding) that writes 3-byte groups through stream vtable+0x18. It then checks the decoded buffer: length > 2 and bytes `'R'`(0x52) `'5'`(0x35) at 0x4959CE; on mismatch the `Invalid decrypted oracle login ticket` / `Decode: invalid oracle login ticket` paths are used. After the prefix check it stores two strings into App+0xA34 and a second App field; the first is traced more specifically below. It then calls `0x495F20 MatrixConnection_OpenTransport(...)` (4 args) at 0x495A43; success logs `Matrix connection initiated to %s (%s)`, failure `Could not initiate Matrix connection ...`. Cleanup path sets this+0x0C = 1 (state 1) and clears this+0x820 (`0xFD2C90` release).
+- On the inspected success-response path, the `datacenter` lookup at
+  `0x49584E–0x495860` conditionally reads and copies a token into the local
+  holder at `[ebp-0x5AC]`, retaining it in ESI; the holder and ESI begin at
+  zero (`0x495750–0x495752`, `0x495862–0x49588B`). After the decoded ticket
+  passes the length and `R5` checks, `0x4959E1–0x4959F5` passes that value
+  (or the fallback text pointer if null) to the assignment helper for
+  App `+0xA34`, before transport setup. This identifies the first of the
+  previously uncertain stores as `datacenter`. The same global pointer slot
+  is read at `0x6E63FA–0x6E6413`; a subsequent loop compares that text
+  byte-for-byte against enabled entries, treating a nonempty mismatch as
+  false (`0x6E6555–0x6E65D8`). Another same-slot read is formatted as
+  `datacenter = %s\n` (`0x48C532–0x48C57F`). The pointer could change
+  between events; complete downstream meaning, actual values and acceptance
+  of a missing field by the full flow remain unknown.
+- The same parser conditionally reads `hostname` into `[ebp-0x598]`
+  (`0x4958FC–0x495932`) and passes that holder alongside the `matrix_url`
+  holder to `0x495F20` after the ticket checks (`0x495A33–0x495A43`).
+  Setup parses and validates the `matrix_url` argument first
+  (`0x495F95–0x495FDA`). It selects the hostname holder for connection
+  `+0x838` if nonempty, otherwise the `matrix_url` holder
+  (`0x496017–0x49604E`); the latter is also retained at `+0x834`.
+  Setup copies the parsed family flags, present address bytes and port into
+  the endpoint passed by value to `0xBD0960` (`0x49613D–0x4961AD`);
+  selecting the hostname holder does not replace that endpoint on this path.
+  Actual values, resolution and connection success remain unknown.
+- One later consumer of `+0x838` is `0x48FE50`: it copies the text,
+  truncates at the last colon only if that colon is not first, calls transformation helper
+  `0xBBE780`, and consults a key lookup against the receiver's optional
+  map at `+0x8C0` (`0x48FE84–0x48FF2A`, `0x48FC86–0x48FD1A`).
+  The caller supplies the lookup key separately from the hostname. A
+  nonzero WORD result produces `%s:%u` from transformed text and that
+  value; zero, whether from an absent map, missing key or stored zero,
+  selects shared-text slot PE VA `0x1E66BEC` (`0x48FF32–0x48FFBA`).
+  The file-image rewrite table maps `.r5internal.com`, `.r5external.com`
+  and `.r5test.com` to their corresponding `.net` suffixes; its fourth
+  key is `localhost` with an initially null replacement (table raw
+  `0x19FDE84`). On the helper's first call, that replacement is set from
+  the network object's `+0x28` text or an empty string. Matching uses
+  case-sensitive `strstr`; a first match is replaced only if followed by
+  the end of the string or a colon, with no preceding-boundary check
+  (`0xBBE784–0xBBE854`). Runtime table and text values may differ.
+  Script-facing caller `0xA20611–0xA206B0` obtains its receiver through
+  `0x494BF0`. On the documented mode-1 selection this can be the
+  Login connection, provided the selected pointer has not changed. The
+  effective result, other modes' object identities, and any network use of
+  the derived string remain unknown.
+- A separate conditional path loads the same global App pointer slot and
+  copies `+0xA34` to a local text holder (`0x6E91B3–0x6E91C5`,
+  `0x6E92B9–0x6E92DC`). It passes that holder to record constructor
+  `0x811E00`, which retains it at record `+0x1C`
+  (`0x6E9351–0x6E9399`, `0x811E3C–0x811E5F`). The record-copy helper
+  retains that member as well (`0x6E487E–0x6E48A1`).
+
+  Serializer `0x709A90` writes the following record members in order,
+  with integer writes in little-endian x86 byte order
+  (`0x709A9E–0x709B66`, `0x709A00–0x709A71`):
+
+  | Record offset | Serialized bytes |
+  | --- | --- |
+  | `+0`, `+4`, `+8`, `+9`, `+0xC` | byte, DWORD, byte, byte, DWORD |
+  | `+0x10`, `+0x18` | eight bytes, DWORD |
+  | `+0x1C` | text and terminating NUL, no local length prefix |
+  | `+0x20` | DWORD |
+  | `+0x28` | presence byte; if set, eight bytes at `+0x30`, DWORD at `+0x38`, bytes at `+0x3C` and `+0x3D` |
+  | `+0x40`, `+0x41`, `+0x44`, `+0x48` | byte, byte, DWORD, WORD |
+
+  The serializer copies the stored text length plus one using `0x159D8F4`;
+  it does not separately check that the final byte is NUL. For a valid
+  terminated text of length N, nominal output is `37 + N` bytes, or
+  `51 + N` with the optional member. The writer is called from `0x6FD4F9`,
+  and that path subsequently passes type 5 to `0x6E4AE0` at `0x6FD590–0x6FD5A8`.
+  This is not proof of actual transmission, server acceptance, or the
+  semantic meaning of the other record fields.
+
+  On the conditional `0x6E4AE0` route, constructor `0x532D80` creates a
+  secondary `0x91` descriptor with type byte 5 and a present blob
+  (`0x6E4BB7–0x6E4BE4`, `0x4D9580–0x4D95BD`,
+  `0x532DB8–0x532E4F`). If construction and subsequent writes succeed,
+  `0x707870` writes the following application buffer
+  (`0x7078E1–0x7078F9`, `0x5BE040–0x5BE0E0`):
+
+  | Order | Bytes |
+  | --- | --- |
+  | 1 | Eight-byte descriptor key; compact selector `0x91` |
+  | 2 | Descriptor `+0x28` text, stored length plus one; byte `+0x2C` |
+  | 3 | Pair-presence byte, optionally eight bytes from `+0x38` |
+  | 4 | Nested-text presence byte, zero on this construction path |
+  | 5 | Type byte `05`; blob-presence byte `01` |
+  | 6 | Little-endian WORD blob length and the serialized record |
+
+  The blob writer checks one length call against 65535, then calls the
+  length slot again for the WORD and copy (`0x12EDFA1–0x12EDFD8`); stable
+  length and valid storage are assumptions. For inner text length S and
+  outer text length T, normally terminated text, pair presence P (0 or 1)
+  and successful writes, nominal size is `54 + S + T + 8P`, plus 14 when
+  the inner optional member is present. The inspected path conditionally
+  submits on channel 2 (`0x705A94–0x705A9E`); it does not establish actual
+  delivery, server acceptance, or equivalence with the separate secondary
+  fan-out header.
+
+  On this construction path the outer text pointer comes from the shared-text
+  slot at PE VA `0x1E66BEC`, passed by address and retained at descriptor
+  `+0x28` (`0x6E4BDF–0x6E4BE4`, `0x532DD3–0x532DF3`), not from the inner
+  record's App `+0xA34` text. Its runtime value and indirect writers are
+  unknown; the zero-initialized image does not establish an empty value at
+  submission. Construction also requires the `0x49DDD0` result and its
+  `+0x4D20` member and a valid `0x6E94E0` result; a selected observer is
+  required before the later submission helper is called
+  (`0x6E4B23–0x6E4BB1`, `0x6E4C0A–0x6E4C2E`).
+  One teardown routine releases a non-null shared reference and clears this
+  slot (`0x16C15F0–0x16C166B`); a different routine reads it into another
+  global (`0x2E88C0–0x2E88E7`). A whole-file scan for the exact encoded VA
+  found 127 occurrences, but address escapes and computed aliases mean it
+  cannot exclude indirect initialization or establish the runtime value.
 - `0x636550` is a thin wrapper around the ClientApi header builder `0x635E90`; callers: `0x3813A0` (replay-related), `0x388BD0` (hotfix downloader), `0x48E8B0`, `MatrixConnection_QueueOracleTicket` (0x495327), `0x4A4A70`, `0x4A4D50`, `Login_QueueLoginRequest` (0x63B65C), `Login_QueueCharacterRefreshRequest` (0x63EDC5), `0x7E3510`. Another wrapper at 0x3E05B0 has no code callers.
 - `0x381A10` is a replay/chunk source constructor (this+0 text, +4 arg, +8 type, +12 stripped path, +0x18 sub-object `0x380DF0`; log `unk_1B45258`), then runs the classifier `0x3820E0` and `0x3823F0`. Callers: `LookingGlass_CreateReplayReader` (0x65D7BF), `0x3D60A0`, `0x6AE3E0`, `0x6AF120`. At raw `0x38241F..0x38242C`, `0x3823F0` decrements the type before an unsigned comparison with 4. Its five-entry table at VA `0x783348` / raw `0x382748` maps source types 1 and 2 to `0x382433`, 3 to `0x38249E`, 4 to `0x382545`, and 5 to `0x3825DE`.
 
@@ -300,11 +453,15 @@ contents or key ordering.
 
 ## Observed
 - `0x498A00(packet, writerStream)` (stdcall): local header DWORD = 17 (message id); asserts stream flag a2+4 clear (line 82); ensures stream capacity >= 29 bytes (vtable+16 grow); calls `Wire_WriteCompactPositiveUInt16` (`0x320900`) on the stream, then `MatrixInitialPacket_Encode` (`0x349E60`); calls stream vtable+0 (finalize); returns 1.
+- For message ID 17 the compact encoding is one byte `0x11`. The encoder writes, in order, object fields `+0x28` (byte), `+0x2C` (DWORD), `+0x30` (text bytes plus one), `+0x38` (two DWORDs), `+0x40/+0x44` (DWORDs), `+0x48` (WORD), `+0x4A/+0x4C/+0x4D` (bytes), and `+0x50` (text bytes plus one). A byte at `+0x58` controls a serialized 0/1 marker; if nonzero, two DWORDs from `+0x60` and text at `+0x68` follow. Finally the dynamic-size bytes at `+0x70` are reserved and conditionally copied without a local length prefix (`0x349E60–0x349FBF`, `0x349CE0`). Numeric stores are little-endian. Null text pointers select a one-byte NUL at PE VA `0x1C5EA68`, mapped to raw `0x185D668`; nonnull text's copied last byte and all field semantics remain data-dependent. This is a static serialization shape, not an observed packet or server acceptance.
+- On the inspected Oracle-response path, the `ticket` text is passed to the Base64-style decoder `0x12CEB00`. Success, a nonnull output descriptor with length greater than two, and decoded leading bytes `R5` are required before the output stream is passed to `0x495F20` (`0x495984–0x495A43`). After address validation and successful UDP opening, `0x495F20` copies its reference pair and extra word to a temporary stream, and constructor `0x338250` copies them to packet `+0x70` (`0x496302–0x496391`, `0x338354–0x33837A`). With the constructor-installed vtable, `0x12CB9C0` returns the referenced descriptor's `+0x0C` length, or zero when absent; the writer copies from descriptor `+0x04` only when both pointers are nonnull. The same constructor call passes an empty text reference for packet `+0x30`; the earlier tentative identification of that field as ticket text does not apply to this path. The decoder's append calls are indirect and live packet bytes and server acceptance are unobserved.
+- The Oracle response callback is indirect: connection construction sets a wrapper's owner, target PE VA `0x896060` (raw `0x495460`), and zero adjustment before storing its reference pair at connection `+0xB98/+0xB9C` (`0x48F0A7–0x48F0F4`). Request construction copies that pair to request `+0x50/+0x54` (`0x4950FB–0x49510C`). A worker completion path acquires the wrapper and invokes virtual slot `+4` if nonnull (`0xBC37D8–0xBC37FC`). The file-image slot maps to raw `0x496DF0`, which adds the wrapper adjustment to its owner and jumps via its target; if those values remain unchanged, `0x495460` clears connection `+0x1C` and calls the response parser (`0x4954A0–0x4954A4`). Callback delivery and live indirect targets remain unproved.
+- The inspected incoming descriptor dispatcher `0x33CE40` admits IDs 34–68, so ID 17 takes its default branch (`0x33CE67–0x33CE76`). No paired reader for this outgoing message was identified in the bounded direct-reference search; alternate routes and the server-side contract remain unknown.
 - `0xBD3B20 SubmitApplicationBuffer(channel, stream)` (disasm; decompile fails): asserts this+0x108 and this+0x10C non-zero (lines 0x47E/0x47F); returns early if byte this+0xD95 set; stream vtable+0x0C yields the byte length (0 = return); if length > WORD this+0x104 and channel==3 and length > 0x56C it asserts (line 0x499), logs and promotes channel to 2; channel switch (jump table 0xFD4A3C, channels 0-3, default asserts line 0x4D3).
 - No checksum, signature or cipher instruction appears in these two functions.
 
 ## Interpreted
-- The 'compact positive UInt16' written before the packet body is probably a length/size prefix (not proven which); existing `MatrixInitialPacket.cs` documents `FixedEncodedSize = 30` and no prefix, so the prefix may belong to the stream layer, not the encoder. Possible mismatch; unverified.
+- The compact value written before the packet body is the message identifier `17`, not a demonstrated length prefix. Transport framing remains separate.
 - Framing/ack/reliability: already in docs\MatrixConnection.md (lines ~180-320); nothing contradicting it was seen.
 
 ## Unresolved

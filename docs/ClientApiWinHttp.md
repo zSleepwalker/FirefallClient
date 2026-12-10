@@ -1044,9 +1044,9 @@ Runtime API behavior and notification ordering are not observed.
 - In the inspected expiry arm, array helper, teardown body, and callback
   branch, no direct store of response-kind 2 or direct completion-callback
   invocation was observed. This bounded negative result does not exclude
-  effects through teardown's indirect cleanup slots at `0xBC292E` and
-  `0xBC294F`, the earlier worker pump, or concurrent activity; those paths
-  were not transitively traced.
+  effects through the indirect cleanup slots at `0xBC292E` and `0xBC294F`,
+  whose object types and destructor side effects remain unresolved, the earlier
+  worker pump, or concurrent activity.
 - Therefore this trace does not identify a kind-2 producer or establish that
   timeout expiry causes callback delivery. The static analysis used local
   x86-32 Capstone disassembly of the pinned image and did not execute or modify
@@ -1067,7 +1067,11 @@ and validation routines use those same offsets (`0xBC1280`, `0xBC1380`).
 This is consistent with a request-shaped object but does not prove its
 identity. An IDA xref query for raw `0xBC13F0` returned no references;
 computed and indirect calls are not excluded. Response-kind 2's producer
-remains unresolved.
+remains unresolved. The Login request builder at `0x63E565` also sets request
+`+8` to 2 and calls `0x2FCC90` with `ECX = request + 0x28`
+(`0x63E576–0x63E579`), matching `0xBC13F0`'s `+8` store and `+0x28` helper
+call. This strengthens the request-shaped interpretation but still does not
+establish the `0xBC13F0` receiver's identity.
 For comparison, the worker's request-shaped `+8` value 2 selects the POST
 entry in its method switch (`0xBC2C81–0xBC2C93`, table raw `0xBC38C0`).
 If `0xBC13F0` receives that same request type, its store is consistent with
@@ -1113,3 +1117,302 @@ wait and at most 100 dequeue attempts before checking stop again; the join
 hook posts no stop sentinel. Quiet-stop observation therefore needs no
 external completion, but callbacks/maintenance returning and scheduling
 remain assumptions, not a total join-duration guarantee.
+
+# Round 52: Login request-type stores at `+8`
+
+## Observed
+- `Login_QueueLoginRequest` (`0x63B550`) requests a `0x78`-byte allocation,
+  calls `ClientApiRequest_Ctor` at `0x63B5FE`, writes `2` to the returned
+  pointer's `+8` at `0x63B60D`, copies the Login callback pair to request
+  `+0x50/+0x54`, then submits through `0x6499F0` (`0x63B653–0x63B663`).
+- A second store at `0x63E565` is in `Login_PumpAutoLoginState` (`0x63E390`).
+  Decoding the pinned bytes shows a `ClientApiRequest_Ctor` call at
+  `0x63E548`, its result moved to `EBX` at `0x63E54D`, and the `EBX+8` store
+  at `0x63E565`. The code passes Login `+0xA00` as the source pair and
+  `EBX+0x50` as the destination to helper `0x6448E0`; it later submits `EBX`
+  through `0x6499F0` at `0x63E5D7`. IDA's switch analysis does not include this
+  body in the function CFG, so these instructions were decoded from the
+  pinned bytes without changing the IDB.
+- In the route worker, request `+8` value 2 selects the POST method entry
+  (`0xBC2C81–0xBC2C93`, table raw `0xBC38C0`).
+
+## Interpreted and unresolved
+- These two Login `+8 = 2` stores are request-type/method initialization, not
+  evidence of response-kind 2. They explain additional immediate-store
+  matches but do not identify the response-kind producer.
+- The separate store at `0xBC13FE` remains only consistent with a
+  request-shaped object; its object identity is unproven. The producer and
+  cause of response-kind 2, including whether timeout expiry triggers it,
+  remain unresolved.
+
+# Round 53: bounded response-kind store inventory
+
+## Observed
+- A read-only scan of IDA-defined instructions in raw `0xBC0000–0xBC6000`
+  for `mov` destinations with displacement `+8` found no immediate value-2
+  store besides `0xBC13FE`. The known response paths instead store kind 1 at
+  `0xBC2432`, kind 3 at `0xBC271D`, and kind 4 at `0xBC277D` and `0xBC3273`.
+- The offset is type-dependent: `ClientApiResponse_Reset` initializes
+  response `+8` to kind 1 at `0xBC11DF`, while `ClientApiRequest_Reset`
+  initializes request `+8` to 1 at `0xBC1288`. Their constructors call the
+  corresponding reset routines (`0x384630` and `0x38447C`).
+- The scan also found register-to-memory writes at `+8`. For example,
+  `0xBC27A0` initializes a worker and copies a shared-text pointer into its
+  `+8` field at `0xBC27EE`; that is not a response-kind write. Other such
+  matches are register-valued writes whose object identities were not resolved
+  by this scan.
+
+## Interpreted and unresolved
+- In this bounded, IDA-defined instruction range, the only direct immediate
+  kind-2 candidate is the request-shaped `0xBC13FE` helper. The inventory does
+  not cover stores expressed through other instructions, undecoded code, or
+  effects in external/indirect callbacks. It does not identify a response-kind
+  2 producer or establish a timeout cause.
+## Round 54: response reset callsites outside the worker
+
+IDA xrefs show `ClientApiResponse_Ctor` has one direct callsite, in
+`ClientApi_PumpRequestWorker` at `0xBC2C53`. `ClientApiResponse_Reset` is also
+called at `0x38149E` and `0x385BF1`, besides the constructor and worker calls.
+At `0x38149E`, the caller resets a stack response object before constructing
+and submitting a request; the reset establishes response kind 1, not kind 2.
+The bounded direct-store inventory found no immediate `+8 = 2` write in that
+caller. This adds no kind-2 producer; dynamic writes and indirect effects
+remain unresolved.
+## Round 55: Matrix Oracle ticket store is a request field
+
+The previously noted `0x495101` candidate is in
+`MatrixConnection_QueueOracleTicket` (`0x494E30`). That path allocates a
+`0x78`-byte object at `0x494FC6`, passes it to
+`helper_multicall_3233B0` at `0x494FE1`, and that helper initializes the
+request layout and calls `ClientApiRequest_Reset` at `0x32343B`. The same
+object receives `+8 = 2` at `0x495101`. This confirms another request-type
+store, not a response-kind producer; the existing worker mapping associates
+request value 2 with POST. Other unclassified binary-wide candidates and
+dynamic response-kind writes remain unresolved.
+
+## Round 56: unreferenced `+8 = 2` variadic helper
+
+The candidate at `0xBC13FE` is inside `0xBC13F0`, a 91-byte variadic helper.
+Its decompilation stores `2` at `a1[2]` (`+8`) and calls
+`0x2FCC90(a1 + 0x28, a2)` at `0xBC1405`. `0x2FCC90` treats the destination as
+shared text: for nonempty `a2`, it ensures capacity, copies the bytes, and
+terminates the string; for empty input it only calls the capacity helper, so
+an empty-string postcondition is not established. The wrapper then passes
+`a3` and its `va_list` to `dword_1AC49B0`, calls virtual slots `+0x1C` and
+`+4` on the object at `a1 + 0x2C`, and calls `dword_1AC49B0` again
+(`0xBC1424–0xBC1447`). This is consistent with a string-producing helper, but
+the receiver's request/response identity is not established by the function
+body.
+
+IDA reports no code or data xrefs to `0xBC13F0`; an exact 32-bit pointer-byte
+search for its `.text` VA `0xFC1FF0` (raw `0xBC13F0` plus `0x400C00`) also
+found no matches. Thus no direct caller or static function-pointer slot was
+recovered. Computed or otherwise unindexed
+references remain possible, so this does not prove the helper is unused.
+`0xBC13FE` remains an unclassified kind-2 store and does not establish a
+response-kind-2 producer.
+
+## Round 57: whole-`.text` immediate-2 store scan
+
+A read-only scan of IDA-defined code across raw `.text` offsets
+`0x400–0x16C2C00` found 69 `mov` instructions with an immediate value of 2
+written to a memory operand at displacement `+8` (all operand widths). This
+includes unrelated stack locals and other structures; it is not a scan of
+computed or indirect writes.
+
+Four stores are in functions with direct `ClientApiRequest_Ctor` calls:
+
+- `0x4A4B14` in `0x4A4A70`: the constructor returns `v9`, then the function
+  stores 2 in `v9[2]`.
+- `0x63B60D` in `Login_QueueLoginRequest`: already classified in Round 52.
+- `0x7F4477` in `0x7F39F0`: the function allocates and constructs a
+  `ClientApiRequest`, then stores 2 through the returned object's `+8`.
+- `0x7F4E46` in `0x7F4DC0`: the constructor returns `v4`, then the function
+  stores 2 in `v4[2]`.
+
+The fifth confirmed request store, `0x495101`, is in the Oracle-ticket helper
+that calls `ClientApiRequest_Reset`, as documented in Round 55. The nearby
+`0xBB15FC` hit belongs to a string-to-value parser: `0xBB0FB0` allocates a
+`0x1C`-byte result, assigns its `+8` tag based on parsed text, and is called
+from `0xBB3C00`. It is not evidence of a `ClientApiResponse` write.
+
+This full-section scan found no additional response-kind-2 producer. The
+`0xBC13FE` helper remains unclassified because its receiver identity and
+references are unresolved. The scan covers IDA-defined instructions and this
+specific immediate-store form only; it does not prove that other write forms
+or runtime effects are absent.
+
+## Round 58: teardown cleanup-slot boundaries
+
+The two indirect calls in `ClientApi_WorkerDetachCompletionOnTeardown`
+(`0xBC2890`) are cleanup operations on worker-owned objects: at `0xBC292E`,
+the function calls `routine_general_12CE400` on the worker's first container
+and invokes slot 0 on the returned object with argument 1; at `0xBC294F`, it
+does the same for each non-null pointer in the worker's `[+0x10,+0x14)` array.
+`routine_general_12CE400` advances a lock-free container head, releases the
+removed node's allocator reference, and returns the node's second DWORD.
+
+The worker's completion-context pointer at `+0x1C` is used directly only to
+set context byte `+0x11`; the visible cleanup calls receive the separate
+container/array objects, not the response pointer. This narrows the direct
+teardown path but does not identify the virtual destructor targets or exclude
+captured/indirect side effects. No response-kind-2 write is visible in these
+functions; producer identity and timeout causation remain unresolved.
+
+## Round 59: `0xBB15FC` is a parser tag
+
+The other notable non-request hit from the whole-`.text` scan, `0xBB15FC`, is
+inside `0xBB0FB0`, which allocates and zeroes a `0x1C`-byte parse result. The
+branch compares three input bytes with `sda` (string VA `0x1BB46EC`, mapped
+through `.rdata` to raw file offset `0x17B32EC`) and stores tag value 2 at
+result `+8`. Its caller `0xBB3C00` passes a text argument into this parser and
+uses the returned object in a float-keyed, sorted collection. This establishes
+the meaning of this particular `+8 = 2` as a parser tag, not a
+`ClientApiResponse` write. The broader application meaning of `sda` remains
+unknown.
+
+## Round 60: non-`mov` immediate-2 stores
+
+A second read-only scan of IDA-defined instructions across raw `.text`
+`0x400–0x16C2C00` selected instructions whose first operand is a memory
+operand with displacement `+8` marked modified by IDA, and whose second
+operand is immediate `2`. It includes indexed operands and all operand
+widths. Alongside the 69 `mov` hits from Round 57, it found 11 `add` hits and
+11 `or` hits.
+
+The `add` instructions are cursor, pointer, or local-counter advances rather
+than assignments of a response kind. The three stack-argument/local-slot
+advances are `0xB499E`, `0xF3B18`, and `0xBE509D`; the other hits advance
+two-byte cursors or scan pointers at `0x327273`, `0x346C53`, `0x523573`,
+`0x11FC1F6`, `0x129AA88`, `0x1370ACF`, `0x1370B3F`, and `0x13AD1C9`. The
+`or` hits at `0x1455AFC`, `0x1455D69`,
+`0x1455DD2`, `0x1455E45`, `0x1455EB5`, `0x14562F7`, and `0x14566C0` update
+low-level allocator/list metadata. The other `or` hits (`0x13968DA`,
+`0x13A84A5`, `0x15C3D80`, and `0x15CB870`) set bits in state or output
+structures in their surrounding routines. For example, `0x15CB870` is in
+`0x15CB750`, which reads a bounded 0–4 value, decodes bytes, and marks an
+output structure; its callers are `0x15BFE10` and `0x15C0280`. No examined
+context identifies these objects as `ClientApiResponse` or links them to its
+response-kind handling.
+
+This extends the direct immediate-2 check beyond `mov` and identifies no
+additional response-kind-2 producer. It is not proof against indirect or
+computed writes, non-immediate sources, instructions outside IDA-defined
+functions, or runtime effects.
+
+## Round 61: ClientApi register-valued `+8` writes
+
+A bounded scan of IDA-defined instructions in raw `0xBC0000–0xBC6000` found
+23 `mov` instructions with a register source and a first memory operand whose
+displacement is `+8`. Six are stack argument-slot stores (`0xBC010A`,
+`0xBC17B2`, `0xBC4B47`, `0xBC4D17`, `0xBC5D92`, and `0xBC5DA4`), not writes
+to a field at object `+8`.
+
+The other 17 are pointer or structure operations in the inspected contexts:
+`0xBC0129` updates the end pointer of a 56-byte dynamic array;
+`0xBC0539`, `0xBC0599`, `0xBC05E9`, `0xBC08D6`, `0xBC0976`, `0xBC0B19`,
+`0xBC0BE9`, `0xBC0C39`, `0xBC0DB2`, and `0xBC0E60` copy a flagged record's
+`+8` field; `0xBC121A` and `0xBC12BE` reset the separate header-tree sentinels
+owned by response/request objects; `0xBC27EE` stores a worker shared-text
+pointer; and `0xBC4351`, `0xBC4C28`, and `0xBC5FBE` initialize or reset tree
+sentinel links. In particular, `0xBC121A` writes to `this[4] + 8`, not to
+`ClientApiResponse + 8`.
+
+No inspected register-valued store is identified as a response-kind write or
+traced from a value of 2. This bounded range does not exclude register stores
+outside it, computed/indirect writes, or runtime effects; `0xBC13FE` remains
+the only unresolved direct immediate-2 candidate in the documented
+ClientApi paths.
+
+## Round 62: worker and callback response-kind stores
+
+A function-scoped scan of the response `+8` writes in the worker and callback
+paths found only the documented non-2 values. `ClientApi_PumpRequestWorker`
+(`0xBC2B30`) clears the response kind at `0xBC2C7A` and `0xBC2D5D`, and
+conditionally writes 4 at `0xBC3273`. `ClientApi_WinHttpStatusCallback`
+(`0xBC26E0`) writes 3 at `0xBC271D` and 4 at `0xBC277D`. Its dispatcher,
+`ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`), clears the kind on the
+redirect path at `0xBC1F40` and writes 1 at `0xBC2432` on the zero-byte
+completion path.
+
+For callback status `0x200000`, the dispatcher calls error helper `0xBC1C40`
+with the status-information error value at `a4[1]` (`0xBC2586–0xBC25CD`).
+The dispatcher itself does not assign response kind 2; if the helper returns
+nonzero, the callback's existing error path assigns kind 4 only when unset.
+These function-scoped observations narrow the known worker/callback paths,
+but do not exclude indirect helper effects, other writers, or runtime
+notifications. The kind-2 producer and timeout cause remain unresolved.
+
+## Round 63: bounded request-timer field references
+
+A read-only scan of IDA-defined instructions in raw `0xBC0000–0xBC6000` for
+memory operands with displacement `+0x6C`, `+0x70`, or `+0x74` found six
+references, all stores: `ClientApiRequest_Reset` clears the three fields at
+`0xBC1371–0xBC1377`; request submission stores the `timeGetTime` result at
+`+0x6C` at `0xBC4512`; the worker stores a tick at `+0x70` at `0xBC2DE1`;
+and the pre-callback path stores a tick at `+0x74` at `0xBC37D5`. No loads,
+comparisons, or elapsed-time calculations using those displacements were
+found in this range.
+
+This narrows only the ClientApi code-range references: consumers or aliases
+outside the range, and the intended policy for these checkpoints, remain
+unresolved.
+
+## Round 64: embedded response reset caller
+
+The additional `ClientApiResponse_Reset` call at `0x385BF1` is in
+`orchestrator_385B10` (`0x385B10`), which initializes an 0x88-byte wrapper
+and resets an embedded response at wrapper `+0x60`. Its direct caller is
+`mid_dispatcher_like_386900` (`0x386900`), which allocates that wrapper at
+`0x386B41`, constructs it at `0x386B6E`, stores it in the parent state, then
+passes it through `0x12BFF20`. `0x386900` has four direct callers, including
+the Matrix handlers at `0x490F5C` and `0x4913DE`.
+
+The `0x386900` receiver has its own state bytes at `+0x60/+0x61`; its
+existing-wrapper branch passes receiver `+0x64` to `0x411830`. That receiver
+is distinct from the newly constructed wrapper, stored at receiver `+0x18`,
+so the `+0x64` argument is not evidence of access to the embedded response.
+The `0x12BFF20`/`0x12BFF70` bodies directly access wrapper fields `+4`, `+5`,
+`+8`, `+0x0C`, `+0x14`, and `+0x18`, and dispatch through object-table offsets
+`+4` and `+8`; they do not directly access the embedded response at
+`+0x60/+0x68`.
+The reset establishes kind 1, but this path does not identify a kind-2 writer;
+the indirect targets and later asynchronous effects remain unresolved.
+
+## Round 65: request timer-offset collisions nearby
+
+A read-only scan of IDA-defined instructions in raw `0xBB0000–0xBF0000` found
+99 operands using displacements `+0x6C`, `+0x70`, or `+0x74`, including
+address-formation instructions and the six references already documented in
+Round 63. These displacements recur in different object layouts. For example,
+`0xBDE510` checks `this+0x74` at
+`0xBDE5D4` and passes it to `ClientApi_PumpRoutes` at `0xBDE5F4`; that field is
+not established as a `ClientApiRequest` timer. Other spot-checked contexts
+include shared-text path composition at `0xBDDAB0` and overlapped UDP socket
+setup at `0xBEC830`. The wider scan therefore does not identify additional
+consumers of the request timer fields. A whole-`.text` scan attempt exceeded
+the IDA MCP's 60-second limit and supplies no negative evidence; full-code
+coverage remains unestablished.
+
+## Round 66: request-layout evidence at `0xBC13FE`
+
+The helper containing the `+8 = 2` store at `0xBC13FE` operates on a
+request-shaped layout. `ClientApiRequest_Ctor` (`0x3843F0`) writes vtable VA
+`0x1C80CC4` into object `+0x2C` at `0x38444C`; `ClientApiRequest_Reset`
+calls that subobject's slot `+0x1C` at `0xBC12CA`, and the request validator
+calls slot `+0x0C` at `0xBC13DC`. The matching vtable entries resolve to
+`slBlob` operations at raw `0x12CBAC0` (resize/preserve), `0x12CB9C0`
+(logical length), and `0x12CB960` (writable data at offset).
+
+The `0xBC13F0` helper likewise passes its `+0x28` field to shared-text
+helper `0x2FCC90` (`0xBC1405`) and invokes slots `+0x1C` and `+4` on the
+subobject at `+0x2C` (`0xBC1427`, `0xBC1432`). This matches the request's
+shared-text and `slBlob` fields. The known `ClientApiResponse` is only
+`0x20` bytes (Round 29), so it has neither field; its `+8` response-kind
+layout does not fit this helper.
+
+IDA found no direct callers or static data references to `0xBC13F0`;
+computed or unindexed references remain possible. The receiver is therefore
+not proven to be a `ClientApiRequest`, but the `+8 = 2` store is strongly
+request-consistent and is not evidence of a response-kind-2 producer. The
+response-kind-2 producer and cause remain unresolved.

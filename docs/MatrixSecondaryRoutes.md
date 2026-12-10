@@ -15,6 +15,10 @@ remain unknown.
 
 #### Conditional post-parse consumer for route 2
 
+Route 2's selected prefix bytes `0x13–0x19` are nonzero: an unchanged
+key takes keyed dispatch at `0x7FDC60`, not the conditional zero-key
+callback discussed below. No intervening rewrite to zero is established.
+
 The route selector in `0x81CC50` maps leading bytes `0x13..0x19` to route index
 2 and parser block `0x81EE63`; its `0x53` comparison selects the case at
 `0x81EF1C`. This is a parser-family choice, not the later receiver selector.
@@ -111,6 +115,10 @@ The reader writes DWORDs at object+`0x28` and `+0x2C` through `0x3370A0`.
 Their meanings remain unknown.
 
 #### Conditional post-parse consumer for route 3
+
+Route 3's inspected factory selects prefix low bytes `0x1A–0x1F`, so
+an unchanged key takes keyed dispatch at `0x7FDC60`, not the conditional
+callback below. No intervening rewrite to zero is established.
 
 The base constructor stores discriminator `0x53` at message+`0x10`, just as
 route 2 does. The callback path is conditional: message+`0x18` must have a
