@@ -140,6 +140,15 @@ Evidence: read-only disassembly of
 `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe.original`.
 Code addresses below are raw file offsets; `.text` VA = raw + `0x400C00`.
 The PE section table translates embedded pointers and literals independently.
+The pinned `FirefallClient.exe` (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+and `.original` (SHA-256
+`e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`)
+are byte-identical over raw ranges `[0x6E2590,0x6E2700)`,
+`[0x6E3670,0x6E46A0)`, `[0x83ECF0,0x83F200)`, and
+`[0xACE210,0xACE2A0)`, as well as payload-reader range
+`[0x6FDBB0,0x6FE300)`. This comparison does not establish equality of
+referenced helpers or data outside those ranges.
 The active zero-based IDA database labels this routine
 `mid_helper_multicall_6E3670`, but its function ends at raw `0x6E3B12` and its
 switch operand is an unadjusted VA. Consequently its decompiler omits most
@@ -176,10 +185,19 @@ reader below does not mean the outer message has no payload.
 | 18 | `0x6E4423` | none observed | Gated localization through `0x390B00`, then shared chat display |
 | 19 | `0x6E458A` | `0x6FE240` | Decoded flag selects pending-state removal and numeric `345` or `346` |
 
-These are conditional consumer effects, not event names or a guarantee of
-dispatch. Case `13`, for example, returns true even when either initial gate
-prevents the event. The caller `0x6E2590` does not use this routine's Boolean
-return. No managed capture here executes the native callbacks.
+These are conditional consumer effects, not a guarantee of dispatch. Case
+`13`, for example, returns true even when either initial gate prevents the
+event. The caller `0x6E2590` does not use this routine's Boolean return. No
+managed capture here executes the native callbacks.
+
+The image registers event `224` as `ON_SQUAD_LEADER_ARC_CHANGED`
+(`0x3D9A64`, string raw `0x1749000`), `262` as `ON_SQUAD_VITALS_UPDATE`
+(`0x3D9D82`, raw `0x1749324`), `266` as
+`ON_SQUAD_INVITE_FORWARD_RECEIVED` (`0x3D9DD6`, raw `0x1749380`), `345`
+as `ON_FRIEND_REQUEST_RECEIVED` (`0x3DA451`, raw `0x1749AE4`), `346` as
+`ON_FRIEND_REQUEST_DECLINED` (`0x3DA466`, raw `0x1749AC8`), and `347` as
+`ON_FRIEND_STATUS_CHANGED` (`0x3DA47B`, raw `0x1749AAC`). These static
+registrations do not establish active subscribers or delivery.
 
 Selected literal-backed outputs:
 
@@ -190,7 +208,22 @@ Selected literal-backed outputs:
   The translated message wording and which participant won are not inferred.
 - Case `2` builds `player_name` from the decoded first field, `item_type_id`
   from resolved row `+0x10`, and `quality` from row byte `+0x33`, then calls
-  `uiManager+0xAC` with code `353` at `0x6E395C`.
+  `uiManager+0xAC` with code `353` at `0x6E395C`. Its lookup `0x321EA0`
+  searches `0x38`-byte rows using DWORD `+0x10`; helper `0x321DB0` implements
+  a lower-bound-style search, and the caller rejects the end or a row whose
+  key is greater than the requested unsigned key (`0x321EDF–0x321EF2`).
+  Exact-match interpretation depends on the rows being ordered by that key.
+  The pinned and `.original` images are byte-identical over
+  `[0x321EA0, 0x321EF8)` (SHA-256
+  `6bf043572a084b431b8cb1d5c8eb9cc02038914e5834599b8089131025b180e9`);
+  the called search helper `[0x321DB0, 0x321E14)` also matches (SHA-256
+  `77fb4624e0f036165b9baecccabb9ed3d928312844ecf73f463d402463e6a28a`).
+  Initialization calls `0x1310670` with key `0xD8DE53EF` and passes its
+  returned data to `0x6840F0`, which stores the row base and count
+  (`0x32D5D1–0x32D5E1`, `0x684118–0x68414B`). Actual row contents, ordering,
+  and equality across images remain unestablished. Event `353` is registered
+  as `ON_VENDING_MACHINE_WINNER` (`0x3DA4F9–0x3DA505`, string raw `0x1749BAC`);
+  actual listener binding and delivery remain unknown.
 - Case `4` builds `inviter` from the supplied author text and `player` from
   the decoded field, then calls the same slot with `266` at `0x6E3ABE`.
 - Case `19` always builds `player_name` from the supplied text and
@@ -202,9 +235,12 @@ Selected literal-backed outputs:
 `StructuredChatMessageNativeLayout.cs` preserves all 19 case offsets and
 payload-reader targets. Startup checks verify the complete PE-translated
 table, the 14 reader call sites, selected output calls, and original literals.
-This does not reconcile selector `0x76`'s parser-side `slBlob` with the
-receiver's record range or establish the semantics of the conflicting
-Character RTTI name.
+The ordinary selector `0x76` factory constructs a record vector at parent
+`+0x28` and passes it to `0x83ECF0` (`0x8215E3–0x82161C`); receiver
+`0xACE210` walks that same range in `0x40`-byte records
+(`0xACE225–0xACE286`). The parent `slBlob` belongs instead to the separate
+keyed Character `AbilityCooldowns` factory (`0x81D6EB–0x81D722`); its
+semantic relationship to chat is not established.
 
 ### Structured-chat simple payload field ledger
 
@@ -426,8 +462,10 @@ silent duplicate collapse in the saved model.
 
 The 19 case targets and all payload shapes now have direct traces, including
 these nested structures. Open work is semantic: other cases' owner
-update/compare helpers, callback names for numeric event codes, localized text inputs,
-and the still-unresolved Character selector0x76 parser/receiver mismatch.
+update/compare helpers, callback names for numeric event codes and localized
+text inputs. The earlier selector `0x76` parser/receiver mismatch compared
+different keyed and zero-key classes; it is not established on the ordinary
+unchanged-key callback route (see `MatrixSecondaryGameProtocol.md`).
 
 ### Case12 stored-map equality and notification gate
 

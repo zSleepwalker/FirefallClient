@@ -8,7 +8,20 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - 0xE51590: reads argv[0], finds last `\`, copies the directory (<1024) and passes it to 0x12B70D0.
 - Initialize (0x3063D0) strings: "Unable to load config (ini)" @0x30665B, "Failed to init write directory..." @0x306BDC, `system/vt/lowmiptextures.pak` pushed at raw `0x307088` (its immediate starts at `0x307089`).
 - 0x304170 supplies `firefall.ini` (0x173E9BC, @0x3041BF) to the config setup routine for App+0xA6C. The fallback trace below establishes a conditional path to reading it, not that any particular launch reads it. `localassets/firefall.ini` (0x173E9A0, @0x304260) follows a conditional read/merge path via 0x12DB5D0.
-- Ghidra cross-check of VA `0x704D70` (raw `0x304170`) confirms references to both config path strings. After `localassets/firefall.ini`, the pseudocode branches on `FUN_016BC260()`; only the nonzero branch logs that the file is being added, obtains an object from `FUN_016CC510(0)`, and passes it to `FUN_016DC1D0` (raw `0x12DB5D0`). The helper at VA `0x16BC260` normalizes a path, opens a file, obtains its size and reads nonempty content into an EDX-provided output object, then NUL-terminates it. Its dossier is typed `void` while the caller pseudocode consumes a call result as a condition, so the exact predicate/return relationship remains unresolved. This supports a conditional merge path; no file contents or runtime branch were observed. Evidence: caller dossier `ev_64b38b9df551e4d77ffce1898577de13eb03452ad23f75d19843803535a5e0d8` and pseudocode page `ev_6f37259f5c6dbf779b84b3e14822a47c29e36f42481c968c4094c3d33086a4a0`; helper dossier `ev_259cfb676c8973696dd8b5a6a9885938c5084d564ea2afed4f61324ad128e37f` and pseudocode page `ev_3af49add12e4a67bab1c31ff132a8cfbf0dbb5e2db608578315100ca4df3c0fe`.
+- Ghidra cross-check of VA `0x704D70` (raw `0x304170`) confirms references to both config path strings. After `localassets/firefall.ini`, the pseudocode branches on `FUN_016BC260()`; only the nonzero branch logs that the file is being added, obtains an object from `FUN_016CC510(0)`, and passes it to `FUN_016DC1D0` (raw `0x12DB5D0`). The helper at VA `0x16BC260` normalizes a path, opens a file, queries metadata and conditionally reads content into an EDX-provided output object, then NUL-terminates it. Its Ghidra dossier is typed `void`; the subsequent instruction trace resolves its return path below. No file contents or runtime branch were observed. Evidence: caller dossier `ev_64b38b9df551e4d77ffce1898577de13eb03452ad23f75d19843803535a5e0d8` and pseudocode page `ev_6f37259f5c6dbf779b84b3e14822a47c29e36f42481c968c4094c3d33086a4a0`; helper dossier `ev_259cfb676c8973696dd8b5a6a9885938c5084d564ea2afed4f61324ad128e37f` and pseudocode page `ev_3af49add12e4a67bab1c31ff132a8cfbf0dbb5e2db608578315100ca4df3c0fe`.
+- IDA and pinned bytes show `0x12BB660` returns status in `AL`: a null open result, nonzero `_fstat64` result, or mismatching `fread` count takes a zero-status path; a zero metadata DWORD at `[ebp-0x30]` or matching read count takes a one-status path after closing (`0x12BB6F0–0x12BB7B9`). The zero-DWORD path skips the read and terminator operations; this trace does not establish the full metadata field's width or a zero-byte file. After intervening cleanup, the caller tests the saved `AL` at `0x3042D5`; nonzero reaches the slot `+8` call and `0x12DB5D0` (`0x3042F6–0x304306`). These are conditional paths assuming intervening calls and the normal cookie check return; live IAT targets, file state, and merge outcome remain unobserved. PE-import identities are from `ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`.
+- A zero saved status branches past that merge call to cleanup at
+  `0x30430B`; a nonzero status reaches the call, whose return is not tested
+  before the same cleanup. Assuming intervening calls return, both paths
+  continue to the `additionalini` lookup at `0x30433E–0x304343`. This
+  establishes neither merge effects nor a runtime read or parse failure.
+- At that lookup, an absent entry skips the block; a null value or a
+  representation-derived zero length also skips the read. Otherwise,
+  `0x3043CD` calls `0x12BB660`: zero status invokes a diagnostic and skips
+  the merge; nonzero reaches `0x12DB5D0` at `0x3043FD`, whose return is not
+  tested. These paths converge on the following setup if intervening calls
+  return (`0x304348–0x304449`). The value's source, live filesystem result
+  and merge effects are unknown.
 - Caller assembly clarifies the setup boundary: VA `0x704D70` constructs a temporary string object containing `firefall.ini`, passes its address in EDX, and passes `App+0xA6C` in ECX to `FUN_016DB310`. The callee saves these separately. It first looks up `dir` (bytes at VA `0x1C56DD4` begin `64 69 72 00`); if a value is returned, it converts it as UTF-8 and calls `_wchdir`. It then looks up `platform`; a nonempty returned value is copied to path state and passed to `FUN_016DB830`. If that route does not succeed, it looks up `preview-ini`, selects its value or the literal `preview.ini`, and passes the selected path to `FUN_016DE4C0`, which checks its path input and conditionally calls `FUN_016DB830`. Later, `FUN_016DB310` reads the supplied EDX string (`*in_EDX`) when preparing config state, sets up the `config` selection, and calls `FUN_016BF360` to collect matching option records; it iterates nonempty record values and conditionally calls `FUN_016DB830`. The helper `FUN_016DB830` uses `FUN_016BC260` to read its selected path into a blob, then calls `FUN_016DC1A0` to parse it and logs load/parse success or failure. Thus `firefall.ini` is passed as an input/default to the config routine and consumed while it builds config state, but the current evidence does not prove that the parser reads that exact path; no runtime branch or file contents were observed. Evidence: caller dossier/pseudocode/assembly `ev_64b38b9df551e4d77ffce1898577de13eb03452ad23f75d19843803535a5e0d8` / `ev_6f37259f5c6dbf779b84b3e14822a47c29e36f42481c968c4094c3d33086a4a0` / `ev_f1d1340f2151b14f4c827c778c40add7d461bd43b8f90635e64be93ad3df9188`; setter dossier/page `ev_934f5da230f303c057539411091bb4660bd62a760a23e0784a751b07f61a088a` / `ev_4a0f888b4071e6cf8e8bba3d68eec68e09a3c0e52d222fa18c93f445929d7c7b`; `FUN_016DB310` dossier/pseudocode/assembly/strings `ev_54a70b38195d370e4142e99809ec9706b5d5d2e8ffc98958ee336060fd5f6b79` / `ev_b355f4dd9edd6d92a760eadb5146d781d2c9d990a6bd2181ea1d0d9155657796` / `ev_c3acdc15e3615a18afe449a987e873d12698d38588b0e2661367d01bd8c64662` / `ev_5a5bcf1283c17cf3ad5a75a29ffb954de6131c2d30ee5719958870424c33779a`; `dir` bytes `ev_bfec352abfeeb5d126ddb43f4099b74476df113886b097808c3bd188b29f47ed`; option lookup `FUN_016BF2E0` dossier/page `ev_c896c7e8023ec4f64a3c4d5e997171f9cf00711e17a109d322884d3fa9263ef8` / `ev_9adbbfb1494c6c452d540e946f79076b4d1837b8e0d62998cdf3c4931ebed1b1`; multi-match collector `FUN_016BF360` dossier/page `ev_33455f306033381c7a6477a23b0eac6cb8d0d2c980ae2ec6df0a758c69f326d9` / `ev_469746ac2152d040e61d92cbd94d5a43e55c585196e79c7bddeab921a80181e7`; `FUN_016DE4C0` dossier/pages `ev_24058c810163aa41298fa337cc8bb1ac985965d0e8a5e7b567ae07aa80e3ab06` / `ev_870bd1e68b1ecf91b6cd4fababc03a1baf59bd0dbdb15277d97a353806d0f5e8` and `ev_3c309bf64df5027a8aa3c3b838dd3c1ea2b1a5bf46fa94c43b34d44154c085a8`; `FUN_016DB830` dossier/page `ev_899c663c54ce6a8847d8f53f4829ca18f8fd135ed3f89662bdf3aaf63e812d8a` / `ev_6487817f2bd7f40dddeefa7e4dbf4053a2422b1209c1a5e654ce2f82693ddc04`.
 - A subsequent pinned-image instruction trace resolves the earlier uncertainty about the supplied default: raw `0x12DA8DC–0x12DA917` builds a local `config`/input pair and collects `config` records. When the collection is empty, the comparison and branch at `0x12DA92C–0x12DA92E` fall through to append that pair at `0x12DA949`. The loop at `0x12DA967–0x12DA994` skips empty values and passes nonempty ones to `0x12DAC30`, aborting the loop on failure. That helper reads the path and invokes the data parser on successful read. Thus `firefall.ini` is a conditional fallback path candidate when no `config` records exist, not an unconditional runtime parse; record contents, execution, read and parse success remain unobserved. Independent Capstone inspection supplied this trace; the coordinator cross-checked the fallback and iteration instructions in IDA.
 - Coordinator IDA disassembly of `0x12DAC30` shows a zero result from the read helper `0x12BB660` or the subsequent parse wrapper `0x12DB5A0` sets `BL=0`; success sets `BL=1`, and cleanup returns it in `AL` at `0x12DAD52`. The caller tests `AL` at `0x12DA992`, stores zero at `0x12DAACA`, and bypasses remaining entries. Its cleanup reloads that status into `AL` before return, provided the final stack-cookie check succeeds. This describes static paths, not observed failures.
@@ -38,6 +51,13 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - Initialize 0x3063D0 key strings: `FirefallInstanceMutex`, `nowatchdog`, `exittimer`, `[Config]UsesLauncher`, `OperatorHost` (default `operator.firefall.com`), `RegistryBase`, `[Engine]maxFpsLimit`, `[Development]InstallDir`, `[Config]ForceLanguage`, `system/vt/lowmiptextures.pak`.
 - Switch registry names read at raw 0x18559D4.. : `dir`, `platform`, `preview-ini`, `preview.ini`, `config`, `oconfig`, `dump-config`.
 - 0x12BE6E0 `FindTextRegistryEntryByExactName`: linear strcmp scan over a vector (8-byte entries) at `[dword_1E004FC]`. 65 direct call sites.
+- In initializer `0x3063D0`, a nonempty `[Config]UsesLauncher` value is
+  passed to that exact-name lookup at `0x306700–0x306712`. A missing match
+  formats `Client requires %s, but was launched without it.`, calls
+  `0x30BE50`, and returns `AL=0` on normal continuation
+  (`0x306714–0x306776`). A null or empty value, or a match, bypasses this
+  rejection. The diagnostic supports a required launch-token interpretation;
+  actual configuration, registry contents and runtime outcome are unknown.
 - 0x12BDCA0 and 0x12BE230 reference `dword_1E004FC`, convert argv entries via WideCharToMultiByte(65001) and push entries with 0x12BEC70.
 - `*.cfg` (raw 0x185BA4C) is referenced at 0x136191D inside the code starting 0x1361890 (not an IDB function). Its single direct caller is 0xF07FFB. It iterates a path vector, calls 0x12B6C60 with `*.cfg` per entry, and calls 0x12BBEC0 to compose candidate paths in local scratch; a composed candidate is copied into a vector slot at raw 0x13619E2. Later in the same code block, a collection is counted and iterated, with a call at raw 0x1361AF8 for each indexed item. A Ghidra caller-side trace observes a selected record's `+0x18` value being used in a caller-state calculation; the record fields' broader meaning remains unresolved (Round 11).
 - 0x12B6C60: formats `dir/pattern`, normalizes `/` to `\`, and uses MSVCR120 CRT imports `_wfindfirst64i32` (IAT VA 0x1AC473C; call at raw 0x12B6D23), `_wfindnext64i32` (IAT VA 0x1AC4738; loaded at raw 0x12B6D3D and called indirectly at 0x12B6E3D), and `_findclose` (IAT VA 0x1AC4734; call at raw 0x12B6E4C). It skips `.`/`..` and directories and converts returned names to UTF-8; these are CRT find routines, not direct Win32 FindFirstFile/FindNextFile calls (a separate direct FindFirstFileW site is at raw 0x126D270).
@@ -150,6 +170,14 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 
 ### Observed
 - 0x304BB0 registers a `firefall://` protocol handler under HKCU: key `Software\Classes\firefall`, value `URL Protocol`, `registered_build` compared with the build string `prod-1962`, and `shell\open\command` set to `%COMSPEC% /q /c start "%s" /D"%s" %s --open="%1"`. It also reads the `--open` switch and logs "Unable to open uri: %s". The earlier obfuscation claim was an addressing error (string raw = VA - 0x401400).
+- A separate active-sample check of `0x304C77–0x304DB9` also finds
+  `.nsr` formatted with `Software\Classes\%s` and passed to a creation call
+  under HKCU; `firefall` and the command suffix are formatted separately.
+  The file-image IAT identifies the calls as `RegOpenKeyExA`,
+  `RegQueryValueExA`, and `RegCreateKeyExA`
+  (`ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`).
+  These are conditional static paths; formatting, loaded targets, registry
+  contents and actual API outcomes are unobserved.
 - 0x386D90 (hotfix download, `__thiscall`, level byte at this+28) logs "Hotfix download starting: level %u" and, on paths reaching the later stages, opens `hotfix.ini`, uses the `.include "%u\%s"` format, and reads `[Hotfix] Download-Path`. Its error strings are listed in the round-5 notes.
 - A pinned-image trace of the early path found that raw `0x386DCA` compares the DWORD pointed to by `this+0x28` with 1; equality skips an indirect call at `0x386DE0`, and both paths continue into the downloader. That comparison alone is not an early-return gate. The routine checks three nested shared strings at `this+0x24` offsets `+0x18/+0x1C/+0x20` for null or zero length; a failure reaches the "missing path" diagnostic and cleanup at `0x3877E4`. A zero `AL` from `0x12BA130` reaches the "could not create destination" diagnostic and cleanup. Under a zero global byte `[[0x1E4C26C]+0x40]`, a false result from a case-sensitive prefix helper reaches the "path conflict" diagnostic and cleanup. The detailed meanings of those inputs, indirect call and helper failure remain unresolved. The wrapper at `0x386D80` sets `this+4` to 1 after the downloader returns normally, without checking its result; this is not evidence that a download succeeded.
 - The destination helper `0x12BA130` takes the nested `+0x1C` string, attempts directory creation for backslash-separated prefixes, ignores those intermediate results, and returns the result of the full-path attempt. Its helper `0x12B71A0` converts UTF-8 to a wide buffer without checking conversion, calls `_wmkdir`, and returns true for zero or, on failure, errno `0x11`. It does not check the existing object's type. For a nonzero result other than `-1`, an indirect call precedes the errno check; whether it returns or alters errno is unknown. These are static calls, not observed filesystem results.
@@ -160,6 +188,11 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - Later, the downloader opens its composed master `hotfix.ini` in `"wt"` mode; a null open takes cleanup before the level loop. For each level, a failed route logs and advances without an include line. A successful route writes an include line with `fputs`; a negative result records failure but does not stop the loop. After an unchecked `fclose`, a recorded write failure takes cleanup before reload. Otherwise the downloader calls `0x412200` and `0x412140` and continues to the `[Hotfix] Download-Path` lookup without checking the latter's return. A parse failure in that reload therefore does not itself abort the downloader, although later gates still apply. These are normal-return paths, not observed file or download outcomes.
 - The initial contents of the indirect-call cell at VA `0x1C15EA0` point to raw thunk `0x12C2BC0`, which forwards to formatted-assert helper `0x12C38E0`. At the hotfix call site the supplied string pointers both point to empty strings and the line argument is `0x119`. With that initial target installed, the helper selects the `assert(%s) failed at: %s:%d` format, flushes streams, and calls the exception helper; it has a normal return path if its callees return. The cell's runtime value and non-normal outcomes remain unknown.
 - 0x388330 builds `<this+12 root>\<%u level>\<name>` and a URL-or-path. It tests for the `http://` prefix on the string at `this[9]+36`. It then calls 0x388BD0 (which logs "unable to init http", "Bad md5sum: expected %s for %s") or 0x388800.
+- The nested-path test is a case-sensitive seven-byte `strncmp` against
+  `http://` (`0x388473–0x388490`), and its boolean selects those handlers
+  at `0x38863F–0x38867E` when the dispatch is reached. A nested path starting
+  with `https://` or `HTTP://` therefore takes the non-HTTP branch; this does
+  not establish the final composed argument or effective runtime path.
 - 0x3878F0 is the post-download step: it logs "Hotfix OnPostDownload()", copies binaries into `bin\`, renames the prior destination, and reports copy failures.
 
 ### Coordinator Ghidra cross-check
@@ -193,6 +226,13 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 - Route classification tests nested `+0x24` for `http://`, independently of the selector-0 URL base at receiver `+0x34`; selector 1 instead uses nested `+0x24`. Constructor `0x385BA3` clears receiver `+0x34`; a nonempty `Download-Path` later causes nested `+0x20` to be copied there at `0x387453–0x387456`. On the inspected fresh-object path the earlier selector-0 route occurs before that copy, so its return does not establish a prior successful HTTP response. Later attempts use selectors `0,0,1`; their actual constructed URLs and response ordering remain unobserved.
 - Path join helper raw `0x12BBEF0` can replace the base with a colon-containing right operand such as `asset:name`, rather than retaining a valid HTTP root. A `File-001=asset:name` entry can reach this path if admitted by the local stat filter: stat error or a directory result admits it, while a successful regular-file stat excludes it. This is a conditional candidate for a later invalid request, not evidence that such a configuration, stat result, prior callback, or submission failure occurred.
 - In the local-copy route, a successful copy with a nonnull digest invokes readback raw `0x12BB2A0` at `0x388AE7`, then hashes the read buffer and compares four DWORDs at `0x388B38–0x388B5B`. Readback failure and mismatch both reach the same `Bad md5sum` log and false return; neither branch calls unlink in this function. The earlier unlink at `0x388A5F` is on a separate copy-failure path. Caller cleanup and runtime file outcomes remain unknown.
+- The local route opens the destination in `"wb"` before testing the
+  source-open result (`0x38885A–0x38887D`). If the source open returned
+  null but the destination open returned nonnull, the routine calls
+  `fclose` on that destination and then calls the unlink helper before
+  returning false (`0x388A4B–0x388A64`), assuming normal returns. Neither
+  cleanup return is tested. Actual paths and filesystem outcomes remain
+  unknown.
 - Wrapper `0x388230` treats that false return like any route failure and can attempt selectors `0, 0, 1`. If all attempts fail, the per-entry caller logs and advances; no explicit destination unlink was found in those bounded wrapper/caller paths. Each attempt composes its destination from the same receiver `+0x30`, level, and unchanged route argument; the selector and changed argument affect the source candidate. With stable inputs, a later local `"wb"` open truncates that destination. Runtime equality and whether a later attempt opens the file remain unknown.
 - Evidence: route selector Ghidra pseudocode `ev_7631120d5a731d3b789f94787f5d3c604e4d8ec7c6e50a075d0bee5d8e864b4c` / view `ev_431bc16951057fcf5b8a0bfc365bce98da1d0b128eadb00e80920245f363f011`; HTTP route pseudocode `ev_0f9d689d9c6758e60ec348bb2e88c261be64cacff416a5bcd7b2037ba6edbe14` / view `ev_16a4b5d80662a39a0259c38344150602071d2306ed565a1b5594e8bbd2d57d8e`; HTTP route assembly `ev_cb625070e07979bd9a9f72c38fb468f03794f589eb81d24dc6f70022edd4348d`.
 - Callee evidence: MD5 helper `ev_0863e3d9f666aa77aa4861d1dbfed0b628e973a8e5119f5f47872120c1ac0ecf` / view `ev_cc0af97e904ad1c204f4961aab1e18a6efe3289e9d98247d867245e90ab51db2`; update/finalization helpers `ev_ad2f5cae09509130919f59c320ebe28194ab8ab1f7439d8d5b22cf99392a53ea` / `ev_e40e521be361c9c21eebc8baef2bf7979620b7104ca062a340568abb7d1a9fb0` and `ev_affc5ba562a9e28185ddf213279977dda6a81fad95bfd7c9f2ccd2e51cf81ef6` / `ev_1f69186a2115e26220c0e723d02c266e0acb30fada2aa819f53bd2ed9b3c155b`; `_wfopen` helper `ev_a9acace260dfb6aee747ff456d12df291839ab526dc26a3f710a3d35ef783eb7` / view `ev_76cedb720bc494d25a7b10476ee6f0e6dd7d28e7f98cc42ee98d3323c4a85c32`; `_wunlink` helper `ev_b1bbf25c4d2619badaea2c4000c5e27432aacb0d17c23610dcd7e5cf453b72c9` / view `ev_362e1e37ded04a10ad0653c09a7e2eae8fef2960403e70ea944301cd589d2865`; local route `ev_0d5c479684e5799fd3283212a98ed31aaf3cc588f71ba4845f4477f2be0165bf` / view `ev_1d3ff640840d889a3f8f816ce95a7a3d7dd68e8c205ecb2aab29c87d8ada311b`.
@@ -219,6 +259,24 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
 
 **Observed**
 - `0x12DD300` (this = ini object) handles lines starting with `.`; after the dot it string-compares (`dword_1AC4894`, inferred strncmp) against `include ` (8), `include? ` (9) and `include-all ` (12). Other text logs "Did not understand INI processor instruction '%s'". `.include-all` logs ".include-all '%s': directory does not exist" if the directory is missing and otherwise loads each listed file via `0x12DCE00`; a failing file aborts it. `.include?` dispatches through gate `0x12B78F0`: a false gate skips the loader and succeeds; a true gate invokes `0x12DCE00` and propagates its result. Since a `_wstat64i32` error (including not-found at check time) yields a false gate, that case skips successfully; this is not a reliable existence guarantee, and loader failure on the true-gate path still fails the directive. See Round 10 for the predicate and CRT return-value source. The only caller of ini constructor `0x12DAD70` seen is hotfix `0x386D90`; other ini users use other paths (scope: IDA xrefs).
+- For pinned `FirefallClient.exe` SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445` (IDA addresses are raw offsets), `0x12DD300` passes input+8 to `0x12DCB20` for both `.include` and `.include?` (raw `0x12DD34E`, `0x12DD3AA`): for `.include` this points after the separator space, while for `.include?` it points at the separator space. `.include-all` passes input+12 (raw `0x12DD402`), after its separator. IDA reports these three direct code xrefs. The helper skips leading space, tab, LF, and CR. For a single- or double-quoted argument it copies bytes through the first matching quote, excluding that quote and any trailing text; the observed scan has no escape handling. An unmatched quote logs and returns `dword_1E66BEC`, whose runtime value is unknown. Unquoted input is copied in full through its first NUL using `strlen` and `Runtime_CopyBytesThunk` (`0x2FCC90`, `0x12DCB96`); this copy does not trim the remainder. After extraction, `0x12DDEE0` is called with `@()` and `${}` delimiters. It returns zero for null/empty input, a nonmatching first byte, or when the first two bytes both equal the requested marker (`0x12DDF10–0x12DDF75`); these calls alone do not establish interior substitution without that initial-marker condition. Round 12 describes the callbacks (`@(...)` config lookup and `${...}` environment lookup). Later conditional use of object `[0]` and `0x12BAA00` composes paths, and `/` is replaced with `\` (`0x12DCD60–0x12DCD79`); absolute-path behavior and runtime outcomes are not established. These are static observations, not proof of a particular runtime directive result.
+- For an unmatched directive, the logger call at `0x12DD50D` is followed
+  by AL zero and the epilogue (`0x12DD515–0x12DD528`) if it returns.
+  The file-image import at VA `0x1AC4894` is `MSVCR120.dll!strncmp`;
+  its runtime binding and caller handling of this failure remain unknown.
+- On the `.include-all` enumeration path, `0x12DD477` calls `0x12B6C60`
+  with a zero-initialized output vector. The caller does not test the
+  helper's return value; it computes `(end - begin) >> 2` using signed
+  shift and, when that result is zero, skips the loader loop and selects
+  `AL=1` after cleanup returns (`0x12DD44B–0x12DD491`,
+  `0x12DD4CC–0x12DD4F4`, `0x12DD379`). An empty output alone does not
+  establish why enumeration yielded no entries.
+- That call supplies pattern `*.ini`. In `0x12B6C60`, `_wfindfirst64i32`
+  returning `-1` branches past the append and `_findclose` paths to cleanup
+  (`0x12B6D23–0x12B6D31`, `0x12B6E4C–0x12B6E62`). If the initially empty
+  output remains unchanged by intervening calls, the caller selects the
+  zero-count path. This sentinel alone does not distinguish no initial match
+  from an error, nor establish a live filesystem result.
 - `0x38B310` (the asset-path reconfigure, this = `dword_1DFFFD4`) callers: `ClientApplicationInitialize` (0x306D77), `0x3865C0` and `0x9B2F10` (called from Login_PickBackgroundZone, AppMode_LookingGlass_Initialize, ReplayReader_Initialize).
 - `0x3865C0` is called from `0x386430`. It passes two local arrays through
   `0x412FC0`, then calls `0x413960` against `bin\`, `\clientdb.sd2`, and
@@ -233,6 +291,17 @@ Addresses: file offsets (= IDA addresses); VA code = raw+0x400C00, .rdata = raw+
   the rest of the routine. Common-path bookkeeping continues to a
   `LastHotfixLevel` registry-write attempt and the applied-level log at raw
   `0x386888`.
+- Before that cvar gate, `0x3865C0` calls `0x494BF0` and sets a local low
+  byte to 1 only when its result is nonnull and the returned object's byte
+  `+0x890` has mask `0x04` set. Otherwise it sets that byte to 0
+  (`0x386723–0x386739`). If the cvar gate permits reconfiguration, it
+  passes the local DWORD as the second explicit argument to `0x38B310`;
+  that callee tests its low byte and, if nonzero, calls `0x389F80` with
+  the argument slot's address (`0x38673D–0x386756`,
+  `0x38B446–0x38B45A`). The helper clears that slot and, if global object
+  VA `0x1E000D8` field `+4` is nonnull and an intervening call returns,
+  stores the field there (`0x389F89–0x389FA4`). The local's upper bytes,
+  field meanings, and runtime values are not established.
 - Raw `0x386813..0x386829` formats `"%s-%u/%u"` and passes value name
   `"LastHotfixLevel"` to `0x389760`; `0x30F5F0` calls `RegSetValueExA` with
   type 3 (`REG_BINARY`). The caller does not check the setter result, so
@@ -245,26 +314,86 @@ records; this evidence alone does not establish that the file is opened or
 reloaded. The cited evidence also does not establish a direct edge from
 downloader `0x386D90` to `0x3865C0`.
 
-**Unresolved**: the AssetDB on-disk format and file-open routines; vtables of fs/ts/tfAssetDB; semantic meaning of the tested `0x4000` field bit and runtime outcomes if the file changes between status check and open; the source/meaning of the `0x413960` records; the registry subkey and write success for `LastHotfixLevel`; any downloader-to-reconfiguration sequencing.
+**Unresolved**: the AssetDB on-disk format and file-open routines; vtables of fs/ts/tfAssetDB; runtime outcomes if the file changes between status check and open; the source/meaning of the `0x413960` records; the registry subkey and write success for `LastHotfixLevel`; any downloader-to-reconfiguration sequencing.
 ## Round 10: directory resolver, `.include?`, engine start
 
 **Observed**
-- `0x1319520(this=dword_1DFFF5C, out vector, name)` reads the ordinary list (this+8): converts `/` to `\`, a leading `!` marks the name as already absolute (stripped, returned as-is); otherwise it joins each root with `name`, converts UTF-8 to UTF-16 (code page 65001), calls an inferred GetFileAttributesW and keeps entries that are directories (attr 0x10). Guarded by the lock at this+24. Callers: `0xEE5030`, `0xEE5790` and `0xF07FD6` (with "engine/autodetect" at 0xF07FD0; that site is a data-loading routine with 36-byte records, not a file-open routine).
-- `0x12B78F0` (the `.include?` gate): converts the UTF-8 name to UTF-16 (code page 65001) and calls the `_wstat64i32` import at IAT VA `0x1AC4714`. At raw `0x12B793C`, the gate returns true only when that call returns zero and the tested dword has bit `0x4000` clear; any nonzero result or set bit returns false. Microsoft documents `_wstat64i32` as returning `0` when status is obtained and `-1` on error, including `ENOENT` ([CRT return values](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/stat-functions?view=msvc-170)). Thus a stat failure, including not-found at check time, takes the false-gate skip-success path in `0x12DD300`; a zero result with bit `0x4000` set does too. This is not a reliable existence test: the bit's meaning is unresolved, and when the gate is true the later loader can still fail to open the path.
+- `0x1319520(this=dword_1DFFF5C, out vector, name)` reads the ordinary list (this+8): converts `/` to `\`, a leading `!` marks the name as already absolute (stripped, returned as-is); otherwise it joins each root with `name`, converts UTF-8 to UTF-16 (code page 65001), calls an inferred GetFileAttributesW and keeps entries that are directories (attr 0x10). Guarded by the lock at this+24. Callers: `0xEE5030`, `0xEE5790` and `0xF07FD6` (with "engine/autodetect" at 0xF07FD0; that caller passes results to a helper that reads `*.cfg` and updates 36-byte records).
+- `0x12B78F0` (the `.include?` gate): converts the UTF-8 name to UTF-16 (code page 65001) and calls the `_wstat64i32` import at IAT VA `0x1AC4714`. At raw `0x12B793C`, the gate returns true only when that call returns zero and the tested dword has bit `0x4000` clear; any nonzero result or set bit returns false. The dword begins at offset `+6` of the stat buffer. Under the compatible MSVC CRT layout, that offset is `st_mode` and `0x4000` is `_S_IFDIR` ([header](https://raw.githubusercontent.com/tpn/winsdk-10/master/Include/10.0.16299.0/ucrt/sys/stat.h), [types](https://raw.githubusercontent.com/tpn/winsdk-10/master/Include/10.0.16299.0/ucrt/sys/types.h), [Microsoft documentation](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/stat-functions?view=msvc-170)). This header is not the shipped MSVCR120 implementation, and live binding is unobserved. Assuming compatible behavior, the true branch is a successful non-directory stat, not proof of a regular file. A stat failure, including not-found at check time, takes the false-gate skip-success path in `0x12DD300`; when the gate is true the later loader can still fail to open the path.
 - `0xE54BF0` (oEngineSystem vtable slot 0, no direct xrefs because it is virtual) is the engine start routine: it logs "Operating System", "Total usable system memory", "Memory constrained mode", "Cinematic mode", "--- Initialization ---", "Initializing Main Window", populates display and window-related fields at this+312..340, requires a windowing callback ("Required windowing callback not set"), then "--- Finished Initialization (%.2f seconds) ---". A pinned-image PE/Capstone trace resolves the imports as `EnumDisplayDevicesA`, `EnumDisplaySettingsA` and `GetSystemMetrics`. The settings-or-metrics width, height and frequency triplet at `this+0x14C..0x154` is copied to `+0x138..0x140`; the separate `+0x144/+0x148` values come from global option objects and are passed to window helper `0xE546F0`. Display enumeration selects the settings call; a separate nonzero `this+0xC0` check gates the window-helper path. No exclusion between these paths is established, and the field's meaning is unresolved. This is static flow, not a runtime monitor or window observation.
 - Coordinator IDA disassembly identifies the option pointer cells as VAs `0x1E6A9C4` and `0x1E6AA2C`: their pointees' `+0x3C` values supply `this+0x144/+0x148`. If either is signed less than one, both values are replaced by conversions of the respective `+0x20` texts. Raw `0xE53D52–0xE53D9A` associates the cells with descriptor addresses `0x1E6A968` and `0x1E6A9D0` through conditional virtual calls. The exact descriptor-name mapping and runtime option values are not established by this trace.
 - A separate pinned-image PE/Capstone trace found that the device enumeration tests `StateFlags & 4` at `0xE54ED0`: a matching record enables `EnumDisplaySettingsA`; exhausting the enumeration skips it. A failed settings call or zero width/height uses `GetSystemMetrics(0/1)` for dimensions and explicitly sets frequency to zero at `0xE54F8C`. The structure layout identifies bit 4 as the primary-device flag; actual devices and results were not observed.
 - Coordinator IDA disassembly shows that, when `this+0xC0` is nonzero, `0xE55050–0xE55084` requires six nonzero fields at `+0xF0/+0xF4/+0xF8/+0xFC/+0x104/+0x108`. A missing field branches to a virtual call with the recorded "Required windowing callback not set" message, then returns false. The bounded trace does not establish the individual fields' roles or invocation targets. If all pass, a false result from window helper `0xE546F0` also returns false; zero `this+0xC0` skips these checks.
 - A pinned-image PE/Capstone trace found that the constructor initializes the `this+0xB8` block through raw `0x3248F0`, zeroing those six fields. On the non-bypassed startup path, raw `0xE54C33–0xE54C3A` copies an incoming argument into that block through `0xE551F0`; the argument's producer and contents remain unknown. The later helper `0xE53AC0` tests and calls the `+0xF0` value at raw `0xE53E5F–0xE53E69`. No other field's invocation was established in the bounded paths, and no indirect target or runtime call was observed.
+- IDA instructions refine that copy: `0xE551F0` loads source `+0x38` and stores it at destination `+0x38` (`0xE552FF–0xE55302`). With destination `engine+0xB8` at the startup call, that writes `engine+0xF0` from the incoming descriptor's `+0x38`. This alone does not establish the descriptor producer, its live value, subsequent writes, or the invoked target.
+- One candidate producer is `ClientApplicationInitialize`: after initializing a stack descriptor at `[EBP-0x12C]`, it stores literal `0x007036C0` at `[EBP-0xF4]`, its `+0x38` field (`0x306D7C–0x306D82`, `0x306E8C`). It passes that descriptor to `0x10D8A40` (`0x30704E–0x30705A`), whose candidate slot-zero call passes it onward at `0x10D8C66–0x10D8C7F`. If that call selects `0xE54BF0` and the value is unchanged, the copy supplies the literal to engine `+0xF0`. Under the pinned image's PE mapping, VA `0x007036C0` corresponds to raw `0x302AC0`; the file bytes there begin an x86 sequence ending in a return at `0x302B1F`. The literal is not raw offset `0x7036C0`. Intervening helper effects, instance/vptr identity, image relocation, and runtime invocation remain unproved.
+- At raw `0x302AC0`, original-file x86 instructions test byte VA `0x1E4B096` and return if it is zero. Otherwise they call `0x302A60` and `0xBF2A70`, then check other globals and conditionally call `0x1010AC0` and `0x369A30` (`0x302AC1–0x302B1F`). These are static candidate callback effects, not evidence that the descriptor or target was used.
 - Window helper `0xE546F0` registers procedure VA `0x01253940`, which maps to raw `0xE52D40` (not raw `0x1253940`). A pinned-image PE/Capstone trace found four stack arguments, message-specific dispatch and a common `DefWindowProcW` path at raw `0xE535C2–0xE535CC`. The procedure uses indirect callbacks whose targets remain unresolved; the trace did not observe Windows messages or establish the six guarded fields' roles.
 - Coordinator IDA instruction and jump-table bytes (index table raw `0xE5371C`, target table raw `0xE53708`) show that `WM_DESTROY` (`2`) selects raw `0xE52FEC` and returns zero, while `WM_CLOSE` (`0x10`) selects `0xE52E94`, calls an unresolved pointer at `[EDI+0x50]`, then returns one on normal continuation regardless of that call's result. These routes bypass the common `DefWindowProcW` path; no runtime messages or callback invocations were observed.
+- Message `3` (`WM_MOVE`) selects the common `DefWindowProcW` path: byte
+  raw `0xE5371D` is 4, selecting target slot raw `0xE53718`, whose VA
+  `0x12541C2` maps to raw `0xE535C2`. The path calls the file-image
+  `USER32!DefWindowProcW` import and reaches the epilogue without a local
+  result overwrite (`0xE535C2–0xE535ED`). This assumes preceding calls
+  and the cookie check return normally; an optional earlier helper can
+  affect a saved argument. Actual delivery and live import binding are unknown.
+- Message `0x82` (`WM_NCDESTROY`) instead selects the common
+  `DefWindowProcW` path at raw `0xE535C2` via byte raw `0xE537C6` and target
+  raw `0xE53760`. The result reaches the epilogue without a local overwrite;
+  this assumes the call and cookie check return normally. Runtime message
+  delivery and teardown effects remain unknown.
+- Message `0x84` (`WM_NCHITTEST`) selects handler raw `0xE530CB` through
+  index byte raw `0xE537C8` and target slot raw `0xE53738`. The handler
+  calls a getter at global VA `0x1DFE970` slot `+0x3C`, then slot `+0x13C`
+  on its result. Zero AL selects the common `DefWindowProcW` path; nonzero
+  returns 1 through the epilogue (`0xE530CB–0xE530F1`). Live receiver,
+  callback target and message delivery remain unknown.
+- Message `0x1C` (`WM_ACTIVATEAPP`) branches directly to `0xE52EA3`.
+  A nonzero result from callback `[EDI+0x4C]` returns zero immediately;
+  otherwise the handler calls slot `+0x13C` and compares `wParam` with 1.
+  The unequal path conditionally calls slot `+0x138` with 0, calls slot
+  `+0x128` with 0, optionally calls `[EDI+0x38]`, and repeats
+  `ShowCursor(1)` while its signed result is negative
+  (`0xE52F61–0xE52FB0`). Normal branches return zero, bypassing the default
+  procedure. Callback targets and runtime message delivery remain unknown.
+- Message `0x14` (`WM_ERASEBKGND`) selects raw `0xE52E23` via index byte
+  raw `0xE5372E` and target slot raw `0xE53714`. Depending on global byte
+  VA `0x1EDB5F8`, an indirect slot `+0x134` result and another object's
+  byte `+8`, the handler may call slot `+0x13C`. If that call returns zero,
+  it calls `GetClientRect` and helper `0xE52D00`, testing neither return.
+  Normal continuations return 1 through the epilogue, bypassing
+  `DefWindowProcW` (`0xE52E23–0xE52E8F`). Targets, rectangle validity and
+  actual message delivery remain unknown.
+- The same tables map message `5` (`WM_SIZE`) to raw `0xE533AA`
+  (index byte raw `0xE5371F` is 1; target raw `0xE5370C` is VA
+  `0x1253FAA`). A nonzero global byte VA `0x1EDB5F8` calls `InvalidateRect`
+  and then returns zero on normal continuation. Otherwise the handler calls
+  `GetClientRect` without testing its result, calls object slot `+0x58`,
+  and, subject to message-parameter and rectangle gates, calls slot
+  `+0x54` with a selected state and rectangle-derived dimensions
+  (`0xE533C5–0xE5344B`). That path also clears EAX and jumps directly to
+  the epilogue at `0xE535D2`, bypassing `DefWindowProcW`. Indirect targets,
+  valid rectangle contents, message delivery and runtime effects remain
+  unverified.
+- Conditional on the engine-system instance and its constructor-installed
+  vtable VA `0x1C77C2C` being in use at each call, file-image slots
+  `+0x58/+0x54` select raw `0xE4FB20/0xE53FA0`, respectively. The former
+  returns receiver field `+0x130`. Alias initialization copies the address
+  of the factory's instance slot through globals at raw
+  `0x2D2D60–0x2D2D75`; the handler reloads its global before the second
+  virtual call. Neither actual receiver nor retained vtable is established
+  at runtime.
 - A pinned-image PE/Capstone trace connects that pointer to the guarded block on the normal helper setup path: raw `0xE55086–0xE55099` passes `this+0xB8` to `0xE546F0`, which passes that value to `SetWindowLongA` with index `-21` at `0xE548D8–0xE548DC`; the procedure retrieves index `-21` with `GetWindowLongA` at `0xE52DB5–0xE52DC5`. If that stored value is retrieved, `[EDI+0x50]` aliases `this+0x108`, copied from incoming argument `+0x50` by raw `0xE55323–0xE55326`. The bounded procedure path does not check the retrieved pointer or callback for null before the close call, and the helper does not establish that the store succeeded. The actual runtime target remains unknown.
 - A null `CreateWindowExW` result branches away from the userdata store at
   `0xE54855–0xE54857`. On the nonnull path, the code does not test the
   `SetWindowLongA` return: the subsequent test at `0xE548E9` examines the
-  result of the intervening call at `0xE548E3`, not the store. Actual window
-  creation, store success and message delivery remain unobserved.
-- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds the documented `oEngineSystem` instance, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Live target selection remains unobserved.
+  result of the intervening call at `0xE548E3`, not the store. The PE import
+  table identifies that call's IAT slot VA `0x1AC4BAC` as
+  `USER32!IsWindowUnicode`; a zero result takes a reporting path and both
+  branches rejoin at `0xE54906`. Subsequent work can iterate before the
+  normal `AL=1` return at `0xE5499C`. Actual window creation, store success,
+  live import binding and message delivery remain unobserved.
+- A separate pinned-image trace found an app-local descriptor constructed at raw `0x306D82`, with PE VA `0x703AF0` (raw `0x302EF0`) stored at descriptor `+0x50` at `0x306EB4`. It is passed to raw `0x10D8A40` at `0x30704E–0x30705A`, which forwards it to a service's virtual slot 0 at `0x10D8C56–0x10D8C7F`. If the service cell holds an instance with the candidate `oEngineSystem` vtable VA `0x1C77C2C`, that slot targets `0xE54BF0` and the copy carries the field into `this+0x108`. Live instance and vptr identity and target selection remain unobserved.
 - The pinned-image CRT initializer table places alias-copy routines
   `0x2D2D60` and `0x2D2D70` before factory registration `0x2D2E00`: the
   aliases copy the address of instance cell VA `0x1E00470`, not the instance
@@ -274,24 +403,76 @@ downloader `0x386D90` to `0x3865C0`.
   The initializer table's raw offsets `0x16C64C4`, `0x16C64C8`, and
   `0x16C64D4` map through their PE section to VAs `0x1AC78C4`,
   `0x1AC78C8`, and `0x1AC78D4`, respectively. Runtime execution and
-  intervening changes remain unknown; see `CrashHandler.md`.
+  intervening changes remain unknown; table registration is not observed
+  execution. See `CrashHandler.md`.
 - The candidate callback at raw `0x302EF0` takes no explicit stack arguments. A pinned-image trace found that it calls `0x30BFE0` with `"login"` if `App+0xB80 == 1`, or with `"Forcing Shutdown"` if `App+0x0C` is already nonzero. Otherwise it sets that byte, may call a reporter if `App+0xA28` is null, calls `0x2FD8A0` using that field, stores `EDX:EAX` to `App+0x10/+0x14`, and calls `0x30D790(App, 0, 0)`. Reporter continuation and the latter calls' full semantics remain unresolved. No later explicit descriptor `+0x50` store was found between `0x306EB4` and `0x30705A`, but intervening indirect effects were not excluded.
+- After that call to `0x30D790`, if `0x494BF0` returns a non-null object with non-null `+0x820` and signed `+0x0C > 3`, it calls `0x490150`. On the branch where state is not 6 or 7, or `+0x83D & 3` is nonzero, `0x490090` sets byte `+0xB94`, calls `0xBD2090` if `+0x820` remains non-null, clears it and sets `+0x0C` to 1, provided preceding calls return. States 6/7 with the bits clear follow a separate path. Otherwise `0x30D790` passes `{1,0}` to `0x30DEB0`; if `App+0x0C` is still nonzero there, that helper bypasses ordinary insertion at `0x30E00A`. Intervening callees, object identity, branch selection and runtime effects remain unobserved.
+- Selector `0x494BF0` reads the global app and selects the field at `[App+0xB98]+0x1C`, `+0x10`, or `+0x58` for mode 1, 2, or 3 respectively; other modes return null. Recognized modes assert on a null `App+0xB98` then dereference it if the assertion call returns. These field sources do not establish which object or mode is present at the close-path call.
+- The candidate callback's mode-1 and already-set `App+0x0C` branches both return before calling `0x30D790` (`0x302F15–0x302F62`). The later selector reads the mode again after intervening calls, so its value is not proven to remain the value tested earlier.
+- In the state-6/7 branch of `0x490150`, if `+0x83D & 3` is clear, a nonzero `+0xB94` returns; otherwise it sets that byte, calls `0x49DCC0` and `0x4A7530`, then jumps to `0x4901F0`. That continuation constructs a local descriptor and calls `0x498350`, whose own gate requires non-null `+0x820` and signed `+0x0C > 4`. If its gate passes and calls return, it writes a time-derived pair at `+0xE0/+0xE4`, copies `+0x878/+0x87C` to descriptor `+0x18/+0x1C`, calls `0x499840`, and returns `AL=1` without testing that call's result. Intervening calls may affect the later gate; submission and delivery are unobserved.
+- In `0x499840`, the encoder is passed code 24 and descriptor `+0x18/+0x1C`; a zero encoder result skips the `0xBD3B20` call, while a nonzero result reaches that call with channel 2 (`0x4998C4–0x49991A`), assuming intervening calls return. The earlier `0x498350` success byte does not report whether encoding succeeded or transport delivered anything.
+- The same app-local descriptor has VA `0x703A50` (raw `0x302E50`) at `+0x5C`, written at raw `0x306E71`. On the conditional engine-copy path, `0xE55335–0xE55338` copies that field. For `WM_KEYDOWN` (`0x100`), the window procedure's index byte at raw `0xE53844` selects target-table slot 3, which points to raw `0xE52FFF`; that handler calls `[EDI+0x5C]` without a null check. If the candidate descriptor was copied and successfully stored as window userdata, this can call `0x302E50`. The callback returns zero when byte VA `0x1E4B096` is clear or the singleton's virtual slot `+4` returns false; otherwise it calls slot `+0x8C` with two arguments and returns one. The service selection, userdata store, message delivery and live callback target are unobserved, and slot `+0x8C` remains unresolved.
+- On normal key-down callback return, `0xE53009` overwrites EAX without testing the callback result. Message `0x201` branches directly to that same continuation without the key-down callback. A global-derived object's slot `+0x12C` gates a path that may call `SetCursor` and further indirect callbacks; both paths normally reach `DefWindowProcW`. These targets, actual message delivery and API effects remain unobserved.
+- For `WM_KEYUP` (`0x101`), index byte raw `0xE53845` selects slot 4 and handler `0xE52FF3`, which calls `[EDI+0x60]` without a null check and then reaches `DefWindowProcW`, without testing the callback result. The app descriptor writes candidate VA `0x703A90` (raw `0x302E90`) at `+0x60` at `0x306E82`; `0xE5533B–0xE5533E` copies that field on the engine path. This candidate has the same byte and singleton slot `+4` gates as the key-down callback, then calls unresolved slot `+0x90` with two arguments and returns one. The first is `wParam`; the second is the saved `lParam`. With the earlier helper enabled, that local is passed by pointer and reloaded after the call; its selected key-up path has no explicit write to it, though indirect or reentrant effects remain unknown. The copy, userdata store, message delivery and live targets remain unobserved.
+- For `WM_CHAR` (`0x102`), table byte raw `0xE53846` selects handler `0xE5366D`. It calls `[EDI+0x4C]` without a null check; a true return exits with zero. Otherwise it saves high-surrogate-range values at VA `0x1EDB5F4`, and combines low-surrogate-range values with that saved value without validating a preceding high surrogate. It then conditionally calls singleton slot `+0x118` or callback `[EDI+0x44]`, with slot `+0x11C` as the latter's false-result fallback. Normal paths return zero rather than reaching `DefWindowProcW`; slot meanings and live targets are unresolved.
+- On the non-high-surrogate path, slot `+0x110` returning false or the
+  unsigned character value in ESI being below `0x20` reaches the
+  `[EDI+0x44]` call without a null check (`0xE536C4–0xE536DD`). A true
+  slot return with ESI at least `0x20` takes the other branch. This is
+  conditional on the earlier callback returning false and the intervening
+  indirect calls returning; live callback values remain unknown.
+- The app descriptor writes candidates raw `0x302A50` and `0x302E00` at `+0x4C` and `+0x44` respectively; the conditional engine copy carries both fields (`0xE55311–0xE55320`). The first returns byte VA `0x1E4B0B0`. The second checks byte VA `0x1E4B096` and singleton slot `+4`, then conditionally calls slots `+0x9C` and `+0x88`, returning one on that enabled path. These candidates reach `WM_CHAR` only if the service, copy and userdata conditions hold; actual messages and singleton state remain unobserved.
 - `StartupWindowProcedureProjection` models only the two identified message routes and optional 32-bit callback-slot address equality; it does not call native code or establish user-data provenance. Its close return is supplied only for a selected normal continuation; other messages remain unmodeled.
 
-**Interpreted**: the dispatcher skips on any `_wstat64i32` error, including not-found at check time, but the additional bit gate and later open mean this is not a reliable existence guarantee. The meaning of bit `0x4000` remains unresolved.
+**Interpreted**: the dispatcher skips on any `_wstat64i32` error, including not-found at check time; under the compatible CRT layout it also skips a directory. The later open means this is not a reliable existence guarantee.
 
 **Unresolved**: AssetDB on-disk format; vtables of fs/ts/tfAssetDB; the candidate records' field meanings and full application after the expanded `*.cfg` collection returns to `0xF07FFB`. Ghidra pseudocode for its containing function now shows a selected record's `+0x18` value feeding a calculation that updates caller fields `+0x492C/+0x4930`; see the Round 11 caller-side cross-check. This does not identify the fields' semantics or all uses. Negative claims are limited to IDA xrefs.
 ## Round 11: cfg/list expander, ini loader, oEngineSystem vtable
 
 **Observed**
 - `0x1361890` (`__fastcall`-like: ecx = input string vector, edx = output; stack arg = scratch) iterates a vector of strings, expands each through `0x12B6C60` (the same directory/wildcard enumerator used by `.include-all`; it uses MSVCR120 CRT imports `_wfindfirst64i32`, `_wfindnext64i32`, and `_findclose`, not direct Win32 FindFirstFile APIs; see Round 5), then calls `0x12BBEC0` to compose candidate paths in local scratch and copies a composed candidate into a vector slot at raw `0x13619E2`. Later in the same block, a collection is counted and iterated; each indexed item reaches a direct call at raw `0x1361AF8`, whose target is raw `0x12BB660`. The record fields' higher-level meanings remain unresolved. This is a `*.cfg` file-list/glob expansion block, not evidence of `.pak` handling. IDA would not decompile it, so this comes from disassembly. Its only caller is in the function at raw `0xF07900` / VA `0x1308500`, with the direct call at raw `0xF07FFB` / VA `0x1308BFB`; that function also calls `0x1319520` with `engine/autodetect`.
+- A zero return byte from the per-candidate call at `0x1361AF8` skips the
+  current candidate's remaining processing and increments the loop index;
+  another candidate is attempted if the unsigned bound permits
+  (`0x1361AFD–0x1361AFF`, `0x1361E34–0x1361E49`). This does not identify
+  the cause of the failed read or establish that a later candidate succeeds.
 - A Ghidra cross-check maps VA `0x1762490` to raw offset `0x1361890` and confirms the calls to VA `0x16B7860` (raw `0x12B6C60`) and VA `0x16BCAC0` (raw `0x12BBEC0`). The function also tokenizes text using the delimiter at VA `0x1C5CC44`, whose bytes are `2C 20 09 00` (comma, space, tab, NUL). When six tokens are collected, it parses the first two as hexadecimal, the third as signed decimal, the fourth and fifth as unsigned decimal, and sets a byte from whether the sixth token begins with `M`/`m`. It matches the first two values against 36-byte records at offsets `+0x04` and `+0x08`, clears `+0x0C`, and writes parsed values at `+0x14`, `+0x18`, `+0x1C`, and `+0x20`; a later pass logs remaining unmatched entries as missing graphics adapters. These observed fields do not establish their semantics. Evidence: function dossier/pseudocode `ev_96828ab36ec8d14e27418b072e08a09140c7394b80d9152c65458a4c175c6e3f` / `ev_5acd486f8c84b2037873e511cedec366113c7f559cd1285045b5d184cf24ca7c`, file-offset mapping `ev_3373621e987bcd6256d86bab0225af866b352b2aca1aea40452bc62378595579`, and delimiter bytes `ev_a7404d3ecdaec62e1be8b5ee94d9859e4b636142814340b923711f61b7c1501e`.
+- File-image imports identify the tokenizer and numeric converters as `MSVCR120.dll!strtok_s`, `strtoull`, and `strtoll`. The token loop requests a seventh token but does not reject it; fewer than six skip the update (`0x1361C48–0x1361C77`). Numeric conversions pass null end pointers, and this traced path does not check conversion errors before using the low 32 bits (`0x1361C81–0x1361D11`). Consequently, subject to the live CRT behavior and a matching eligible record, a malformed numeric field can still reach a record update; actual files and execution remain unknown.
+- The fifth nonempty token is passed to `strtoull(token, NULL, 10)` and its low 32 bits are stored at record `+0x1C` (`0x1361D02–0x1361D11`). Under the later same-receiver and file-image getter assumptions, the comparison treats those bits as signed: for example decimal `2147483648` yields `0x80000000`, which compares below 800. No numeric-range check is present on the inspected update path; file contents, matching and execution remain unknown.
+- Each line scans all 36-byte records, updating every eligible match of the first two fields and clearing eligibility before the remaining writes (`0x1361CC0–0x1361D3B`). Subsequent lines and candidate files continue the scan; absent an intervening eligibility write, a later match skips a record already updated. The first matching line in traversal order therefore wins for that record, but actual file ordering, inputs and execution remain unknown.
+- The traced path appends qualifying autodetect roots in their existing list order, expands `*.cfg` per root, processes candidate paths by increasing vector index and reads lines sequentially (`0x1319687–0x1319714`, `0x1361930–0x1361A5E`, `0x1361AF1–0x1361AF8`, `0x1361E34–0x1361E49`, `0x12B9EE5–0x12B9F4E`). No sort was found in those inspected stages. The preexisting root order and CRT enumeration order remain unknown.
+- The caller constructs the matched records from a file-image `d3d9.dll!Direct3DCreate9(32)` result and calls its virtual slots `+0x10` and `+0x14` (`0xF07998–0xF07A86`). It copies identifier-buffer offsets `+0x428/+0x42C` to record `+4/+8` and initializes eligibility byte `+0x0C` to 1 (`0xF07CFA–0xF07D2E`); the append path copies those fields into the vector (`0xF0DACF–0xF0DADB`). Under the `IDirect3D9` and `D3DADAPTER_IDENTIFIER9` layouts, these correspond to adapter enumeration and vendor/device IDs. The identifier-call result is not checked before the reads in this path; live bindings, valid returned data, and actual adapters remain unknown.
+- After the device-creation path, `0xF06BC0` selects an indexed 36-byte record and stores its `+0x1C` value at receiver `+0x9C` when record `+0x0C` is zero; otherwise it stores 9999 (`0xF06C18–0xF06C27`, `0xF06C7C–0xF06C90`). An out-of-range index reaches a diagnostic that may return before the indexed access. Selected values, indirect effects, field meaning, and execution remain unknown.
+- A later static candidate reader is at `0xE9BF7F–0xE9BFF3`. When three separately loaded option bytes at `+0x40` are zero, it calls global `0x1DFE970`'s slot `+0x3C` and the returned object's slot `+0xA8`, then compares the result's `+0x18` signed against 800 and, on a second lookup, 1100. File-image slots at raw `0x1877348` and `0x1878B7C` point to raw `0xE96380` and `0xF05900`: these return `[0x1DE05FC]` and receiver `+0x84`, respectively. Under those targets the comparison reads receiver `+0x9C`; values below 800 take a fallback path, while the second lookup chooses 2 below 1100 or 3 otherwise. `0xDD5470` forwards a changed 2 or 3 to an indirect setter. The initializer at `0xED18F8` also dispatches on `[0x1DE05FC]`, but live slot targets, receiver continuity, the independent second lookup, setter behavior, field meaning and execution remain unknown.
+- The three option initializers name those checked cells `rd.ati`, `rd.laptop`, and `rd.intel`, respectively, each with file-image default text `0` (`0x2DB6B0`, `0x2DB730`, `0x2DB6F0`). Any nonzero checked byte takes the choice-1 path; all three zero permit the threshold comparisons. These defaults do not establish live configuration or initializer execution.
+- In the selected-record path, `0xF06BC0` classifies record `+4`: `0x1002` selects the ATI case and `0x8086` the Intel case (`0xF06C96–0xF06CD9`). It conditionally sends corresponding Boolean values to the `rd.ati` and `rd.intel` descriptors via console slot `+0x88` (`0xF06DA8–0xF06E0C`). `rd.laptop` is similarly set from receiver `+0x98`, copied from record `+0x20` if eligible data matched, otherwise zero (`0xF06C69–0xF06C76`, `0xF06D82–0xF06DA2`). The parser sets that byte according to whether token six starts with `M` or `m`; live setter dispatch, data and execution remain unknown.
+- One conditional startup route places those setters before upload selection: engine slot zero at `0x10D8C7F` can select file-image target `0xE54BF0`, whose renderer setup can reach `0xF06BC0`; after a nonzero engine result and descriptor gate, `0x10D8D7F` calls `0xE9BDA0`, containing the option checks. The intervening renderer dispatches and branch conditions, live vtables, reentrancy, later writes and execution remain unobserved.
+- In the candidate setter chain, `0xE41360` defers a value if live descriptor flags at `+0x0C` contain `0x400` and its fifth argument is zero: it stores pending text at `+0x24` and sets `+0x28`, without updating Boolean `+0x40` on that branch (`0xE414C3–0xE414DF`). Otherwise it may skip an equal value or update `+0x40` at `0xE415B3` before returning. The three relevant file-image initializers pass zero flags; this does not establish their live flags or a pending-update drain before selection.
+- A whole-file exact-byte scan for the three descriptor VAs and their `+0x0C` addresses found the descriptor initializer, setter argument and registered-trampoline references, but no literal reference to those `+0x0C` addresses. This does not exclude indirect or computed writes; construction registers descriptors for lookup (`0xDD51F0–0xDD51F3`), and live flags remain unknown.
+- On the construction path, `0xED17C7–0xED17DC` publishes the constructed object to `[0x1DE05FC]`. The constructor's file-image vtable VA `0x1C79ED4` has slot `+8` pointing to raw `0xF08680` (slot raw `0x1878ADC`). If the dispatch at `0xED18F8` selects that target, it retains the receiver and passes it to `0xF07900` at `0xF0871E`; after the relevant parser and device-result gates, the saved pointer is passed to `0xF06BC0` at `0xF082BA`. Thus the `+0x9C` write and the later getter can refer to the same object if the global and live vtables remain compatible. This is a conditional static path, not observed initialization or comparison.
+- Choices 2 and 3 pass descriptor VA `0x1E6ECE0` to `0xDD5470`; fallback 1 passes the same descriptor to the setter directly. The file-image initializer at `0x2DA1D0–0x2DA1FF` constructs it with name `rd.vtUploadsPerFrame` and default text `3`; constructor `0xDD5158` writes the descriptor pointer to its own `+0x5C`, cell VA `0x1E6ED3C`. The constructed console's file-image slot `+0x88` selects `0xE41760`, which formats the integer and dispatches through slot `+0x98`; the file-image target `0xE41660` forwards through slot `+0x80`, whose file-image target is `0xE41360`. That routine can update or defer the value under its own gates. Independently, after an option-byte gate, `0xEA461C–0xEA46F6` reads `[0x1E6ED3C]+0x3C` as a loop bound. Initializer execution, later pointer writes, live setter targets and option value remain unknown.
+- The `0xEA46F0` loop compares the option value with an attempt counter, not a count of successful uploads. Each call to `0xEA5560` increments that counter regardless of the helper's return (`0xEA4FEF–0xEA5008`); the helper's returned item count is accumulated separately. The bound is checked at the outer loop, so an entered inner batch may make multiple attempts before it is checked again. Buffer acquisition outcomes, actual work and execution are unknown.
+- `0xEA5560` makes three slot `+0x50` acquisition calls using resource fields `+0x1A84`, `+0x1A88`, and `+0x1A8C`, before checking any result (`0xEA55EB–0xEA567D`). If any is zero, a diagnostic precedes reverse-order slot `+0x54` calls for the nonzero results, and the helper returns zero if those calls return normally (`0xEA58EA–0xEA5958`). All-nonzero acquisitions allow copies and bookkeeping; the caller can still increment its attempt counter and perform later cleanup after a failed acquisition. Live virtual targets and effects remain unknown.
+- The later 32-record cleanup requires state `4` and all `+0xB0` bytes through count `+0x34` nonzero (`0xEA5031–0xEA5054`); zero count passes, negative count does not. It does not test the failed helper's return. An eligible record has `+0xA4` cleared and enters `0xE99EC0`, which can clear its state and return nonnull pointers to stacks (`0xEA50E8–0xEA50F4`, `0xE99F0F–0xE99FB8`). The failed acquisition bypasses the helper's completion-byte write, so an outstanding zero byte prevents that record's cleanup. These are conditional paths, not observed recycling.
+- On the traced ordinary record path, reset clears the count and completion bytes; allocation sets count to 1, and append increments it (`0xE99F30–0xE99F46`, `0xEA40B0`, `0xEA400B`). An outstanding zero completion byte can produce a work descriptor for that record (`0xEA4962–0xEA4995`), and failed acquisition bypasses its completion-byte write at `0xEA586A`. Absent alias or intervening writes, that record therefore cannot pass the cleanup scan on the failed attempt; other records may already qualify. Other initialization paths and runtime ordering remain unknown.
+- Records have `0xB8` stride, and reset clears two completion bytes at `+0xB0`. The append path selects state 1 and matching/adjacent data, uses count `+0x34` to index or size copies, then increments it and changes state when the signed result is at least 2 (`0xEA3EB0–0xEA401F`). Thus the ordinary serialized path limits appends, but the accesses precede that check; the completion scan compares against the signed count rather than an independent capacity of two. Corrupt or alias-modified counts, concurrent writes and runtime inputs remain unknown.
+- A bounded decoded scan of `0xEA3000–0xEA5FFF` found two explicit non-stack `+0x34` writes: the ordinary initialization to 1 and append increment. In the normal serialized 1-to-2 case the latter changes state away from 1. This is not a global invariant: if state 1 already has count 2, the indexed 16-byte write at `0xEA3F67` spans `+0x28–+0x37`, including the count, before the increment and check. Other aliases, indirect writes and concurrency were not excluded.
 - **Caller-side Ghidra cross-check:** The only documented direct caller is the function at VA `0x1308500` (raw `0xF07900`); the mapped call site is VA `0x1308BFB` (raw `0xF07FFB`). Its pseudocode clears the 36-byte record vector at `this+0xC0` before the expander call and, afterward, under a global-flag and positive-`this+0x492C` gate, reads the selected entry's `+0x18` value using index `this+0x240`. If nonzero, that value rescales `this+0x4930` by the prior `this+0x492C`, then replaces `this+0x492C`. The caller also calls `0x1319520` with `engine/autodetect`. This establishes one static downstream use of a parsed record field, not the field's semantic name, the purpose of the caller-state values, whether the gate executes at runtime, or exhaustive caller/use coverage. Evidence: caller function/pseudocode dossier `ev_fe5a5f2dc1a5cedaa9ca633870e741d4ae2de9d59395ea472f22f2baeaf52d8f`, selected pseudocode page `ev_37e1653df9022950521a2abad881273688c9922b3734b8b717391f2ec76bf350`, and prior raw-offset mapping `ev_d91160a9f326148b565a328872caf7415a36bb16a38e07a8d7419b572289c330`.
+- **Instruction-level qualification:** At `0xF0807F–0xF080A0`, the
+  multiplication keeps only the low 32 bits before unsigned division; it
+  is not a full-precision product. The divisor is checked as signed positive
+  earlier, but an out-of-range diagnostic can intervene and, if it returns,
+  execution continues to the indexed access. At `0xF07A22–0xF07A30`,
+  `[ebp-0x4B8]` receives `this+0xC0`; the two indexed reads therefore use
+  that same descriptor and index, assuming the saved local remains intact.
+  They reload the base pointer separately (`0xF0806F–0xF08077` and
+  `0xF08096–0xF0809C`), so the same-value interpretation remains conditional
+  on the relevant memory not changing between reads.
 - `0x12DCE00` (ini file loader used by `.include`/`.include?`): returns false with a logged message if the name is empty, the open through `0x12BB660` fails, or the parsed content cannot be read (`0x12DB5D0`); otherwise it walks a section map (red-black tree) and merges each key/value into the target ini object (`this`), logging a message per key that cannot be inserted. In `.include?`, a false gate bypasses this loader; a true gate invokes it and propagates failure. A stat failure, including not-found at check time, is skipped successfully; a later open failure on the true-gate path is not.
 - oEngineSystem constructor is `0xE4DFA0` (sole code xref `0xE4E6E3` in `0xE4E660`, which has no xrefs). The vtable is at file offset `0x187682C` / VA `0x1C77C2C` (slot 0 = `0xE54BF0`, slot +0x20 = `0xE55990`, slot -1 = `0x1CD439C`, likely RTTI locator); only code reference to the vtable VA is `0xE4DFDE`. Byte search for the slot-0 pointer (`F0 57 25 01`) found exactly one match.
-- `dword_1E60EA4` has 424 data xrefs. Among them I scanned for `call [reg]` (slot 0) within 8 instructions: only `0xF54DAF/0xF54DFB`, which act on another object, so no slot-0 call on `[dword_1E60EA4]` was found. RunLoop uses slot +0x20 (0x3099DB); `0x3073F3` uses +0x54.
+- `dword_1E60EA4` has 424 data xrefs. Among them I scanned for `call [reg]` (slot 0) within 8 instructions: only `0xF54DAF/0xF54DFB`, which act on another object, so no slot-0 call on `[dword_1E60EA4]` was found by that bounded historical scan. The pinned-client follow-up identifies a conditional slot-zero call at `0x10D8C7F` through the final alias, superseding that negative as evidence of no candidate call. RunLoop uses slot +0x20 (0x3099DB); `0x3073F3` uses +0x54.
 
-**Interpreted**: slot 0 is probably invoked through a different register path or a helper (e.g. via `0xE4E660` chain); unproven.
+**Interpreted**: The earlier hypothesis that slot 0 is invoked through a different register path or helper is superseded by the static candidate at `0x10D8C7F`; its runtime target and execution remain unobserved.
 
 **Unresolved**: AssetDB on-disk format and fs/ts/tfAssetDB vtables (no constructor located; scoped to RTTI string/IDA xref search). The generic AssetDB `.pak` open path is not identified; the `0x1361890` `*.cfg` expander is not evidence for it.
 
@@ -431,6 +612,67 @@ downloader `0x386D90` to `0x3865C0`.
   conversions and two additional comparisons succeed. These facts do not
   establish a direct connection to the separately stored global level, nor
   runtime allocation or selection.
+- Startup allocates the setup receiver at `0x306D23–0x306D4F` and installs
+  the returned pointer at app `+0xC64` via `0x310B4C`. Its constructor
+  `0x3860A0` allocates a `0x3C`-byte object, calls `0x411C60`, and stores
+  the result at receiver `+8` (`0x3860E5–0x38610E`). Constructor `0x411C60`
+  stores zero at that object's `+0x38` at `0x411CF5`, then calls `0x412BC0`
+  at `0x411CF9`. Zero is a constructor store, not necessarily the value at
+  constructor return or at a later snapshot: intervening helper effects are
+  not excluded. `0x412E95` can subsequently write a selector to `+0x38`,
+  including through the `0x386A13` fast path on receiver `+8`; the completion
+  path can replace receiver `+8` with receiver `+0x14` at
+  `0x3864D8–0x3864E4`. Allocation outcomes, object identities, runtime inputs
+  and execution ordering remain unobserved.
+- The constructor conditionally reads registry value `LastHotfixLevel`
+  (`0x3861DA`) and calls `0x386BF0` with a non-null output flag
+  (`0x3861EB–0x3861FD`). That parser uses
+  `%63[^-]-%u%*[-+/\*.,;:|vrh]%u` (`0x386C16–0x386C28`); after three
+  conversions and matching the first two fields against the `+8` object,
+  the last conversion supplies the selector's low byte
+  (`0x386CA4–0x386CB5`). The fast path requires receiver `+0x61` and
+  `+0x14` to be zero, the current `+0x38` to differ from the selector, a
+  non-null output flag, the low-byte count check to pass, and `0x385970`
+  to return nonzero (`0x386937–0x386A04`). Then `0x386A13` calls `0x412E50`
+  on receiver `+8`; `0x412E95` stores the selector byte at object `+0x38`.
+  The helper's out-of-range diagnostic may return before that store. The
+  fast-path check admits selector zero, but `0x385970` decrements it as a
+  byte to index 255 and invokes a diagnostic if that index is out of range;
+  if the diagnostic returns, indexing continues.
+- For a well-formed vector of `N = (end - begin) / 120` records, the
+  unsigned check at `0x3869EC` admits zero against the low byte of `N`.
+  `0x385974–0x38597E` wraps zero to index 255; its full-count unsigned
+  comparison at `0x38599A–0x38599C` invokes the diagnostic at `0x3859AF`
+  when `255 >= N`. If that diagnostic returns, `0x3859B8–0x3859C8` still
+  calls `0x411650` on `begin + 0x7788`; the first record access is `+0x74`
+  at `0x411686`. Index 255 is in range when `N >= 256` under the stated
+  vector assumptions. If all preceding fast-path checks succeed and
+  `0x385970` returns nonzero, `0x412E77–0x412E95` compares zero unsigned
+  against the full count, bypasses its diagnostic, and stores zero at
+  object `+0x38`. If that stored zero remains unchanged until the reread
+  at `0x386A20`, `0x386A27–0x386A39` passes a null receiver to `0x411830`,
+  which reads `[ecx+0x14]` at `0x411867`. This is a conditional null-relative
+  access, not a guaranteed crash: relevant diagnostics must return where
+  applicable, and runtime execution, intervening effects and mapped memory
+  remain unknown.
+- If the selector is zero and equals the current `+0x38`, `0x3869B7–0x3869BA`
+  returns before the fast path. On the alternative construction branch,
+  `0x386AE8` instead selects `0x386BA7–0x386BBC`, which writes zero through
+  `0x412E50` to the new `+0x14` object and sets state 4 without constructing
+  a downloader. The completion path may later promote that object to `+8`,
+  subject to its checks and successful intervening operations. The registry
+  parser can supply a zero selector statically; actual input and branch
+  execution are unobserved.
+- A later `0x386900` call can snapshot that fast-path write at
+  `0x3869AD–0x3869B3`, and can pass it to a downloader when a different
+  nonzero selector takes the construction branch. For example, `0x308B8D`
+  can pass the `hotfix_level` lookup result to the parser with a null output
+  flag, which precludes that call's fast path. This is a conditional static
+  scenario, not observed ordering: it requires the same live receiver and
+  `+8` object, an unchanged byte and applicable state gates. Intervening
+  writes or aliases, calls, diagnostics, concurrency, or replacement of
+  `+8` can change the outcome; allocation, input values and execution remain
+  unknown.
 - On the downloader-construction path, the threshold snapshot comes from
   setup receiver `+8`; a newly allocated object is assigned to receiver
   `+0x14` at `0x386A58–0x386AA8`. Helper `0x312250` returns that latter
@@ -444,6 +686,12 @@ downloader `0x386D90` to `0x3865C0`.
 - `Base-Path` and `Download-Path` are distinct configuration values: the former is assigned to the Base-Path object's `+0x14` and flows through nested `+0x1C` and section-record `+0x0C`; a nonempty `Download-Path` can contribute to outer manager `+0x34` through composition, while a missing or empty value leaves the prior fields unchanged. The prior assertion of an automatically selected default HTTP root is not established by this lookup. Do not conflate the object's `+0x14` string with the separate `+0x14` child-list member inside each 120-byte section record. The old claim that the per-child helper composes record `+0x0C` into child `+0x28/+0x2C` is withdrawn; Ghidra shows `%u` formatting at input-structure `+0x28` and another text field at `+0x2C`. The callback's optional 16-byte value is copied through the insertion wrappers into the linked child node's `+0x28..+0x34`, which the consumer reads under its presence flag. Its meaning and derivation from Base-Path remain unproven. The route wrapper maps its optional pointer through route parameter 4 to the HTTP handler's parameter 3; route parameter 6 is the retry selector. The HTTP layer has MD5-related comparison behavior, but the link from Base-Path text to that value is not established.
 - The route wrapper tries selector modes `0, 0, 1`; its path candidates use outer `+0x30` and `+0x34`, while the last mode uses a nested `+0x24` path value. No direct dataflow from nested `Base-Path` member `+0x14` to outer `+0x30` or the nested `+0x24` route value is established. Which attempt succeeds and the resulting effective URL/local destination remain unproven.
 - A subsequent upstream trace resolves the optional payload's input: for `File-*` and `Asset-*` entries, raw `0x413AD0` formats `MD5-%s` with the full current key and looks it up in the current section. If found text has exactly 32 characters, it converts 16 successive pairs with `MSVCR120!strtoul(pair, NULL, 16)` and marks the output present; a missing or differently sized value leaves it absent. The loop retains only each result's low byte and does not check conversion status or an end pointer, so presence does not establish valid hexadecimal text. The callback and child-node copies above convey those bytes to the route. This supersedes the earlier uncertainty about their immediate source; actual INI values and upstream generation remain unverified.
+- Consequently, a 32-character value with malformed pairs can still produce
+  a present byte sequence that is compared; an absent optional value skips
+  the digest comparison. The HTTP comparison precedes destination open,
+  whereas the local route compares after copying and readback. This is
+  conditional digest equality, not evidence of signature or authenticity
+  verification.
 
 ### Unresolved
 - Which route attempt succeeds for each request and the resulting effective URL when `Download-Path` is overridden; actual digest text and upstream INI generation; the relationship between `Base-Path`, build/level directories, and the route's local destination; and full per-file/per-asset field semantics. These are static-analysis unknowns, not observed runtime outcomes.
@@ -461,5 +709,13 @@ pointee `+0x10`, whose full layout remains unknown.
 The `+0x24` pointer test at `0x10D8D50` gates the InstallDir text call to
 `0xE9BDA0` at `0x10D8D7F`. A separate consumer at `0xEBA0E0` receives the
 text as its sixth argument and passes it to `0xEC2D60` at `0xEBA1EE` while
-building/registering configuration state. These static initialization routes
-do not establish a physical read root or write destination.
+building/registering configuration state. Its call at `0x10D8DC9` is gated
+by the descriptor's separate `+0x28` pointer test at `0x10D8D8C–0x10D8D91`;
+a null `+0x24` pointer reaches that test rather than skipping it. These
+static initialization routes do not establish a physical read root or write
+destination.
+Within `0xEBA0E0`, a `0x160` request to `0x12B7FB0` yields a value tested
+at `0xEBA1C9`; zero skips the `0xEC2D60` call and supplies zero at the
+subsequent global store, while nonzero reaches the call
+(`0xEBA1B3–0xEBA20F`). Intervening helper effects and runtime outcomes are
+not established.

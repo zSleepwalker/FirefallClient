@@ -7,6 +7,15 @@ Addresses: file offsets (IDB addresses) unless marked VA. .text VA=raw+0x400C00,
 - Handler stubs (tail-jump to fatal `0x12C3550` with name/message): TERMINATE/"std::terminate()", UNEXPECTED/"std::unexpected()", PUREVIRT/"pure virtual function call" (VA 0x1C16000/0x1C1600C), INVALIDP/"invalid parameter" (VA 0x1C16028/0x1C16034). `0x12C3710` SIGABRT handler: `sprintf_s("SIGABRT - signo %d")`, name "ASSERT".
 - Fatal `0x12C3550` (noreturn): thread-id compare-exchange re-entry guard; optional hook `dword_1E4B09C(msg)`; if debugger present raises via `0x12C3470`; logs "%s: %s" with "DEATH" (VA 0x1C16070) at level 5; `_flushall`; `_exit(123)`.
 - Raise helper `0x12C3470` passes four DWORDs to verified KERNEL32!RaiseException: source length/pointer then message length/pointer. Fatal dispatcher uses noncontinuable code `0x012ED500`; `0x12C3650` uses continuable `0x012ED502` when a debugger is present. Formatter `0x12C38E0` uses continuable502 with source `ASSERT` and formatted `assert(%s) failed at: %s:%d\n` / `assertmsg(%s, %s) failed at: %s:%d\n`. This is not a claim that every called assertion returns.
+- In `0x12C3650`, the debugger check is additionally preceded by a
+  compare-exchange guard: `0x12C368D` attempts to store the current thread ID
+  in VA `0x1E4B0A0` only when it is zero, and a nonzero prior value skips to
+  the epilogue. On the admitted path a zero `IsDebuggerPresent` result skips
+  this call site's raise. This gate does not apply to every assertion path.
+  Normal cleanup at `0x12C36EA` calls `0x12C1B80` for the stack-local object;
+  that helper updates a different global at VA `0x1E4B090`, not this guard.
+  A full-file literal-address search found no direct guard-clear reference;
+  indirect or computed writes and runtime exception behavior remain unknown.
 - Dump-writer routines (no direct callers found, no pointer scan hits): ANSI raw `0x12C2F90(name, msg, EXCEPTION_POINTERS*)`, wide raw `0x12C3250`. Both call `SetUnhandledExceptionFilter(0)`, retain the returned prior filter, and immediately pass it back to `SetUnhandledExceptionFilter` before dump setup. They resolve `MiniDumpWriteDump` dynamically from `dbghelp_red5.dll` (ANSI string VA 0x1C16048; the wide routine uses the duplicate ANSI string at VA 0x1C160AC via `LoadLibraryA`). The ANSI routine gets the temp path, formats `"%s%s.dmp"` with `_snprintf` (the format inserts no separator), then calls `MultiByteToWideChar` with CP_UTF8 and passes the output buffer to `CreateFileW` without checking the conversion return value; the wide routine gets the wide temp path and formats `L"%s%s.dmp"` with `_snwprintf` (also inserting no separator). Each prepares a `MiniDumpWriteDump` call with type 2 (`MiniDumpWithFullMemory`), an exception record built from the thread ID and supplied pointers or NULL, and five user streams: 0x1000B=name, 0x10002="prod" (size 5), 0x10005=value 1962, 0x10004=value 117123, 0x10007=message. The wide 0x1000B stream size calculation at raw `0x12C3316–0x12C334E` scans WORDs in two-byte steps to the NUL, computes `(end_cursor - (name + 2)) >> 1`, then adds 2 before storing the size. This is the observed arithmetic, not a bug or intent assessment, and should not be generalized as a UTF-16 byte-span size. These are static call preparations only; they do not establish that either routine is invoked, that a file is created, or that a dump is produced.
 - RedHanded launcher `0x2EA990`: picks `64\RedHanded.exe` (AMD64) else `RedHanded.exe` via `0x2EA6B0`, builds command line `"%s"%s--rundir="%s" --app="%s" --sourcerev="%u" --buildnumber="%u" --envmnemonic="%s" --envname="%s" --hotfix-exe="%s" -- %s` (VA 0x1B3F2B8) with optional `--steam-overlay`, `--dumptruck`, `--bigdump`, `--bigdump --debug`, `--dumptruck-autosubmit` strings, app "Firefall", then `CreateProcessW` (0x2EADB2). Failure text: "Unable to execute redhanded wrapper. FirefallClient may not be run without it." (message box). Strings "Firefall (v1.5.1962)", "prod-1962" nearby.
 
@@ -147,6 +156,11 @@ result at `0x30705F`. Candidate target `0xE54BF0` has a normal boolean-style
 false, while its window setup checks callback fields and can return false or
 continue to success. These conditions describe the candidate body, not proof
 that it is the runtime dispatch target.
+Zero `AL` at `0x10D8C81` branches directly to the shared epilogue at
+`0x10D8E12`, skipping the success-path `mov al,1`. The epilogue's cookie
+helper `0x136AC96` leaves EAX unchanged on its matching-cookie return path;
+in that case the caller's `0x30705F` test selects its failure branch. Cookie
+mismatch behavior and actual dispatch remain unobserved.
 
 The candidate routine at raw `0xE5EA00` opens object fields `+0x14` and
 `+0x10` for writing and `+0x0C` for reading and later writing. The read path
@@ -219,6 +233,15 @@ Interpreted: the hook is unset on the observed paths, so fatal calls nothing thr
 
 Unresolved: any caller of the dump writers, setter or wrapper (scoped to the scans above; computed or register-based calls were not searched).
 
+A separate scan of the active sample (SHA-256
+`97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`)
+found no `E8`/`E9` rel32 byte pattern targeting raw `0x12C2F90` within
+`.text` raw `[0x400,0x16C2C00)`, and no whole-file little-endian DWORD
+literal equal to that raw offset or PE VA `0x16C3B90`. IDA reported no
+xrefs to raw `0x12C2F90`. These bounded results do not exclude indirect,
+split, computed or differently encoded references, or calls outside the
+scanned range; the `.original` results above are separate observations.
+
 ## Client-to-RedHanded exception payload
 
 The original-client helper raw `0x12C3470` substitutes empty C strings for
@@ -240,6 +263,17 @@ flags1 (`EXCEPTION_NONCONTINUABLE`) at `0x12C3524`. This scope is evidence of
 local exception handling, not proof that arbitrary callbacks or exceptions
 will safely return.
 
+For the continuable scope, the file-image SEH table at VA `0x1DAE798` / raw
+`0x19AD398` identifies filter VA `0x16C410B` / raw `0x12C350B` and handler
+VA `0x16C410F` / raw `0x12C350F`. The filter returns -1, the Windows SEH
+continue-execution disposition, rather than requesting that handler. The
+registered wrapper reaches the file-image `_except_handler4_common` import
+at IAT VA `0x1AC4790`. If `RaiseException` returns normally, execution goes
+through `0x12C3502` to the helper's epilogue and, in the assertion caller,
+the cleanup at `0x12C36E7`. This static evidence does not establish whether a
+debugger intercepts the exception, the loaded import target, or where an
+exception context actually resumes.
+
 Fatal raw `0x12C3550` checks IsDebuggerPresent before raising code500
 at `0x12C35CF` with continuation byte0. Its source is the fatal name and its
 message is the fatal message. Assert raw `0x12C3650` checks the same import
@@ -257,6 +291,13 @@ is record `+0x1C`, address `+0x20`; source length/address are `+0x14/+0x18`.
 Each reader independently accepts byte counts0..1024, attempts ReadProcessMemory
 with a null bytes-read pointer, and checks BOOL. Message fallback strings are
 `RED5_HALT <<NOMSG>>`, `RED5_HALT <<MSGTOOLONG>>`, and `RED5_HALT <<BADMEM>>`.
+
+The formatted-assert path supplies capacity `0xFFF` to `sprintf_s` at raw
+`0x12C3939/0x12C3950` and does not test its return before passing the buffer
+to the exception helper. If formatting succeeds with 1,025–4,094 message bytes,
+the helper's length excludes the NUL and exceeds RedHanded's 1,024-byte
+limit; its message decoder selects `<<MSGTOOLONG>>` if that record reaches
+the decoder. Formatting failures, exception delivery and capture are unobserved.
 
 Consequently, a code502 assertion snapshot can carry its formatted message
 while source stream `0x10006` contains `EXCEPTION`, not `ASSERT`.
@@ -337,8 +378,9 @@ alias to this debugger owner.
 ## Client UI script traceback
 
 The uiManager vtable slot `+0xFC` is VA `0x1C73FB8` / raw `0x1872BB8`;
-its bytes resolve to VA `0x1006BF0` / raw `0xC05FF0`. That wrapper checks
-manager `+0xA00` and its `+0x78` context before calling raw `0xC294A0`.
+its bytes resolve to VA `0x1006BF0` / raw `0xC05FF0`. That wrapper loads
+`state = [manager+0xA00]` and, when nonzero, passes `[state+0x78]` as the
+context to raw `0xC294A0`.
 This is a VM-context frame walk, not an operating-system stack walk: it
 starts from context `+0x10`, checks sentinel `+0x30`, and advances through
 node `+8`. For control string `"lnS"`, formatter `0xCCFB20` emits line,
@@ -347,8 +389,243 @@ prototype code `+0x30` and line table `+0x38`. Uppercase `L` and `f` are
 absent from `"lnS"`, so neither the alternate source path nor generic value
 append is established for this traceback.
 
+IDA and pinned bytes `0xC294B3–0xC29544` show that each iteration reloads the
+head and follows `+8` from it to the current index, rather than retaining
+the previous node. After formatting, the routine skips logging an initial
+run of entries whose examined string begins with `C`; after the first
+non-`C` entry, later entries take the logging path regardless of that byte.
+The body has no direct writes to the head or links, but formatter and log
+calls can have indirect effects; chain stability and runtime output are
+unobserved.
+
 The decoded state-0 unwind map has no restore action. Frame insertion/removal
 and exact frame-field ownership remain unresolved bounded stops; the traversal
 does not identify a Lua version or complete frame lifetime. Do not equate
 this VM-frame cleanup with callable selection on the earlier partial-parse
 path. These are static observations, not runtime traceback behavior.
+
+One separate caller, `0xC29F00`, uses its argument's `+0x10` pointer and
+`+8` value in a 32-bit subtraction/alignment test, then checks a selected
+value's low-nibble tag for 3 or 4 before reaching `0xC294A0` with that same
+argument in EDX and mode 4 in ECX (`0xC29F09–0xC29FEB`). Intervening helper
+and diagnostic calls can affect state; the walker rereads `+0x10`, so this
+does not establish an unchanged head. This caller does not by itself
+identify the frame producer or the link's ownership.
+
+`0xC29F00` conditionally calls `0xCD9E00` on the tag-3 branch at
+`0xC29F9D`, and again on its fallback branch at `0xC2A002`; both calls are
+gated by the nested object's `+0x0C` value being positive. The helper saves
+the context from ECX and directly calls `0xCD93B0` with it at
+`0xCD9EA7`. There, `EDI` is the context and `ESI` is `[context+0x0C]`:
+on the node-present path, `0xCD93E3–0xCD93F0` transfers a node from the
+nested object's `+0x60` head to its `+0x40` head. On a later tag-6 output
+path, the helper copies two 16-byte blocks to the current cursor
+`[context+8]` and advances that cursor by `0x20` (`0xCD94BF–0xCD94D5`).
+Thus the conditional helper may change the
+cursor before the tag-3 caller reloads `[context+0x10]`, selects a cursor-
+relative slot, calls `0xCD6550` at `0xC29FB9`, and reaches the mode-4 walker
+(`0xC29FA2–0xC29FEB`). The observed nested-object list is not established as
+the walker's `context+0x10` chain; no explicit store to that context field
+appears in the decoded helper/direct-callee bodies, while deeper callee and
+runtime effects remain unknown.
+
+Another caller, `0xC293D0`, conditionally writes a tagged value at the
+address held in context `+8` and advances that field by `0x10`
+(`0xC293D9–0xC29429`). The branch bypasses this update when its aligned
+signed comparison permits the tag check and the prior value's low nibble
+is 3 or 4. After further processing it calls the walker with the same
+context and mode 5 (`0xC29484–0xC2948B`). This slot is not established
+as one of the linked frames, and its ownership and removal remain unknown.
+
+At `0xC2942D–0xC29468`, the caller tests the low nibble of the tag at
+`context[+8]-0x10`, offset `+8`. Tag 3 optionally calls `0xCD9E00` when
+`[[context+0x0C]+0x0C]` is signed-positive, reloads `context+8`, and calls
+`0xCD6550`; it then joins tag 4 in deriving a value from the slot's first
+DWORD plus `0x10`. Other tags use zero. At `0xC2946B–0xC2947F`, a signed
+global threshold greater than 5 skips a call to `0x12C2030`; both paths
+reach the mode-5 walker on normal continuation. The `0xCD9E00` call may
+advance context `+8` through `0xCD93B0`, as above; the caller reloads `+8`
+at `0xC29457` before selecting the slot. Deeper helper effects, slot
+identity and live tag or threshold values remain unknown.
+
+The two context fields used here are distinct in the pinned instructions:
+the walker reads its linked-list head from `context+0x10` and follows node
+`+8`, while this caller reads and updates its cursor at `context+8`. On the
+append branch at `0xC2941A–0xC29429`, it writes a value at the cursor, writes
+a tag at cursor `+8`, then advances the cursor by `0x10`; it does not
+directly change the walker's head or node links. For tag 3,
+`0xCD6550` replaces the selected slot's value and tag (`0xCD65B5–0xCD65BF`)
+but does not directly remove it. No paired removal is visible in this
+caller or the walker. This narrows the observed cursor update but does not
+establish that it is a linked-frame insertion, who owns the slot, or whether
+other helpers perform cleanup.
+
+IDA `CodeRefsTo(0xC294A0)` filtered to decoded direct `call` instructions
+found 18 call sites: 17 are in functions `0xC05FF0`, `0xC293D0`,
+`0xC29F00`, `0xC302F0`, `0xC3EFA0`, `0xC5B320`, `0xC5B6C0`,
+`0xC8DAC0`, `0xC8F7D0`, `0xC8FC70`, `0xC90510`, `0xCEB6D0`,
+`0xCF6E30`, `0xD34500`, `0xD4ABE0`, `0xD4B050`, and `0xD4B5F0`;
+the remaining call is at `0xC90B2C`, outside an IDA-defined function.
+Across the 17 containing functions, a bounded destination-operand scan for
+stores to displacement `+0x10` found only `0xCEB8EE`. That instruction
+stores to `[ESP+0x10]` in a temporary log-argument buffer (`ECX=ESP` at
+`0xCEB8E2`), not to the walker's context. The orphan call's nearby code
+passes `EBX` as context and mode 4, then writes through `EBX` and updates
+`EBX+8`; its containing function and wider data flow are unknown. This
+caller-bounded search found no explicit context `+0x10` initialization or
+unlink; it does not cover indirect aliases, helpers outside the traced
+caller bodies, or separate construction paths such as the `0xCD5720` path
+traced below.
+
+A separate scan of IDA-defined functions in raw range `0xC00000–0xD60000`
+found three `+0x10 = +0x30` reset candidates: `0xCD5359–0xCD535C`,
+`0xCD555F–0xCD5564`, and `0xCD56E7–0xCD56EC`. Each is gated by a nonzero
+`[self+0x1C]` and then calls `0xCD51E0`. That helper reads `head=[self+0x10]`,
+clears `head+0x0C`, follows node `+0x0C`, and passes each node to
+`0xD675A0` with size `0x24` and a zero argument. This is a list cleanup/reset
+pattern. In the `0xCD5720` path, `0xCD5510` cleans its `allocation+4` object
+when `0xCD6C10` returns nonzero; that branch returns zero to its caller. The
+owner alias with the wrapper's `state` remains unproved, as do the identities
+of the other two reset candidates with the walker context.
+`0xCD5720` returns `allocation_base+4` (`EDI`) and initializes a separate
+subobject at `allocation_base+0x78` (`ESI`). Its `0xCD6C10` callback invokes
+VA `0x10D6060` (raw `0xCD5460`) on the `+4` object (`0xCD6C65`). Before that
+callback, `0xCD5720` calls `0xCD54B0` at `0xCD5764`, which zeros context
+`+0x1C` and `+0x10` at `0xCD54B3`/`0xCD54BA`. `0xCD5460` calls `0xCD5260`
+with that object in ECX and EDX. After a successful `0x280` buffer
+allocation, `0xCD5260` stores the buffer pointer at `0xCD52C0`, sets the
+context cursor at `+8`, initializes the sentinel at `+0x30`, and stores its
+address at `+0x10` (`0xCD52C0–0xCD532D`). The walker’s anchor therefore
+starts at the sentinel with zero links, so the initialized list is empty.
+`0xCD5460` then calls `0xCD5380`, `0xCD4D40`, `0xCDA0D0`, and `0xD67690`.
+Those helpers operate through the nested state pointer at context `+0x0C`;
+their decompiled bodies do not directly write the context `+0x10` chain or
+its sentinel links. Indirect effects and resulting list contents remain
+unknown. `0xCD5510` tests `+0x1C` at `0xCD5559` before calling `0xCD51E0`
+at `0xCD5567`. Thus an allocation failure before the buffer store skips
+list cleanup; after successful initialization, the list starts empty, though
+indirect mutations by later callback helpers are not excluded.
+The `+8`/`+0x0C` offset difference is consistent with one doubly-linked
+chain, not separate walker and cleanup lists. `0xCD6EB0` reads `this[4]`
+(context `+0x10`) and follows node `+8` at `0xCD6EB5–0xCD6EBD`, then calls
+`0xCD51E0` or `0xCD5220` at `0xCD6EF5`/`0xCD6EFC`; `0xCD6D20` traverses
+the same field through node `+8` at `0xCD6DCD` while adjusting node data
+pointers during buffer resizing. `0xCD5220` follows `+0x0C` at
+`0xCD5230–0xCD5233` and writes the reciprocal `+8` link at `0xCD524B`;
+`0xCD51E0` follows `+0x0C` at `0xCD51E7–0xCD51F7` and frees `0x24`-byte
+nodes at `0xCD5200`. These routines strongly support paired `+8`/`+0x0C`
+links for the walker’s chain. `0xCD5260` additionally zeros the `+8`
+field in each of 40 16-byte buffer records; this alone does not identify
+those records as the `0x24`-byte list nodes.
+
+The matching chain-population routine `0xCD7110` loads the current node
+from owner `+0x10`, then reads its `+0x0C` successor. If the successor
+is zero, it requests a `0x24`-byte allocation from `0xD675A0` and stores
+the new pointer at current node `+0x0C`, the current node at new node
+`+8`, and zero at new node `+0x0C` (`0xCD7228–0xCD724F` and
+`0xCD72C3–0xCD72ED`). Both branches then store the selected successor
+at owner `+0x10`; a nonzero existing successor is reused instead
+(`0xCD7256–0xCD725A`, `0xCD72F4–0xCD72FE`). This is static code
+and does not establish allocation success or runtime owner identity with
+the context initialized at `0xCD5260`. In-range direct call sites include
+`0xCD7447` and `0xCD7675`; their live context and execution remain unknown.
+
+There is a conditional same-context route from constructor failure cleanup
+to the first call site. `0xCD5720` passes its `allocation+4` context to
+the `0xCD5460` initialization callback through `0xCD6C10`; on a nonzero
+status it passes that same context to `0xCD5510` (`0xCD577F–0xCD578A`,
+`0xCD58A4–0xCD58B2`). Cleanup calls `0xCD9870`, which calls `0xCD9580`
+with that context (`0xCD5520–0xCD5522`, `0xCD98A5–0xCD98A7`). If the
+latter finds a qualifying entry whose selected tag is 6, it passes the
+context and callback VA `0x10D9E50` to `0xCD7890`
+(`0xCD964F–0xCD96A7`). The callback reaches raw `0xCD9250` via
+`0xCD6C10` and calls `0xCD7410`, which passes the context to `0xCD7110`
+at `0xCD7447`. This path requires the relevant initialization and
+failure status, entry/tag, and insertion-branch conditions; neither
+runtime execution nor successful allocation is established.
+
+If `0xCD6C10` returns nonzero,
+`0xCD5720` calls `0xCD5510` on
+its `+4` object and returns zero; otherwise it returns the initialized `+4`
+context. Caller `0xC347E0` stores that return value at `[a1+0x78]`
+(`0xC34834–0xC3483C`). The wrapper loads `[manager+0xA00]` and then that
+object's `+0x78` field. If this first pointer aliases `a1`, the successful
+constructor path supplies the initialized context to the walker; the
+nonzero-status cleanup path stores zero in `a1+0x78`. `0xC05FF0` does not
+null-check that loaded context. If the alias holds and the wrapper is called
+on that path, it passes zero to the walker. On the walker's initial iteration,
+`0xC294A0` copies EDX to EDI at `0xC294B8` and reads `[EDI+0x10]` at
+`0xC294C6` before checking the sentinel; a zero argument would cause an
+attempted null-address read. Whether the alias holds, the failure path and wrapper call
+coincide, or this path is reachable at runtime remains unknown.
+
+IDA's current xref results show no direct callers of `0xC05FF0`. A raw-byte
+search for its preferred VA pointer finds one occurrence, at `0x1872BB8`,
+the documented `uiManager` vtable slot `+0xFC`; this is a possible indirect
+dispatch entry, not proof it is invoked. `0xC347E0` has one direct call site,
+from `0xC34450` at `0xC346BB`; that caller copies incoming ECX to EDI at
+`0xC34478`, passes EDI as ECX, then later reads `[EDI+0x78]` at `0xC346D6`.
+This confirms the caller's local `+0x78` use, not identity with the
+wrapper's `state`; the alias and runtime reachability remain unresolved.
+
+The allocation's `+0x78` subobject is not itself the context passed to the
+walker. IDA shows no direct xrefs to `0xCD5350` or `0xCD56D0`; indirect uses
+and other reset paths remain unknown.
+
+The preferred-VA pointer for `0xC02730` occurs at raw `0x1872AFC`, slot
+`+0x40` of the same `uiManager` vtable whose `+0xFC` slot points to
+`0xC05FF0` at `0x1872BB8`. This supports a shared class layout, not identity
+of runtime instances. `0xC02730` copies its incoming ECX to EDI at
+`0xC0275D`; at `0xC03571–0xC0357B`, it stores the current item pointer at
+`[EDI+0xA00]` and calls `0xC38CA0` with that same pointer, then clears the
+slot at `0xC03591`. `0xC38CA0` reads its own `+0x78` field as a context at
+`0xC38EA2`. This traces the manager-slot-to-item-context shape, but not the
+identity of the manager instance or how the current item was created.
+
+IDA's direct-call xrefs show one caller of `0xC347E0`, `0xC34450`; its caller
+`0xC34100` allocates `0x500` bytes and passes the object returned by constructor
+`0xC327D0` as ECX to `0xC34450`, which calls `0xC347E0`. This is a plausible
+item-side context initialization path, but no transfer from that object into
+`0xC02730`'s iterated collection was observed. Whether the wrapper runs while
+that item is in `[manager+0xA00]` remains unknown.
+
+### Callback status side channel
+
+`0xCD6C10` initializes its local status at `[ebp-0x1C]` to zero
+(`0xCD6C50`), then stores the address of `[ebp-0x24]` at `[context+0x2C]`
+(`0xCD6C4D–0xCD6C5B`). The local status is eight bytes into that temporary
+record. It calls the callback indirectly at `0xCD6C65`, ignores its EAX, then
+restores `[context+0x2C]` and returns the local status at `0xCD6C85–0xCD6CA3`.
+
+The callback `0xCD5460` calls `0xCD5260`; if its `0x280` allocation remains
+null after the optional retry, `0xCD5260` calls `0xCD6B70` with EDX equal to
+4 (`0xCD5336–0xCD533D`). `0xCD6B70` checks `[context+0x2C]` and, when this
+temporary record is present, writes EDX to `[record+8]` (`0xCD6BB7–0xCD6BC5`),
+which aliases `0xCD6C10`'s local status. It then calls the thunk at
+`0xCD6BCE`; that thunk jumps through the `_CxxThrowException` IAT slot at VA
+`0x1AC4770`. IDA marks `0xCD6B70` `__noreturn`, and its final path calls
+`dword_1AC4A24`.
+
+The handler operand at `0xCD6C15` is PE VA `0x1A508B0`, which maps through
+`BinaryLayout.md` to handler code at raw `0x164FCB0` (not raw `0x1A508B0`).
+That handler loads FuncInfo VA `0x1D648CC` and jumps through the
+`__CxxFrameHandler3` IAT slot at VA `0x1AC4814`. The mapped FuncInfo at raw
+`0x19634CC` has magic `0x19930522` and one try-block entry at raw `0x1963500`;
+the entry covers try states 0–0, catch-high 1, and one handler. Its HandlerType
+at raw `0x1963514` has a null type pointer and handler VA `0x10D786C` (raw
+`0xCD6C6C`), identifying `catch(...)`. The catch preserves a nonzero status,
+sets it to -1 if zero, and returns continuation VA `0x10D787F` (raw
+`0xCD6C7F`), where `0xCD6C10` restores its saved context/frame fields and
+returns the status. Thus, on the traced C++ allocator-failure path, the
+status-4 write is caught and `0xCD6C10` returns 4 on normal C++ exception
+handling. This is static control flow, not runtime evidence; foreign
+exception behavior and runtime reachability remain unknown. A bounded direct
+call graph rooted at `0xCD5460` (depth 8; 51 nodes, 377 edges; no graph
+truncation) also reaches `0xCD6B70` through `0xD675A0`, `0xCD6600`, and
+`0xCD0370`. `0xD675A0` raises status 4 when a nonzero-size allocation remains
+null after its optional retry. `0xCD6600` raises status 6 when its capacity
+branch sees `[context+0x5C] > 0xF4240` (`0xCD6663–0xCD6668`, call
+`0xCD693A`); `0xCD0370` raises status 2 whenever entered (`0xCD03AA–0xCD03B4`).
+These paths show additional status values the catch can return, not that any
+branch is runtime-reached. The direct call graph does not resolve indirect
+targets, and data-dependent reachability remains unknown.

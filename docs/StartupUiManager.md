@@ -54,6 +54,14 @@ The UI manager constructor at raw file offset `0xBF7A80` sets the word at `+0x67
 
 On the successful UI-manager initialization path, raw `0xBFB310` receives a descriptor pointer as its eighth explicit stack argument (`[EBP+0x24]`). The call at `0xBFB8C6` invokes virtual slot `+0x30` on the object pointer at UI-manager `+0x974`, with argument `1`; its return value is ignored. The initializer then stores the original descriptor pointer verbatim at UI-manager offset `+0xA08` (`0xBFB8CE`) before setting the ready byte at `+0x672` (`0xBFB8DC`). In a separate caller sequence, the indirect getter call at raw `0x30B1B4` is followed by `ADD EAX, 0x48` at raw `0x30B1D8`; the adjusted pointer is then passed to another virtual call. This is pointer arithmetic, not a dereferenced field, and the concrete source object remains unresolved.
 
+Earlier, `0xBFB4F8–0xBFB51A` stores the value of stack argument
+`[EBP+0x10]` at manager `+0x974`. If the gate at `0xBFB537` passes but
+child initializer `0xCA66F0` returns zero, `0xBFB549` branches directly
+to the zero-return epilogue at `0xBFB668`. That caller edge performs no
+explicit rollback of the earlier store and bypasses the later `+0xA08`
+and ready-byte stores. Called or indirect code may still affect these fields;
+this is not a guarantee of their final runtime values.
+
 Coordinator Ghidra cross-checks for the initializer are mapped by
 `ev_200ded2b1b64d62db6f044a0d7fcdf68a63dc62d011411d74eb687a2cb3d9676` and
 pseudocode `ev_da8ec2556711b1fae71cc8b3b30b19999824a2d2c00c924ead94ece57778cd28`.
@@ -203,6 +211,12 @@ The startup path calls `0x30D150` at `0x30B209` only when the AL returned by `0x
 The static `0xCA7330` reset layout records an eight-pair loop over child DWORD-pointer fields `+0x24, +0x28, ... +0x60` (16 ordered offsets). For each nonzero field, the observed path carries its value in ECX and on the stack, dispatches indirectly through virtual slot `+8`, then zeros that field. The two early call/store anchors are `0xCA734A`/`0xCA734D` and `0xCA735D`/`0xCA7360`. The later ordered fields are `+8`, `+0x14`, `+0x0C`, `+0x10`, and conditional `+0x74`; these also use slot `+8` and clear their fields. The child `+8` store at `0xCA7379` (`MOV [EDI+8], EBX`) uses the exhausted eight-pair loop counter, which is zero. Child `+0x13C` is checked for a conditional diagnostic, not cleared. The method loads child `+0x64` into `ECX` and calls `0x12C8D60` at `0xCA73F2`, then zeros child `+0x68` at `0xCA73F7` and returns at `0xCA7401`; it does not show a clear of `+0x64`. No meaning is assigned to `EDX` based on decompiler fastcall labeling.
 
 The ordered `Child24ShutdownSequence` is a static trace that flattens the helper call and its internal steps, not an unconditional execution plan. Helper `0xBFAF40` uses ECX as the child receiver; the caller's pushed copy is unread, and the helper returns with `ret 4` at `0xBFAF90`. Its child `+0x150` cleanup call (`0xBFAF50 -> 0xCA6070`) and native free (`0xBFAF57 -> 0x12C8D60`) are conditional on that field being nonnull. It dispatches child `+4` through virtual slot `+8` at `0xBFAF82`, then frees the child itself at `0xBFAF87`. The child `+4` diagnostic does not establish an abort; its indirect virtual target is unresolved. The separate free calls do not prove that the two pointer values cannot alias. Child `+4` and `+0x150` are accessed by this helper, not directly by `0xCA7330`; called-target effects are not generalized. These observations do not establish reference-count semantics. Separately, slot `0xBF82A0` reaches the `0xBF8AC0` destructor, which releases copied-text fields at `+0x5C8` and `+0x34` via `0x30A9D0`; ownership of fields `+0x974` and `+0xA08` remains unresolved.
+
+In the destructor listing `0xBF8AC0..0xBF91AD`, no instruction directly
+references `[ebx+0x974]` or `[ebx+0xA08]`. It does invoke slot `+0x10` on a
+nonnull pointer at `[ebx+0xA04]` (`0xBF8AFA..0xBF8B0B`) and calls helpers
+on other subobjects. This bounded observation does not rule out aliases,
+helper or indirect accesses to the two fields, or establish their cleanup.
 
 The nested cleanup at raw `0xCA6070` receives its object through outer-child `+0x150`. It conditionally calls the nonzero nested `+0x1C` pointer through virtual slot `+8`, then clears `+0x1C`; for nonzero `+0x10`, it calls `0x12C8D60` at `0xCA60BB`, then clears `+0x10`, `+0x14`, and `+0x18`; for nonzero `+4`, it calls `0x12C8D60` at `0xCA60DC`, then clears `+4`, `+8`, and `+0x0C`. Each group's clears are skipped when its initial pointer is zero. The nested object's own storage is freed by caller `0xBFAF57`, not by `0xCA6070`; outer-child storage is separately freed at `0xBFAF87`. This static trace establishes no ownership or pointer-alias contract.
 

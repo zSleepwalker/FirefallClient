@@ -1,5 +1,12 @@
 # Matrix secondary selectors: character combat events
 
+**Route correction:** The Character factories described here are keyed
+factories, whereas the `tfGameProtocolHandler` switch below is the ordinary
+zero-key callback route. The same selector can name different message
+classes on those routes. The historical parser/consumer comparisons in this
+file do **not** establish reachable layout mismatches or post-parse delivery;
+see `MatrixSecondaryCore.md` for the ordinary factories and receivers.
+
 ### Selector 0x55: `TookDebugWeaponHitPublic`
 
 Entry2 of the same table maps selector `0x55` to VA `0xC1D965` / raw case
@@ -56,29 +63,31 @@ therefore its third input DWORD, the local at `[esp+0x1C]`, is not explicitly
 initialized or populated by the QWORD read before being copied to object
 `+0x70`. It is not a third wire DWORD. The reader's constructor only zeros
 object `+0x58` and `+0x88`; it does not initialize `+0x70`. This establishes
-the local data-flow discrepancy, not its runtime consequence. The receiver
-uses only message `+0x28`, so no traced consumer explains the copied value.
+the local data-flow discrepancy, not its runtime consequence. No traced
+keyed consumer explains the copied value.
 Refill and short-input behavior of the scalar helpers is also not established.
 `CharacterTookDebugWeaponHitPublicNativeLayout` preserves the observed
 offsets, widths, branch boundaries, and record size without implementing a
 parser or naming semantic fields.
 
-#### Conditional post-parse consumer for nested selector 0x55
+#### Ordinary receiver for selector 0x55
 
 The shared discriminator table maps `0x55` to switch target VA `0xC1D057` /
 raw `0x81C457`, which calls receiver slot `+0xD8` at raw `0x81C476`.
 The `tfGameProtocolHandler` vtable entry points to VA `0xECB4E0` / raw method
-`0xACA8E0`. The method loads message `+0x28` and treats it as a SharedText
+`0xACA8E0`. The ordinary factory case `0x8208E1` constructs `ClientUIAction`;
+the shared reader `0x12EE010` reads one NUL-terminated text field at `+0x28`
+in repeatable 256-byte chunks, with no established total length limit. The
+method loads message `+0x28` and treats it as a SharedText
 pointer, retaining the referenced value before calling helper `0x8EDBD0`.
 That helper builds an event payload under key `"action"` from the text (using
 a fallback when null), passes its string data and length through `0xC240F0`,
 and invokes the event sink's vtable slot `+0xAC` with code `197`.
 
-The parsed object instead records `+0x28` as one of its raw DWORDs via the
-generic four-byte reader `0x3370A0`. This is a conditional static
-representation conflict, not proof that this message reaches the handler or
-that the value is a valid SharedText pointer. No semantic meaning is assigned
-to the field or event.
+The former comparison with the keyed Character parser's DWORD conflated
+distinct routes and does not establish a representation conflict. Ordinary
+callback dispatch requires a zero key low byte and the dispatcher context
+gates; runtime binding, subscribers and delivery remain unproved.
 
 ### Selector 0x56: `TookDebugWeaponHit`
 
@@ -95,7 +104,7 @@ not that their distinct RTTI classes have identical semantics. The reader's
 offset/width ledger and conditional tails are recorded under selector
 `0x55`; no semantic field names are inferred for either class.
 
-#### Conditional post-parse consumer for nested selector 0x56
+#### Ordinary receiver for selector 0x56
 
 The shared discriminator table maps `0x56` to switch target VA `0xC1D082` /
 raw `0x81C482`, which calls receiver slot `+0xDC` at raw `0x81C4A1`. The
@@ -104,7 +113,11 @@ the PE `.text` section to raw file offset `0xACDE30`: image base `0x400000`,
 section RVA `0x1000`, and raw pointer `0x400` give
 `0x400 + (0xECEA30 - 0x400000 - 0x1000)`. This is a function entry, not an
 interior instruction target. The earlier `0xACEA30`/`0xACE430` interpretations
-were arithmetic errors and do not describe this vtable slot.
+were arithmetic errors and do not describe this vtable slot. The ordinary
+factory case `0x820929` constructs `ArcCompletionHistoryUpdate`; its reader
+`0x847A70` fills the tree at `+0x28` with chunked records of one LE DWORD
+key, two LE DWORDs, and a final LE DWORD. A count byte of `0xFF` continues
+with another count; a smaller count terminates. The minimum body is one byte.
 
 At raw `0xACDE30`, the method obtains the current context and checks its state
 pointer at `+0x43D0`; a zero pointer enters a diagnostic call with code `1653`.
@@ -117,14 +130,10 @@ node `+0x10`; on a missing key it inserts a node, then copies source DWORDs
 nonzero-count collection it calls the event sink vtable slot `+0xAC` with code
 `222` and null payload arguments.
 
-There is a notable parser/consumer representation mismatch. The selector
-`0x56` case passes message `+0x28` as the body-reader destination; the shared
-reader writes a byte at `+0x28` and a DWORD at `+0x2C`. The consumer instead
-interprets those positions as a tree-container pointer and its count. The
-constructor's observed explicit stores do not initialize the `+0x28` field.
-This is a static layout conflict only; it does not establish that the selector
-reaches the method, that the collection is malformed at runtime, or that a
-runtime failure occurs.
+The former comparison with the keyed Character reader conflated distinct
+routes and does not establish a representation mismatch. Ordinary callback
+dispatch requires a zero key low byte and the dispatcher context gates;
+runtime binding and delivery remain unproved.
 
 ### Selector 0x57: `DebugWeaponStats`
 
@@ -137,12 +146,18 @@ in order into object offsets `+0x28,+0x2A,+0x2C,+0x2E,+0x30,+0x32,+0x34,+0x36`.
 These occupy the final 16 bytes of the allocation. Their meanings remain
 unknown; the RTTI name does not establish their semantics.
 
-#### Conditional post-parse consumer for nested selector 0x57
+#### Ordinary receiver for selector 0x57
 
 The outer handler switch uses table VA `0xC1D6DC`; selector `0x57` indexes
 entry `0x37`, whose target VA `0xC1D0AD` maps to raw case `0x81C4AD`. That
 case calls `tfGameProtocolHandler` slot `+0xE0` at raw `0x81C4CC`. Its vtable
-entry contains VA `0xECEF10`, mapped to raw `0xACE310`.
+entry contains VA `0xECEF10`, mapped to raw `0xACE310`. The ordinary factory
+case at `0x820993` constructs `JobLedgerEntriesUpdate`, not the keyed
+`DebugWeaponStats` class. Its reader `0x6095C0` fills the vector at
+`+0x28/+0x2C/+0x30` with chunked little-endian DWORDs: each count byte gives
+the number of entries, `0xFF` continues with another count, and a smaller
+count terminates. The minimum body is one byte; exactly 255 entries require
+a following terminating count byte.
 
 At raw `0xACE310`, the consumer obtains the current context and reads its
 state pointer at `+0x43D0`. If that pointer is zero, it enters a diagnostic
@@ -156,13 +171,10 @@ range. The consumer then calls the event sink vtable slot `+0xAC` with code
 `227` and null payload arguments, including when the helper sees an empty
 range.
 
-The parser/consumer representations do not line up directly: the parser
-reader writes eight WORDs from `+0x28` through `+0x36`, while the consumer
-interprets the first two DWORDs (`+0x28/+0x2C`) as a pointer range. The
-constructor's observed stores initialize metadata through `+0x24` and install
-the vtable; no explicit initialization of `+0x28..+0x36` was observed.
-These are static access patterns only and do not establish that the selector
-reaches this consumer or that the range is invalid at runtime.
+The former comparison with the keyed reader's eight WORDs conflated distinct
+routes and does not establish a representation mismatch. The ordinary callback
+also requires a zero key low byte and the dispatcher context gates; runtime
+binding and delivery remain unproved.
 
 ### Selector 0x58: `RewardInfo`
 
@@ -179,18 +191,19 @@ zeroes at `+0x30/+0x34` are overwritten by the QWORD read. Gaps at
 by this reader. Field meanings remain unknown; the RTTI name does not prove
 reward-related semantics.
 
-#### Conditional post-parse consumer for nested selector 0x58
+#### Ordinary receiver for selector 0x58
 
 The outer handler switch uses table VA `0xC1D6DC`; selector `0x58` indexes
 entry `0x38`, whose target VA `0xC1D0D8` maps to raw case `0x81C4D8`. That case
 calls `tfGameProtocolHandler` slot `+0xE4` at raw `0x81C4F7`. The vtable entry
-contains VA `0xECB580`, mapped to raw `0xACA980`.
+contains VA `0xECB580`, mapped to raw `0xACA980`. Ordinary factory case
+`0x8209FD` constructs `TrackRecipe`; reader `0x3370A0` reads one LE DWORD
+into message `+0x28`, for a nominal four-byte body.
 
 At raw `0xACA980`, the consumer reads the context state pointer at `+0x43C8`.
 If it is zero, the method emits diagnostic code `1651` and continues to the
 state-update helper `0x909120`. It passes that helper the DWORD at message
-`+0x28` and literal `1`; the remaining `RewardInfo` fields are not read by
-this consumer. The helper searches its ordered tree using the message DWORD
+`+0x28` and literal `1`. The helper searches its ordered tree using the message DWORD
 as the key (node comparison value at `+0x14`). A matching key returns without
 the follow-up. If the key is absent and the DWORD is zero, it returns false;
 if absent and nonzero, it clears/resets the container and calls
@@ -204,12 +217,10 @@ arguments. This is a transitive, branch-dependent path, not an unconditional
 effect of receiving selector `0x58`. The consumer itself returns the helper's
 result and does not directly emit event `219`.
 
-There is a static parser/consumer representation mismatch: the reader writes
-bytes at message `+0x28/+0x29`, while the consumer reads a DWORD at `+0x28`,
-which also covers the unwritten `+0x2A/+0x2B` gap. The constructor's observed
-zeroes begin at `+0x30`, so they do not establish initialization of those four
-bytes. This is an observed layout conflict only; it does not prove that the
-selector reaches the consumer or establish a runtime outcome.
+The former comparison with keyed `RewardInfo` conflated distinct routes and
+does not establish a representation mismatch. Ordinary callback dispatch
+requires a zero key low byte and the dispatcher context gates; runtime
+binding and delivery remain unproved.
 
 ### Selector 0x59: `ProgressionXpRefresh`
 
@@ -233,12 +244,13 @@ progression remain unknown. `CharacterProgressionXpRefreshNativeLayout`
 records the vector header, record width, and count continuation marker
 without assigning field names or implementing a parser.
 
-#### Conditional post-parse consumer for nested selector 0x59
+#### Ordinary receiver for selector 0x59
 
 The outer handler switch uses table VA `0xC1D6DC`; selector `0x59` indexes
 entry `0x39`, whose target VA `0xC1D103` maps to raw case `0x81C503`. That case
 calls `tfGameProtocolHandler` slot `+0xE8` at raw `0x81C522`. The vtable entry
-contains VA `0xECB5D0`, mapped to raw `0xACA9D0`.
+contains VA `0xECB5D0`, mapped to raw `0xACA9D0`. The ordinary factory case
+`0x820A45` constructs `ClearTrackedRecipe` without invoking a body reader.
 
 The vtable target begins with a context lookup and reads the state pointer at
 context `+0x43C8`. If it is zero, the method emits diagnostic code `1651` and
@@ -248,12 +260,11 @@ tree-clear helper `0x90A7B0`. After that call, it resets sentinel fields
 `+0/+4/+8` to the sentinel, clears the size DWORD at state `+4`, and sets byte
 state `+8` to `1`.
 
-The method does not load the dispatched message argument or any
-`ProgressionXpRefresh` payload fields in its observed body. Consequently the
-parser's vector header and five-DWORD records are not consumed by this receiver
-path. This is a static observation about the receiver instructions; it does
-not establish why the sender includes those fields, whether another route
-consumes them, or what semantic effect the state-tree reset has.
+The method does not load the dispatched message argument. The former
+comparison with the keyed `ProgressionXpRefresh` vector conflated distinct
+routes: the ordinary message does not parse that payload. Ordinary callback
+dispatch requires a zero key low byte and the dispatcher context gates;
+runtime binding and delivery remain unproved.
 
 ### Selector 0x5A: `ReceivedDeferredXP`
 
@@ -276,7 +287,13 @@ semantic relation to XP remain unknown. `CharacterReceivedDeferredXPNativeLayout
 records the vector header, record width, and count continuation marker without
 assigning field names or implementing a parser.
 
-#### Conditional post-parse consumer for nested selector 0x5A
+#### Ordinary selector 0x5A receiver
+
+The distinct ordinary factory constructs `SlotTech` at `0x820A99` and reads
+one DWORD at `+0x28` through `0x3370A0`. Its unchanged zero-key message can
+take the conditional callback below; the keyed `ReceivedDeferredXP` object
+above takes keyed dispatch instead. Ordinary-factory prefixes `0xF0–0xFF`
+also have nonzero low bytes at the later dispatch test.
 
 The outer handler switch uses table VA `0xC1D6DC`; selector `0x5A` indexes
 entry `0x3A`, whose target VA `0xC1D12E` maps to raw case `0x81C52E`. That case
@@ -285,18 +302,17 @@ contains VA `0xECB630`, mapped to raw `0xACAA30`.
 
 The consumer reads the DWORD at message `+0x28`, gets the current context
 through `0x49DCC0`, then calls `0x4BCBD0` with arguments
-`(messageDWORD, 9, 0, 0)`. It does not read the vector end/capacity pointers
-or iterate the 16-byte records. Since the parser stores a vector begin pointer
-at `+0x28`, this receiver passes that pointer value as the control routine's
-first DWORD; the target's intended interpretation is not established.
+`(messageDWORD, 9, 0, 0)`. The historical comparison with the keyed vector
+begin pointer conflated distinct routes; no such pointer transfer is
+established on the ordinary path.
 
 `0x4BCBD0` performs additional global/configuration lookups and has early
 false-return branches. One branch dispatches event code `50` through the
 event sink at vtable slot `+0xAC` with null payload arguments, then may call
 `0x94E4E0` when its context field at `+0x4140` is nonzero before returning
 true. These are conditional helper effects, not guaranteed consequences of
-the selector. The `ReceivedDeferredXP` record meanings and the relation of
-this control call to the parsed records remain unresolved.
+the selector. The `ReceivedDeferredXP` record meanings and any response pairing
+with outgoing module requests remain unresolved.
 
 ### Selector 0x5B: `PublicCombatLog`
 
@@ -316,17 +332,21 @@ continues only when its value is `1`; on that branch it calls
 object `+0x2C`. The helper reads a WORD length followed by that many bytes.
 Thus, on the DWORD-1 branch, the observed body is
 `[raw DWORD 1][WORD length][blob bytes]`, with minimum six bytes for a
-zero-length blob. Other DWORD values take a diagnostic path that reaches
-`int3` at raw `0x5F33CC`; runtime trap handling is unknown.
+zero-length blob. Other DWORD values call the `_CxxThrowException` import
+through the thunk at `0x5F33C7`; `int3` at `0x5F33CC` follows that call
+if it returns. Exception handling is unknown.
 The reader does not store the raw DWORD into object `+0x28`; it is only the
 observed gate. Blob contents and field semantics remain unknown.
 
-#### Conditional post-parse consumer for nested selector 0x5B
+#### Ordinary receiver for selector 0x5B
 
 The outer handler switch uses table VA `0xC1D6DC`; selector `0x5B` indexes
 entry `0x3B`, whose target VA `0xC1D159` maps to raw case `0x81C559`. That case
 calls `tfGameProtocolHandler` slot `+0xF0` at raw `0x81C578`. The vtable entry
-contains VA `0xECB260`, mapped to raw `0xACA660`.
+contains VA `0xECB260`, mapped to raw `0xACA660`. The ordinary factory case
+`0x820AE1` constructs `InteractableStatusChanged`; reader `0x846A50` consumes
+a byte, LE DWORD, LE QWORD and byte, stored at `+0x28`, `+0x2C`, `+0x30`
+and `+0x38`, respectively, for a nominal 14-byte body.
 
 The receiver reads a QWORD at message `+0x30/+0x34`, checks byte `+0x38`, and
 uses byte `+0x28` and DWORD `+0x2C` in selected branches. It chooses the
@@ -345,11 +365,9 @@ searches that map through `0xB90810` and passes the returned range to
 `0x36F480`. These helpers perform ordered-tree lookup/update work, but the
 records' field meanings and the control meaning of the byte remain unknown.
 
-The parser's successful branch reads a raw DWORD equal to `1`, then delegates
-its embedded body at `+0x2C` to a WORD-length-prefixed byte reader. The
-consumer's QWORD and byte accesses overlap that embedded object, but the
-captured bytes do not establish semantic field names or a higher-level record
-schema.
+The former comparison with keyed `PublicCombatLog` conflated distinct routes.
+The ordinary reader populates the fields used by this receiver; their
+semantics, runtime binding and delivery remain unknown.
 
 ### Selector 0x5C: `PrivateCombatLog`
 
@@ -365,24 +383,24 @@ reader `0x5F3350` used by selector `0x5B`. The reader's `this+4` destination
 therefore maps to object `+0x2C`, and its successful body format is the same
 observed DWORD-1 branch format followed by a WORD-length-prefixed blob. Shared
 parsing does not prove that `PublicCombatLog` and `PrivateCombatLog` have
-identical semantics; the non-1 diagnostic path reaches the `int3` described
-above, and runtime trap handling is unknown.
+identical semantics; the non-1 exception path is described above, and
+runtime exception handling is unknown.
 
-#### Selector 0x5C post-parse consumer
+#### Ordinary receiver for selector 0x5C
 
 The outer handler switch maps selector `0x5C` through VA `0xC1D184` / raw case
 `0x81C584`, which invokes slot `+0xF4` at raw `0x81C5A3`. The slot at raw
 `0x1870BB4` contains VA `0xECC460`, mapping to receiver raw `0xACB860`.
 The earlier tentative target at VA `0x859010` was based on the wrong vtable
-offset and is not this receiver.
+offset and is not this receiver. The ordinary factory case `0x820B49`
+constructs `SendTipMessage`; reader `0x846960` consumes a byte, two LE
+DWORDs, a LE WORD, and a byte, stored at `+0x28`, `+0x2C`, `+0x30`,
+`+0x34`, and `+0x36`, respectively. The nominal body is 12 bytes.
 
-The receiver reads the parsed message's byte at `+0x28`, DWORD at `+0x2C`,
-blob data pointer at `+0x30`, WORD at `+0x34`, and byte at `+0x36`. The
-constructor initializes an embedded object's vtable at `+0x2C` to VA
-`0x1C80CC4`; after parsing, the DWORD there and its semantics are unknown.
+The receiver reads those ordinary message fields.
 At raw `0xACB860`, the receiver passes the DWORD loaded from message `+0x2C`
-to lookup helper `0x391470`; this does not establish an independently parsed
-numeric-key field or its meaning. Separately, at raw `0xACB93A`, it passes
+to lookup helper `0x391470`; its higher-level meaning is not established.
+Separately, at raw `0xACB93A`, it passes
 that DWORD to the first method of interface `0x1E00100`, then appends the
 returned output via `0xC23FE0` at raw `0xACB951`. It also calls that interface
 method with `+0x30` when that value is nonzero. The interface method target
@@ -394,11 +412,9 @@ passed to `0xC242F0`; the byte at `+0x36` is zero-extended and passed to
 
 The receiver can also dispatch application event `122` through sink slot
 `+0xAC`; the sink target and runtime outcome are unknown. This identifies a
-static path from the parsed `PrivateCombatLog` object to an application event,
-but the encoded field labels and the higher-level meaning of the values remain
-unresolved. These observations are from the receiver's static data flow; the
-shared parser body does not establish semantic equivalence with selector
-`0x5B`.
+static ordinary-message path to an application event. The former comparison
+with keyed `PrivateCombatLog` conflated distinct routes. Interface targets,
+runtime binding, event subscribers and delivery remain unresolved.
 
 ### Selector 0x5D: `AnimationUpdated`
 
@@ -412,20 +428,19 @@ failed allocation are unknown. The reader writes a WORD at object `+0x28`
 followed by a byte at `+0x2A`, nominally three bytes. The field meanings remain
 unknown; the RTTI name does not establish animation-related semantics.
 
-#### Selector 0x5D post-parse consumer
+#### Ordinary receiver for selector 0x5D
 
 The outer handler switch maps selector `0x5D` through VA `0xC1D1AF` / raw case
 `0x81C5AF`, which calls slot `+0xF8` at raw `0x81C5CE`. The corresponding
 vtable entry at raw `0x1870BB8` contains VA `0xECCB40`, mapped to receiver raw
-`0xACBF40`.
+`0xACBF40`. Ordinary factory case `0x820BB1` constructs `DebugEventSample`;
+reader `0x846850` consumes two LE WORDs and two bytes at `+0x28`, `+0x2A`,
+`+0x2C`, and `+0x2D`, respectively, for a nominal six-byte body.
 
-The receiver returns when handler context `+8` is null. Otherwise it reads a
-DWORD at context `+8` as the reference counter, then reads WORDs at message
-offsets `+0x2A` and `+0x28`, and bytes at `+0x2C` and `+0x2D`. The `+0x2A`
-WORD includes adjacent `+0x2B`, beyond the three nominal bytes written by the
-parser. The bytes at `+0x2C` and `+0x2D` are not parser-written or
-constructor-initialized in the inspected path. These accesses remain within
-the requested `0x30`-byte allocation. The consumer combines the two WORDs
+The receiver returns when its context pointer at `+8` is null. Otherwise it
+reads a reference counter at offset `+8` within that pointed-to context, then
+reads WORDs at message offsets `+0x2A` and `+0x28`, and bytes at `+0x2C` and
+`+0x2D`. The consumer combines the two WORDs
 with the reference counter's high 16 bits and applies a `0x10000` period
 adjustment when the distance exceeds `0x8000`. These are static arithmetic
 observations; they do not establish runtime delivery or whether the values
@@ -434,15 +449,38 @@ represent ticks, sequence numbers, or another domain.
 The receiver passes the extended pair, byte `+0x2C`, and a value derived from
 byte `+0x2D` to relay helper `0x3343B0`. The relay accepts indices through 10,
 modes through 3, and only when its state byte `+6` is zero and byte `+5` is
-nonzero. It selects a 16-byte record at `this + 16*(mode+5)` and passes it to
+nonzero. Message byte `+0x2D` selects mode 3 when zero, otherwise mode 2.
+It selects a 16-byte record at `this + 16*(mode+5)` and passes it to
 queue helper `0x334460`. That helper stores a 16-byte record containing the
 extended pair, the message index byte, and a selected endpoint of the pair;
-the endpoint choice is controlled by relay-state byte `+0x40`. The observed
+relay-state byte `+0x40` bit 0 selects the second endpoint when set, otherwise
+the first. The observed
 write cursor wraps modulo `0xBB8` (3000 records).
 
-The RTTI label and WORD/byte locations give no stronger semantic names for
-the transmitted values. Downstream record consumers and the precise domain
-of the extended pair remain unresolved.
+The export path `0x3352C0` serializes only when the mode-1 vector is nonempty,
+even if another vector contains records. Serializer `0x3356B0` writes, in
+order: state DWORDs `+0x44`, `+0x0C`, `+0x10`; state `+0x18` as a WORD
+(`>65535` takes an error path); `8 * (floor(N / 64) + 1)` bytes from the
+pointer at `+0x20`; DWORD 4; then four vectors in state order starting at
+`+0x50` with stride `0x10`. Each vector has a DWORD cursor followed by
+byte-counted chunks of records, each record containing two LE DWORDs and
+one index byte. `0xFF` continues, including a zero terminator after an exact
+multiple of 255. Records are written in physical vector order, and the fourth
+in-memory DWORD is not serialized (`0x3362F0–0x33638D`).
+The export path resolves a filename, opens and writes it; write failure is
+logged. Invocation, successful output, header meanings, and concurrent
+snapshot consistency are not established.
+
+The corresponding reader `0x335770` accepts a vector-count DWORD and processes
+at most four vectors: fewer leave remaining vectors unchanged, while excess
+vectors are not skipped. It copies each cursor without a visible range check.
+`0x3363B0` reads the chunked nine-byte records and reconstructs the omitted
+fourth DWORD from the first (`0x336509–0x336512`). Thus the exported fields
+round-trip, but the selected endpoint need not. Import mutates state as it
+reads; rollback, malformed-input outcomes and actual invocation are unknown.
+
+The former comparison with keyed `AnimationUpdated` conflated distinct routes.
+The values' meanings, runtime binding and delivery remain unresolved.
 
 ### Selector 0x5E: `RaiaNPCDebugging`
 
@@ -466,11 +504,13 @@ destination; the consequences are unknown. No overall maximum or encoding is
 proven. The field’s text meaning remains unknown, and the RTTI name does not
 establish NPC-debugging semantics.
 
-#### Selector 0x5E post-parse consumer
+#### Ordinary receiver for selector 0x5E
 
 The outer handler switch maps selector `0x5E` through VA `0xC1D1DA` / raw case
 `0x81C5DA`, then invokes slot `+0xFC` at raw `0x81C5F9`. The vtable entry at
 raw `0x1870BBC` contains VA `0xECCBE0`, mapped to receiver raw `0xACBFE0`.
+Ordinary factory case `0x820C19` constructs `DebugLagPlayerSample`; reader
+`0x846760` reads five LE WORDs at `+0x28..+0x30`, for a nominal ten-byte body.
 That receiver checks handler-context pointer `+8`, reads a counter through
 context `+8`, and consumes five WORDs at message offsets `+0x28`, `+0x2A`,
 `+0x2C`, `+0x2E`, and `+0x30`; it loads `+0x2C` twice, for six WORD loads total.
@@ -480,17 +520,23 @@ direct integer-to-float conversion, with no observed wrap adjustment or
 subtraction. Under gates on global state `0x1E0004C`, it makes five calls to
 `0x481430` with distinct state/output locations.
 
-This is a static parser/consumer mismatch: the selector-`0x5E` parser requests
-`0x30` bytes and reads one NUL-terminated shared-text field into `+0x28`,
-whereas this consumer treats the same message as at least five WORDs through
-`+0x30` (read end `+0x32`), two bytes beyond the requested allocation. This is
-a static size discrepancy; runtime consequences are unknown. The parser
-supplies a text field rather than five explicit WORD values; whether that
-field's storage overlaps the receiver's other WORD reads is unresolved. The
-constructor initializes base fields only through `+0x24`; whether the
-allocator initializes the remaining portion is not established. Do not assign
-semantics to these conflicting fields or infer runtime impact from the static
-mismatch alone.
+For the wrap-adjusted first three values A, B and C and reference R, the
+submitted integer expressions are `R-C`, `A-B` and `A-C`; the last two are
+the zero-extended fourth and fifth WORDs. The file-backed descriptors label
+these five outputs, in order, `Client Application Ping`, `Server Application
+Ping`, `Server Player Input Delay`, `Server Input Delay Sample`, and `Server
+Lateness`. Their state offsets are `+0xBC`, `+0xCC`, `+0xDC`, `+0xEC`, and
+`+0x11C` respectively (`0xACC087–0xACC310`).
+The descriptor flag DWORDs at raw `0x19F8A58`, `0x19F8A78`, `0x19F8A98`,
+`0x19F8AB8`, and `0x19F8B18` are respectively 0, 0, 0, 0, and 4 in the
+pinned file. If unchanged, the last output can take the sink's maximum
+aggregation path; the first four take its new-record path. Each submission
+is separately gated and locked, and runtime descriptor mutation is not
+excluded.
+
+The former comparison with keyed `RaiaNPCDebugging` conflated distinct routes;
+the ordinary allocation and reader cover the receiver's five WORD fields.
+Units, runtime binding and delivery remain unresolved.
 
 ### Selector 0x5F: `WeaponProjectileFired`
 
@@ -511,29 +557,54 @@ stream by two. Thus the observed nominal body size is 9 bytes without the
 optional tail or 15 bytes with it. Field meanings remain unknown; the RTTI
 name alone does not establish projectile semantics.
 
-#### Selector 0x5F post-parse consumer
+#### Ordinary receiver for selector 0x5F
 
 The outer handler switch maps selector `0x5F` through VA `0xC1D205` / raw case
 `0x81C605`, then invokes slot `+0x100` at raw `0x81C624`. The vtable entry at
 raw `0x1870BC0` contains VA `0xECCF30`, mapped to receiver raw `0xACC330`.
+Ordinary factory case `0x820C81` constructs `DebugLagSimulationSample`;
+reader `0x8465C0` reads 13 LE WORDs at `+0x28..+0x40`, for a nominal
+26-byte body.
 This routine reads 13 WORDs, in observed order at offsets `+0x28`, `+0x2A`,
 `+0x2C`, `+0x2E`, `+0x32`, `+0x30`, `+0x36`, `+0x34`, `+0x38`, `+0x3A`,
 `+0x3C`, `+0x3E`, and `+0x40`. Each is zero-extended, converted to a float,
 and conditionally passed to `0x481430` with a separate label and output
 location when global state `0x1E0004C` has byte `+4` set and byte `+5` clear.
 
-The parsed layout does not provide 13 WORD values: its fixed prefix is four
-WORDs, followed by a gate byte and an optional three-WORD tail. Its maximum
-body length is 15 bytes, and the allocated object is `0x38` bytes. The
-receiver's WORD at `+0x30` spans the parser's one-byte marker and adjacent
-`+0x31`, which is not written by the inspected base/derived constructors or
-reader. Reads at `+0x32`, `+0x34`, and `+0x36` overlap the optional tail, which
-is populated only on the nonzero-gate path. The WORD at `+0x40` reads through
-`+0x41`, ten bytes beyond the allocation; its `+0x38..+0x40` WORD reads are
-also beyond the declared object. Whether allocator padding or adjacent storage
-changes runtime consequences is not established. Preserve this as a static
-parser/consumer extent mismatch, not a runtime conclusion or an inferred
-projectile schema.
+File-backed descriptors associate these message offsets with labels and
+per-metric state offsets, respectively (`0xACC367–0xACC95B`; descriptors
+are `.data` VAs, and their string pointers resolve to `.rdata` bytes):
+
+| Message offset | Descriptor label | State offset |
+|---|---|---|
+| `+0x28` | Server Frame | `+0x2C` |
+| `+0x2A` | Simulation Duration | `+0x2BC` |
+| `+0x2C` | Simulated Objects | `+0x21C` |
+| `+0x2E` | Total Objects | `+0x2CC` |
+| `+0x32` | Update Starved Maximum | `+0x22C` |
+| `+0x30` | Update Starved Average | `+0x23C` |
+| `+0x36` | Late Update Maximum | `+0x24C` |
+| `+0x34` | Late Update Average | `+0x25C` |
+| `+0x38` | Reordered Objects | `+0x28C` |
+| `+0x3A` | Priority Inversions | `+0x29C` |
+| `+0x3C` | Dropped Priority Updates | `+0x2AC` |
+| `+0x3E` | Update Requests | `+0x26C` |
+| `+0x40` | Rejected Update Requests | `+0x27C` |
+
+Each submission has its own lock and gate check, so the set is not atomic.
+The sink `0x481430` rechecks the gates and either stores a 12-byte record
+consisting of the float, state DWORD `+0x18`, and count 1, or conditionally
+updates a prior record's count and adds or takes the maximum of its value
+according to descriptor flags and the DWORD comparison. Its write index wraps
+modulo 3000. Descriptor runtime flags, units and presentation are unknown.
+All thirteen descriptor flag DWORDs at `+8` are zero in the pinned file
+(`0x19F8938`, `0x19F8D18..0x19F8E78` at stride `0x20`). If unchanged at
+runtime, each accepted sample takes the new-record path; runtime mutation is
+not excluded.
+
+The former comparison with keyed `WeaponProjectileFired` conflated distinct
+routes; the ordinary reader populates these 13 receiver fields. Runtime
+binding, delivery and subsequent sample consumers remain unresolved.
 
 ### Selector 0x60: `AbilityProjectileFired`
 
@@ -556,26 +627,30 @@ and `0x2F` bytes with it. The reader does not write object `+0x54..+0x57`;
 that gap and all field meanings remain unresolved. RTTI alone does not
 establish ability-projectile semantics.
 
-#### Selector 0x60 post-parse consumer
+#### Ordinary receiver for selector 0x60
 
 The outer handler switch maps selector `0x60` through VA `0xC1D230` / raw case
 `0x81C630`, then invokes slot `+0x104` at raw `0x81C64F`. The vtable entry at
 raw `0x1870BC4` contains VA `0xECD580`, mapped to receiver raw `0xACC980`.
+Ordinary factory case `0x820CE9` constructs `DebugLagRaiaSample`; reader
+`0x846580` reads four LE WORDs at `+0x28..+0x2E`, for a nominal eight-byte
+body.
 The receiver reads four WORDs from message offsets `+0x28`, `+0x2A`, `+0x2C`,
-and `+0x2E`, the parser's first four WORD fields. Each read is zero-extended
+and `+0x2E`. Each read is zero-extended
 and converted to a float. When global state `0x1E0004C` has byte `+4` set and
 byte `+5` clear, it passes the value to `0x481430` with a distinct descriptor
-and output-state offset; those identifiers are recorded in
-`CharacterAbilityProjectileFiredConsumerNativeLayout`.
+and output-state offset.
 
-The receiver does not consume the parser's remaining four WORDs, its later
-DWORD/byte fields, or its optional QWORD as metrics. The input field meanings
-remain unknown. For the four calls, the observed descriptor/output-state
-offset pairs are `0x1DFABF0`/`+0x38C`, `0x1DFAC10`/`+0x39C`,
+The input field meanings remain unknown. For the four calls, the observed
+descriptor/output-state offset pairs are `0x1DFABF0`/`+0x38C`, `0x1DFAC10`/`+0x39C`,
 `0x1DFAC30`/`+0x3AC`, and `0x1DFAC50`/`+0x3BC`; the global gate is tested
-separately for each value. These call arguments do not establish metric
-semantics, and neither the RTTI name nor downstream uses establish
-ability-projectile semantics.
+separately for each value. Their file-backed labels are `Raia Frame`, `Raia
+Update Duration`, `Updated Objects`, and `Total Objects`, respectively
+(`0x19F8FF0–0x19F9050`, stride `0x20`). Each descriptor's flag DWORD `+8`
+is zero in the file; if unchanged, the sink records each accepted value
+without aggregation. Runtime descriptor mutation remains possible. The former
+comparison with keyed `AbilityProjectileFired` conflated distinct routes.
+Metric meanings, runtime binding and delivery remain unresolved.
 
 ### Selector 0x61: `ProjectileHitReported`
 
@@ -590,22 +665,26 @@ then bytes into `+0x2C` and `+0x2D`. The observed nominal body length is
 six bytes. Field meanings remain unknown; the RTTI name does not establish
 projectile-hit semantics.
 
-#### Selector 0x61 post-parse receiver
+#### Ordinary receiver for selector 0x61
 
 The outer handler switch maps selector `0x61` through VA `0xC1D25B` / raw case
 `0x81C65B`, then calls slot `+0x108` at raw `0x81C67A` with the current
 message pointer. The vtable entry at raw `0x1870BC8` contains VA `0xECA340`,
-mapped to receiver raw `0xAC9740`. This receiver loads its pointer argument
+mapped to receiver raw `0xAC9740`. Ordinary factory case `0x820D51` constructs
+`DebugEncounterVolumes`, allocating `0x58` bytes. Reader `0x846480` fills
+four chunked vectors: four-DWORD records at `+0x28`, 16-DWORD records at
+`+0x34` and `+0x40`, and NUL text followed by 16 DWORDs at `+0x4C`. Each
+count byte of `0xFF` continues, while a smaller count terminates; the minimum
+body is four count bytes. This receiver loads its pointer argument
 into `ESI`, sets `ECX` to `0x16` (22), and executes `REP LODSD`; it performs
 no writes and leaves the final loaded DWORD (source offset `+0x54`) in `EAX`.
 With the normal x86 direction-flag-clear entry state, this reads through
 message offset `+0x57` (end-exclusive `+0x58`).
 
-The parser declared a `0x30`-byte object and writes only the six-byte body at
-`+0x28..+0x2D`. The receiver's sequential 88-byte read therefore extends
-`0x28` bytes beyond the declared allocation. The reason for this bulk read,
-the caller's use of the return value, and any runtime consequence are
-unresolved; do not infer a 22-DWORD message schema from the receiver alone.
+The former comparison with keyed `ProjectileHitReported` conflated distinct
+routes; the ordinary allocation covers this 88-byte read. The reason for it,
+the caller's use of the return value, runtime binding and delivery remain
+unresolved; do not infer a 22-DWORD wire schema from the receiver.
 
 ### Selector 0x62: `Stumble`
 
@@ -620,25 +699,31 @@ then reads a byte into `+0x2C`. The observed nominal body length is five
 bytes. Field meanings remain unknown; the RTTI name does not establish
 stumble-event semantics.
 
-#### Selector 0x62 post-parse consumer
+#### Ordinary receiver for selector 0x62
 
 The outer handler switch maps selector `0x62` through VA `0xC1D286` / raw case
 `0x81C686`, then invokes slot `+0x10C` at raw `0x81C6A5`. The vtable entry at
 raw `0x1870BCC` contains VA `0xECC250`, mapped to receiver raw `0xACB650`.
+Ordinary factory case `0x820DB9` constructs `Trail`, allocating `0x40` bytes.
+Reader `0x844AD0` consumes a LE DWORD, a byte, and a chunked vector of
+three-DWORD records at `+0x30`. A count byte of `0xFF` continues; a smaller
+count terminates. The minimum body is six bytes.
 When global pointer `0x1E68354` refers to state with byte `+0x40` set, the
-receiver combines the two parser WORDs at message `+0x28` into a DWORD key
-and uses it with context map state at `this+0x4C`. It then reads a begin/end
+receiver uses the message DWORD at `+0x28` as a key with context map state at
+`this+0x4C`. It erases the matching range before checking the vector length;
+an empty vector therefore leaves no replacement for that key. For a nonempty
+vector, it copies the records into a newly located entry and replaces its
+associated 112-byte-stride vector with an empty vector (`0xACB692–0xACB74C`).
+It reads a begin/end
 pointer pair at message `+0x30/+0x34`, computes `(end - begin) / 12`, and
 copies/processes the resulting 12-byte entries when the count is nonzero.
 
-The parser allocates `0x30` bytes and writes only through `+0x2C`; the
-receiver's pointer pair at `+0x30/+0x34` lies eight bytes beyond the declared
-object extent. A second path calls `0x60FB60`; when it returns a nonzero
+A second path calls `0x60FB60`; when it returns a nonzero
 context, the receiver passes the key, the address of the same pointer pair,
 and the status byte at `+0x2C` to `0x60FBD0`. That byte is mapped as `0 -> 0`,
-`1 -> 1`, and any other value to `2`. The pointer pair's provenance and
-runtime validity are unresolved; the static extent discrepancy alone does
-not establish runtime impact or the meaning of the event.
+`1 -> 1`, and any other value to `2`. The former comparison with keyed `Stumble`
+conflated distinct routes; the ordinary object holds the vector header.
+Runtime binding, delivery and field meanings remain unresolved.
 
 ### Selector 0x63: `QuickChat`
 
@@ -656,15 +741,19 @@ continues into the same field reader, which forms destination address
 `0x28`. The runtime consequence of that abnormal path is unresolved.
 Field meaning remains unknown; RTTI alone does not establish chat semantics.
 
-#### Selector 0x63 post-parse receiver
+#### Ordinary receiver for selector 0x63
 
 The outer handler switch maps selector `0x63` through VA `0xC1D2B1` / raw case
 `0x81C6B1`, then invokes slot `+0x110` at raw `0x81C6D0`. The vtable entry at
 raw `0x1870BD0` contains VA `0xECD7E0`, mapped to receiver raw `0xACCBE0`.
+Ordinary factory case `0x820E21` constructs `EncounterDebugNotification`;
+reader `0x844A10` consumes a QWORD and two NUL-terminated text fields at
+`+0x28`, `+0x30`, and `+0x34`, respectively. The minimum body is ten bytes.
 The receiver reads a type-string pointer from message `+0x34` and a text
-pointer from `+0x30`. Ghidra pseudocode compares the type against a static
-sequence at VA `0x1BAEBEC` and the literal `"announce"`; the first sequence
-remains unresolved. On the first match it checks the current-chat helper
+pointer from `+0x30`. The receiver compares the type case-sensitively against
+`"chat"` and `"announce"`; the first literal is file-backed at VA
+`0x1BAEBEC` / raw `0x17AD7EC` (`63 68 61 74 00`), and the comparison is at
+raw `0xACCBFA–0xACCC1A`. On the first match it checks the current-chat helper
 `0x6F4540` and posts through `0x6E3460` with `"notification"` and
 `"EncounterDebug"` arguments. The `"announce"` match uses the same helpers
 with `"broadcast"` and `"EncounterDebug"`. Both paths select the text pointer
@@ -675,11 +764,9 @@ consistent with `+0x28/+0x2C` forming a 64-bit value and `+0x34/+0x30`
 providing display/text strings; these field labels are inferred, not proven
 semantics.
 
-The parser allocates `0x30` bytes and writes only the DWORD at `+0x28`. The
-receiver's pointer fields at `+0x30` and `+0x34` therefore extend eight bytes
-past the declared allocation (`+0x34..+0x37` is the furthest pointer read).
-This static parser/receiver mismatch does not establish whether the pointers
-are valid or what runtime effect follows.
+The former comparison with keyed `QuickChat` conflated distinct routes. The
+ordinary reader populates the fields accessed by the receiver; runtime binding
+and delivery remain unresolved.
 
 ### Selector 0x64: `ProximityTextChat`
 
@@ -698,26 +785,6 @@ through `0x12EE170`, then updates the reference-backed blob field using
 `0x5F1920`. A zero gate clears an existing blob through `0x49AC30` when its
 presence marker is set.
 
-#### Selector 0x64 post-parse receiver
-
-The outer handler switch maps selector `0x64` through VA `0xC1D2DC` / raw
-`0x81C6DC`, then calls slot `+0x114` at raw `0x81C6FB`. The protocol-handler
-vtable entry at raw `0x1870BD4` contains VA `0xECD900`, mapped to the receiver
-at raw `0xACCD00`. It reads a WORD at message `+0x40`; values other than `2`
-are sent to the unhandled-message logger `0x2FC4F0`. For value `2`, it checks
-the transport-context pointer at handler `+0x10`. A null context logs diagnostic
-code `91`, but execution then continues to `0x977150` either way, passing
-addresses of message fields `+0x28`, `+0x30`, `+0x4C`, and `+0x44`.
-
-The `0x977150` sender consumes the `+0x28` and `+0x30` arguments through
-collection helpers and traverses the structure rooted at `+0x44`. The
-`+0x4C` address is first passed to `0x975660`, whose decompilation remains
-unresolved; its exact meaning and whether that helper dereferences it are
-unknown. The parser's allocation is `0x48` bytes, so `message+0x4C` is four
-bytes beyond the declared extent. The receiver forms and forwards that address,
-but does not directly load from it. This static extent mismatch does not by
-itself establish runtime validity or impact.
-
 The nominal input length is the number of text bytes through and including
 the terminating NUL, plus three bytes and the gate byte, plus
 `2 + blobLength` when the gate is nonzero. Thus an empty text with no blob
@@ -726,3 +793,23 @@ text reader processes at most `0x100` bytes per chunk using a `0x104`-byte
 temporary buffer; no overall text limit or encoding is established. The WORD
 blob length permits at most `0xFFFF` payload bytes. Field meanings remain
 unknown; RTTI alone does not establish proximity-chat semantics.
+
+#### Ordinary receiver for selector 0x64
+
+The outer handler switch maps selector `0x64` through VA `0xC1D2DC` / raw
+`0x81C6DC`, then calls slot `+0x114` at raw `0x81C6FB`. The protocol-handler
+vtable entry at raw `0x1870BD4` contains VA `0xECD900`, mapped to the receiver
+at raw `0xACCD00`. Ordinary factory case `0x820E89` constructs
+`EncounterUIScopeIn` with a `0x60`-byte allocation. Reader `0x8448B0` reads a
+QWORD, WORD-length-prefixed blob, WORD, chunked tree and remaining-slice blob;
+the outer grammar requires at least 13 bytes. It reads a WORD at message
+`+0x40`; values other than `2`
+are sent to the unhandled-message logger `0x2FC4F0`. For value `2`, it checks
+the transport-context pointer at handler `+0x10`. A null context logs diagnostic
+code `91`, but execution then continues to `0x977150` either way, passing
+addresses of message fields `+0x28`, `+0x30`, `+0x4C`, and `+0x44`.
+
+The helper `0x977150` processes the blobs and tree; their detailed grammar is
+documented in `MatrixSecondaryCore.md`. The former comparison with keyed
+`ProximityTextChat` conflated distinct routes; the ordinary object contains
+the forwarded `+0x4C` blob. Runtime binding and delivery remain unresolved.

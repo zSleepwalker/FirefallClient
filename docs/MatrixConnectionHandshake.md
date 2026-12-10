@@ -87,6 +87,15 @@ body-slice offset2. Channel0 with marker0 first calls immediate control
 `0xBD3510` with the bytes after the two-byte header, and queues only an
 unhandled result. A channel0 nonzero marker is logged and increments socket
 `+0x4C`; malformed length/continuation paths increment `+0xEC`.
+The length gate runs before advancing the cursor, and a bad length exits
+the parser (`0xBD322F–0xBD3243`, `0xBD3488–0xBD34AD`). For a valid
+length, the cursor and remaining count are updated before continuation
+and channel0 marker checks. If their logging calls return, either rejected
+chunk is skipped and parsing resumes when at least two bytes remain
+(`0xBD3249–0xBD325B`, `0xBD3289–0xBD328F`, `0xBD32C5–0xBD32C8`,
+`0xBD3473–0xBD3480`). A one-byte nonzero-context body can pass the outer
+five-byte datagram minimum, but is rejected before the first chunk header
+read (`0xBD316E–0xBD3195`).
 
 The queued fragment record stores its normalized header at `+0`, sequence
 WORD at `+2`, body-slice offset DWORD at `+4`, an embedded shared-body
@@ -162,18 +171,75 @@ range; entries at least250 milliseconds old are passed to `0xBE4DE0` for
 retry preparation. This records the observed gate, not a complete resend
 or selective-ACK protocol implementation.
 
-Opcode5 requires a17-byte body (19-byte chunk including header), calls clock-sample
-processor `0xBE82E0`, and then, **if socket state is3/Connecting and
-clock sample count at clock object+0x10 is at least2**, invokes state
-setter `0xBD1B70` with5/Connected. Otherwise, while Connecting, it resets
+Opcode5 requires at least a17-byte body (19-byte chunk including header) on the
+immediate receive path. Its first eight bytes after the opcode are read
+as a little-endian 64-bit value and compared to a new local
+`timeGetTime()*1000` sample. With unsigned wrapping 64-bit arithmetic,
+the difference is compared against `2 * (previous difference + 2000)`.
+The current difference
+is saved either way; equality or greater consumes the reply, while a
+smaller value causes half the difference, rounded down, to be added to
+that first value in the copied body and returns it for deferred handling
+(`0xBD361E–0xBD369D`). No comparison with a stored outstanding query is
+visible in this immediate path.
+
+If the modified reply reaches deferred handler `0xBD3760`, it passes that
+first value and the following eight bytes as two little-endian 64-bit
+values to clock-sample processor `0xBE82E0` (`0xBD388B–0xBD389D`). The
+processor stores them at clock `+0x18` and `+0x20`, increments the sample
+count up to two, and copies the second value to `+0x60` when the count
+first reaches two (`0xBE83AC–0xBE83D8`). After processing, **if socket state
+is3/Connecting and clock sample count at clock object+0x10 is at least2**,
+the handler invokes state setter `0xBD1B70` with5/Connected. Otherwise,
+while Connecting, it resets
 the attempt byte and sends another clock query through `0xBD2840`.
-Sample processing increments that counter only until it reaches2.
+Deferred routing is conditional, and the diagnostic checks there are not
+local returns if the diagnostics return. Peer-clock units and epoch,
+runtime delivery, and exceptional numeric behavior remain unknown.
+
+The sample processor initializes its single-precision rate to 1.0. Except
+on the first sample or a zero first-value delta, it computes wrapping
+unsigned 64-bit differences from the previous pair and, for ordinary finite
+values, updates the rate as
+`clamp((delta_second / delta_first) * old_rate + 0.6 * (1.0 - old_rate), 0.2, 5.0)`.
+The divisions, multiplications and additions use single precision; the
+constants are binary floats (`0xBE8326–0xBE839E`, file offsets
+`0x18807E8`, `0x18806FC`, `0x1880618`, `0x1880B20`). A decreasing second
+value wraps in the unsigned difference rather than being rejected here.
+Reader `0xBE8410` scales the wrapped difference between local
+`timeGetTime()*1000` and `+0x18` by that rate, converts it back to unsigned
+64-bit, and adds `+0x20`. It retains cached `+0x60` when the sign bit of
+the wrapped candidate-minus-cache difference is set, otherwise replacing
+the cache (`0xBE8436–0xBE849E`). This is modular comparison, not a normal
+unsigned maximum; conversion edge cases are not established.
 
 Clock queries encode a64-bit `timeGetTime()*1000` value and use control
 opcode4; retry delay grows by powers of two times the configured base.
+On the `0xBD2840` attempt path, the unsigned 32-bit sample is multiplied
+by 1000, and the low then high DWORDs are stored in consecutive x86 memory
+(`0xBD28C0–0xBD28F9`). Builder `0xBE8660` copies those eight bytes unchanged
+at datagram offset 7 and writes the chunk length at offset 5
+(`0xBE86E9–0xBE86FE`, `0xBE8753–0xBE875C`). Assuming its context-conversion
+call returns normally, this produces
+`[context BE32][00 0B][04][clock LE64]`, 15 bytes. Exhausted attempts take
+the close path instead; the state-3 mismatch invokes a diagnostic but does
+not locally return if it returns (`0xBD2857–0xBD28BF`). These bytes and
+delivery have not been observed at runtime.
 Immediate query handling echoes eight request bytes and appends a local
-clock value under opcode5. Complete clock estimation and callback units
-remain partial, so no full clock-synchronization implementation is saved.
+clock value under opcode5; it uses the `+0xD7C` callback result when present
+and otherwise `timeGetTime()*1000` (`0xBD3595–0xBD3603`). Callback units
+and a full clock-synchronization implementation remain unresolved.
+
+After connection, the state-5/8 datagram assembler can append another
+`[00 0B][04][clock LE64]` chunk alongside acknowledgments and fragments
+(`0xBD4340`, `0xBD4716–0xBD474A`). With at least 11 bytes available,
+`0xBE8200` requires unsigned 32-bit elapsed times of at least 2000 ms
+since both the last processed sample and the previous query, records the
+query time before sending, and takes a second local sample for the payload
+(`0xBE8242–0xBE82C9`). An 8000-ms comparison controls a diagnostic, not
+the send interval. Tick gating, capacity, and send results prevent treating
+this as a guaranteed transmission schedule. The state-3 handshake query
+has separate attempt and retry handling.
 
 The Connected setter case validates its prior state and destination,
 logs/renames the socket description, and records timing samples before

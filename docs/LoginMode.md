@@ -41,12 +41,18 @@ Initialize passes `LoginUI.xml` to UI initialization/loading helper raw
 and returns false. This does not identify a unique failure cause. It registers 15 named input
 actions on the context at `+0x50`: `LeftClick`, `RightClick`, `ArrowUp`,
 `ArrowDown`, `ArrowLeft`, `ArrowRight`, `ScrollUp`, `ScrollDown`, `ToStart`,
-`ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`. It
+`ToEnd`, `Delete`, `Tab`, `Submit`, `Escape`, and `RunConsoleMacro`.
 At raw `0x6382AA`, Initialize passes that context to the global layer-stack
 add helper; its constructor sets context index 9, which the helper uses to
 select a slot. Shutdown requests removal; the removal helper checks that the
-context's index is at most 10 and that the indexed global entry is the same
-pointer before removing it.
+indexed global entry is the same pointer before calling the removal routine
+(`0x63B37A–0x63B384`, `0xBEEFBD–0xBEEFC5`). Its unsigned index check
+against 10 instead gates a diagnostic: if that diagnostic returns, the
+indexed comparison still runs (`0xBEEF98–0xBEEFBD`). A null context also
+reaches a diagnostic and is dereferenced if it returns
+(`0xBEEF7B–0xBEEF98`). The nested routine repeats the diagnostic-only index
+check before loading the indexed slot (`0xBEED5F–0xBEED84`). Neither the
+diagnostic's runtime disposition nor the live table extent is established.
 
 A pinned-image trace also found that a failed background-picker call reaches
 the same `Couldn't load Login GUI` log and false-return path. The initializer
@@ -68,6 +74,24 @@ seeds `rand()` once, selects a background entry from a 0x68-stride table at
 VA `0x1DFAEF0`, and references
 `gui/components/LoginUI/LoginBackground/title%02i.dds` and `fade`. The table
 entry semantics and exact candidate-key behavior remain unresolved.
+At raw `0x6398A5..0x639912`, the picker first calls `0x6395F0` with the
+DWORD at `[global_1E5CA34+0x3C]` and a zero-initialized vector. If the
+vector's end-minus-begin has no bits set under mask `0xFFFFFFFC`, it calls
+the helper again with `0x1C0`; the same test then gates a third call with
+`0x494`. Thus these are sequential fallbacks based on the observed vector
+extent, not necessarily proof of a particular configuration key's value.
+In the pinned file's initial writable table (raw `0x19F92F0`, stride `0x68`),
+the first DWORD matches `0x1C0` at indices 0–9 and `0x494` at indices 10–11.
+If the path predicate passes and those table entries and loop state remain
+unchanged, each matching index is submitted to the vector helper. Live table
+contents, helper side effects, and successful appends remain unknown.
+The helper passes its selector into a path-related call and tests AL from
+`0x12B78F0`; zero skips its table loop. Otherwise, raw
+`0x639700..0x639720` compares the selector against the first DWORD of each
+of 33 table entries and calls `0x440020` with the matching index. That
+helper advances the vector end by four and, when its destination is nonnull,
+stores the index there; allocation and other helper effects remain separate
+unknowns. These static gates do not establish which entries exist at runtime.
 If the candidate count is zero, the picker calls a diagnostic and then, if it
 returns normally, reaches `div esi` with a zero divisor at raw `0x63996B`;
 it does not explicitly return false for that condition. Whether the diagnostic
@@ -143,13 +167,34 @@ destroys the request and logs `Unable to queue refresh characters request
 to %s`. The pair copy increments the source control block's weak count and
 releases the previous destination weak reference.
 
+The observed constructor call at `0x30DC1F` passes `&App+0xBE4` as its
+third stack argument and `&App+0x9E8` as its first. At
+`0x636A2A–0x636A6A`, the constructor reads the third argument's pointee,
+checks its stored length, and conditionally replaces Login `+0xA20` and
+increments the new pointee's reference count. A null or zero-length pointee
+branches directly to `0x636AAE`, skipping the subsequent argument-4 and
+argument-5 handling at `0x636A6E–0x636AA8`. That handling is reached on
+the nonempty branch even if the `+0xA20` copy itself is skipped for
+identity. The referenced contents, helper effects and runtime path remain
+unknown; this does not identify a producer for the pending-message cell.
+
 The zone-list construction lies in the state dispatcher at `0x63E390`,
 which reads the DWORD at Login `+0xA48`. Its indirect jump table VA
-`0xA3F574` translates to raw `0x63E974` in **.text**, not .rdata. State 2
+`0xA3F574` translates to raw `0x63E974` in **.text**, not .rdata.
+An unsigned comparison at `0x63E3C4–0x63E3C7` sends values above 7 directly
+to the epilogue, so they do not index the table. The state-7 case stores
+`0xFFFFFFFF`; if unchanged before another dispatch, it takes that
+out-of-range path. Runtime states and other writers are not established. State 2
 enters raw `0x63E454`; if the text at Login `+0xA1C` is nonempty, it calls
 the character-refresh builder, then conditionally constructs the zone-list
 request based on additional text/parse checks. This is not an unconditional
-request on every state-2 visit. The zone request copies the `+0xA00` callback
+request on every state-2 visit. After the refresh call, construction requires
+that the `0xBCCA60` result and the local WORD tested at `0x63E4A3` are not
+both nonzero, and that text `+0xA20` is nonempty and differs from `normal`
+and `default` (`0x63E49F–0x63E4EC`). The latter comparisons use the
+file-image `MSVCR120!_stricmp` import, so their normal interpretation is
+case-insensitive. The parse result and local WORD's meanings, live import
+binding and submission outcome remain unknown. The zone request copies the `+0xA00` callback
 pair via helper `0x6448E0`, stores `application/json` at request `+0x28`,
 and adds a `build` field through a serializer. The exact field value and
 complete request-body representation are not reconstructed. No separate
@@ -164,8 +209,18 @@ adjustment, so invoking this slot forwards the Login object as `this` to the
 stored response-handler address. The response pointer already on the stack
 is preserved across the tail call.
 
+For response kind 4, the first dispatch table selects the `WinHTTP Error`
+literal and marks the non-kind-1 path (`0x63B864–0x63B8B3`, table entry
+raw `0x63C5D0`). If the marker is retained and the re-read response kind is
+still 4, the later dispatch selects the same literal and calls the global
+receiver's slot `+0xAC` with message ID `0x145` and a local buffer
+(`0x63BF4D`, `0x63C134–0x63C168`, `0x63C1E2–0x63C1F5`). The following
+code tests Login byte `+0x9E1`, clears `+0x9E0`, and reaches the retry gate
+on the zero branch (`0x63C206–0x63C214`). Live state, receiver identity and
+intervening call effects remain unknown.
+
 The login-response handler has a bounded retry branch: after clearing the
-response-in-progress byte at `+0x9E1`, it retries only when the Login
+response-in-progress byte at `+0x9E0`, it retries only when the Login
 member `+0x9E2`, which records the submission option, is nonzero and the
 response contains nonempty text.
 It decrements the counter at `+0x9E4`, initialized to 3 by the constructor.
@@ -188,8 +243,10 @@ result. Timing, other writers, concurrency and reentrancy remain unresolved.
 On the inspected Update path, the call at raw `0x638C12` requires Login
 `+0x1C` to be zero, Login byte `+0xA4C` nonzero, byte `+0x34` of the
 object at Login `+0x24` zero, global byte VA `0x1E4B0B0` zero, and a
-nonzero result from raw `0x63DDC0`. That helper accepts either a nonzero
-slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
+nonzero result from raw `0x63DDC0`. After the call, a zero return and a
+second zero check of the global byte are both required to reach the
+`0x63E1E0` call path (`0x638C17–0x638C35`). Helper `0x63DDC0` accepts
+either a nonzero slot `+0x0C` return followed by a nonzero `EDX:EAX` pair from slot `+0x1C`
 on the object at VA `0x1E46774`, nonempty shared text at VA `0x1E4B2DC`, or nonzero
 byte at VA `0x1E4B2E1`; their meanings remain unknown. The Login
 constructor clears its `+0xA4C` byte, and raw `0x63DE10` can set it to 1
@@ -205,6 +262,24 @@ The object pointer has no local null check. The constructor calls this
 gate at raw `0x636AB0`; raw `0x63B537` is another direct tail jump, after
 logging branches which all continue to the gate. Indirect callers and
 runtime ordering remain unknown.
+
+The virtual arm at `0x63DDC0–0x63DDE0` reads the global object and its
+vtable without a local null check. After a nonzero `AL` from slot `+0x0C`,
+it reloads the global before calling slot `+0x1C`; the two calls need not
+use the same object if the global changes. Two locally constructed candidate
+vtables have the following **file-image** entries, not established live
+dispatch targets:
+
+| Vtable VA | Entry raw offsets (`+0x0C`, `+0x1C`) | Target raw offsets | Observed target behavior |
+| --- | --- | --- | --- |
+| `0x1C60524` | `0x185F130`, `0x185F140` | `0x2FA6C0`, `0x2FA700` | Return zero in `AL`, or zero in `EDX:EAX`, respectively. |
+| `0x1C60560` | `0x185F16C`, `0x185F17C` | `0x2FAD00`, `0x2FB020` | The first tests a registry lookup and then an indirect call; the second reads object `+0x68/+0x6C` into `EAX/EDX`. |
+
+Raw `0x2FB4FD–0x2FB503` initializes and publishes an object using the first
+vtable; `0x2FA7BB` installs the second during construction, and
+`0x2FB4B2–0x2FB4BF` publishes that constructor's return on its allocation
+path. Calls and intervening writers can change state; vtable identity at
+either dispatch, indirect call effects and runtime ordering remain unknown.
 Helper `0x63DE80` is also called directly by Update at `0x638C12` and by
 the response-retry path at `0x63C480`; it does not itself retest the App
 gates. It selects among ticket, Youxi, 369 and cached/reboot inputs. A
@@ -466,6 +541,14 @@ a missing lookup returns false before the text checks. Otherwise it checks
 table-derived text, localized text, then a category-derived fallback. Exact
 table types and category meanings remain unresolved.
 
+For that fallback, raw `0x63D227–0x63D253` reads byte `+0x2A` and uses
+the pointer table at VA `0x1DFF754` for values 0–4; higher values select
+literal `invalid`. The file-image table entries, in order, point to
+`TestZone`, `OpenWorld`, `Adventure`, `Holmgang`, and `OpenWorldPvP` (table
+raw `0x19FDB54`). The selected text is passed to the matcher, not returned
+as the result. The table is writable; its live contents and the categories'
+semantics are not established by these initial bytes.
+
 The string matcher searches case-insensitively through native helper
 `0x12B9D60`, using CRT `tolower`, then requires the **first** occurrence to
 start at the filter's beginning or after `;`, and end at string end or
@@ -582,7 +665,11 @@ copies a two-DWORD request: mode ID at pair offset `+0` and payload at `+4`.
 Its queue storage is at application object `+0xB84`, with queue head/index at
 `+0xB90` and count at `+0xB94`. The dispatcher at `0x30D850` confirms this
 mapping. A special branch handles mode 1 when an object flag is set instead
-of following the ordinary pending-queue insertion path:
+of following the ordinary pending-queue insertion path. The branch requires
+App byte `+0x0C` nonzero and the request's first DWORD
+equal to 1 (`0x30DEDA–0x30DEEA`); otherwise the ordinary path calls
+`0x315060` at `0x30E045`. The special path calls `0x30BFE0` and may call
+`0x2FD860` before returning, rather than joining that insertion.
 
 | Mode ID | Constructed mode |
 |---:|---|
@@ -590,9 +677,9 @@ of following the ordinary pending-queue insertion path:
 | `2` | `tfWorld` (`0x64AE40`) |
 | `3` | `tfLookingGlass` (`0x65A190`) |
 
-The helper at raw `0x30D590` (`AppMode_QueueLookingGlassMode`) enqueues `{3,0}`
-and copies the caller's `0x34`-byte request-context region to application
-`+0x9F0`. The `tfLookingGlass` constructor copies that region to mode `+0x18`,
+The helper at raw `0x30D590` (`AppMode_QueueLookingGlassMode`) can attempt
+to enqueue `{3,0}` and copy the caller's `0x34`-byte request-context region
+to application `+0x9F0`. The `tfLookingGlass` constructor copies that region to mode `+0x18`,
 preserving shared-text references at context `+0x14` and `+0x1C`; the other
 context fields are opaque. `tfLogin` Update (`0x6385C0`, vtable slot `+0x0C`)
 also has a direct World-mode request path in its switch default branch
@@ -601,7 +688,12 @@ the DWORD stored at VA `0x1E5CAA4` points to an object whose byte `+0x40` is
 zero, branch `0x638AC6` reaches `0x638B89`, which builds `{2,0}` and calls the
 pending-mode queue at `0x638BAF`; mode ID 2 constructs `tfWorld`. If that guard
 byte is nonzero, this default-branch path can instead request LookingGlass
-mode 3 through `0x30D590`. `Login_StartAutoLogin` is on a separate Update
+mode 3 through `0x30D590`. Before that call, two object bytes independently
+skip their respective indirect slot `+0x88` calls when equal to 1
+(`0x638AD1–0x638B14`); both paths rejoin before the mode-3 helper, assuming
+intervening calls return normally. A zero helper result selects the
+diagnostic at `0x638B64`, and both paths then proceed to cleanup.
+`Login_StartAutoLogin` is on a separate Update
 control-flow path at `0x638BCD`/`0x638C12`, not an outcome of the guard-set
 default branch. The guard's writer and the producer of selector values greater
 than 4 remain unresolved.
@@ -623,6 +715,11 @@ empty, byte `+0xA38` nonzero, a nonempty local value, and App mode
 local context; the caller does not test the helper's return. The meanings of
 the byte and local value, runtime reachability, and queue acceptance remain
 unresolved.
+In the adjacent nonzero-AL branch at `0x63E6AC`, the DWORD at VA
+`0x1E4B210` is compared signed with 4: values greater than 4 skip
+`0x12C2030`, while other values call it before rejoining cleanup
+(`0x63E6B0–0x63E6D1`). This is not a gate on the `0x63E853` call, which
+lies on the zero-AL branch. The DWORD's meaning and runtime value are unknown.
 
 Neither `Login_HandleLoginResponse` nor `Login_HandleCharacterRefreshResponse`
 has a direct call edge to this queue path. The default-update mode-2 request is

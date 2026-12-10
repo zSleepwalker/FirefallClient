@@ -72,13 +72,20 @@ registers it with a service, and calls transport open `0xBD0960`. On failure
 it cleans up the transport and records an error; on success it sets connection
 state to 3 and invokes packet-building/sending helpers. This is a transport
 opening boundary, not proof of a server handshake or World-mode transition.
+The branch at `0x4961B2` tests the open call's `AL`: nonzero leads to the
+state-3 store at `0x4962C3`; zero leads to the state-1 store at `0x49627E`,
+provided their respective intervening calls return normally. These stores
+are on owner `+0x0C`, not socket state `+0x108`.
 
 When the response parser fails while connection state is still 2, the handler
 updates the retry-delay DWORD at `+0x18` using
 `next = min(300, current + 2 + (current + 1) / 2)`, logs
 `Failed response from oracle. Will try again in %d sec`, emits message 383
 through the shared runtime message endpoint, and requests another oracle
-ticket. The request builder uses that positive delay with `_time64` to set
+ticket. After that endpoint call, a second state-2 check only gates a
+diagnostic; if the diagnostic returns, both branches call the ticket-queue
+routine (`0x495523–0x49554B`). Runtime state changes and diagnostic effects
+are unknown. The request builder uses that positive delay with `_time64` to set
 request due time `+0x48/+0x4C`; this is a scheduled retry, not an immediate
 sleep. The reconstructed helper covers the observed nonnegative 0..300
 range and explicitly rejects other inputs.
@@ -102,6 +109,12 @@ configuration/dual-stack policy is not reconstructed.
 The destination must be a specific, nonzero address and have a nonzero port.
 The routine retains the remote address/port at socket `+0x230..+0x248`,
 creates a handle at `+0x118`, and calls `ioctlsocket` before **binding locally**.
+Setup helper `0x48CB80` separately looks up `game_client_port`
+(`0x48CB86–0x48CB9A`) and stores its converted low WORD, or a fallback
+global WORD if the key is absent, in its options object
+(`0x48CBA1–0x48CBCB`). This is the local bind preference, not the parsed
+remote port passed by value at `0x496188–0x49618F`. Actual configuration
+values and bind outcomes remain unobserved.
 It does not call Winsock `connect` on this path. Names such as “connecting”
 in its logs refer to higher-level game-socket operations.
 
@@ -208,8 +221,43 @@ If a channel-3 message exceeds the socket's maximum segment size WORD
 forcing reliable fragmentation” and changes the channel to 2. This
 establishes that channel 3 is an unreliable path and channel 2 supplies
 the promoted reliable-fragment path; channel 1's complete delivery policy
-is still unknown. Native code asserts channel-3 payloads over `0x56C`
-(1388 bytes).
+is still unknown. The buffer's virtual slot `+0x0C` is called twice: the
+first result is checked for zero, and the second is checked for zero and
+compared unsigned with the current `+0x104` WORD. Equality does not take
+the oversized branch (`0xBD3B83–0xBD3BB5`). Only on that branch for
+channel 3 is the second result also compared with `0x56C` (1388); values
+above it call a diagnostic. If it returns, the path continues to the same
+channel-2 promotion (`0xBD3BB7–0xBD3C04`). The virtual target, stability
+of its two results, current limit, diagnostic behavior, and later queueing
+remain unverified.
+
+On the receive side, channel 3 uses its own sequenced queue rather than the
+channel-1/2 reassembly path. Activation sets its last-seen WORD to seed
+minus one (`0xBE58DD–0xBE58E9`). On the inspected client handshake, the
+seed is the first HUGG WORD, at datagram bytes 8–9 in big-endian order;
+zero is permitted (`0xBD3A82–0xBD3AB7`, `0xBD1D1B–0xBD1D30`). An
+alternative local listener path supplies the low WORD of an MT19937 output
+to its socket and conditionally builds HUGG with the same WORD
+(`0xBEA043–0xBEA085`, `0xBD1401–0xBD140F`,
+`0xBEA113–0xBEA151`); this does not establish the original server's
+implementation. At `0xBE5A6E–0xBE5AF4`, let
+`d = (incoming - last_seen) & 0xFFFF`: values 1 through 32768 are
+accepted and immediately replace last-seen; zero or 32769 through 65535
+are dropped. Forward gaps increment a counter by `d - 1`; they do not
+wait for the missing fragments. The accepted fragment's payload is
+conditionally XOR-transformed by its marker and passed to an indirect
+decoder (`0xBE5AF8–0xBE5B6D`). Decoder identity and successful delivery
+remain conditional. Marker 0 skips the transform; markers 1, 2 and 3
+XOR every payload byte with `FF`, `AA` and `CC`, respectively. The
+helper writes through the supplied payload pointer; applying the same
+mask again reverses it (`0xBD58E0–0xBD5953`, mask table raw `0x17B6090`).
+
+The outer chunk parser validates total length against 2–1392 and remaining
+datagram bytes, and rejects channel-3 continuation flags, but does not
+separately require a four-byte channel-3 header before reading the sequence
+WORD (`0xBD322F–0xBD3303`). Lengths 2–3 are not established as valid
+messages: the subsequent 16-bit payload-length subtraction wraps and
+backing-buffer behavior is unresolved.
 
 For channels 1/2, each fragment retains a reference to the **original**
 application buffer at fragment `+8` and stores its payload slice offset
@@ -244,12 +292,18 @@ It initializes maximum segment size to `0x56C` (1388) through the packed
 DWORD store at raw `0xBD012C`; the 1400-byte receive buffer is a separate
 limit, not the fragment queue's 1392-byte bound.
 
-Queue method `0xBE49E0` requires active byte `+0x0C`, rejects an already
-failed queue (`+0x1C`), and samples `timeGetTime` in milliseconds. While the
+Queue method `0xBE49E0` checks active byte `+0x0C`: zero calls a
+diagnostic-shaped indirect target, but if that returns, control continues
+to the separate `+0x1C` failed-queue check (`0xBE49EB–0xBE4A0F`). A
+nonzero `+0x1C` returns false; otherwise the method samples `timeGetTime`
+in milliseconds. The diagnostic's runtime effect is unknown. While the
 outstanding-tree count `+0x54` is below 512, it pops pending fragments from
 queue `+0x38`, assigns fragment sequence WORD `+2` from queue WORD
 `+0x28`, increments that WORD (wrapping at 16 bits), and inserts records
 into tree `+0x50`. This is queue promotion, not itself a Winsock send.
+Before assigning the sequence, a nonzero existing fragment WORD `+2` calls
+another diagnostic-shaped target; if it returns, the same overwrite and
+counter increment follow as for a zero WORD (`0xBE4A3D–0xBE4A69`).
 
 It considers records only while unsigned 16-bit
 `fragmentSequence - peerWindowSequence(+0x2C) < 256`. Records whose
@@ -260,16 +314,69 @@ increments the record's byte-sized attempt counter, and rewrites header
 bits12..13 using `attempt % 3 + 1`, preserving channel, length, and
 continuation. It updates statistics and marks the record selected. Exact
 send/clear semantics of this selected field remain incomplete.
+The helper itself skips its body when record `+0x0C` is nonzero, and on
+the normal body path stores its second argument there
+(`0xBE4DEA–0xBE4DEE`, `0xBE4E8D–0xBE4E90`); it does not force that argument
+nonzero. Its virtual-call failure reaches a diagnostic but continues if
+the diagnostic returns. The interval addition above is 32-bit arithmetic.
 
 If a due record's attempt counter is at least 16, and socket flag `+0x100`
-is clear, the queue marks failure with code1. A full 256-sequence window
-persisting at least 15000 milliseconds marks code2 under the same flag
-condition. The flag's formal purpose is unproven; it suppresses these two
+is clear, the queue sets failure byte `+0x1C` and writes code 1 to `+0x20`
+only if that DWORD was zero; a nonzero existing value is retained at this
+site (`0xBE4AF2–0xBE4B2E`). When the unsigned 16-bit difference between
+queue `+0x28` and `+0x2C` is at least 256, and unsigned 32-bit elapsed
+time from `+0x34` is at least 15000 milliseconds, the same socket-flag
+condition sets `+0x1C` and writes code 2 only if `+0x20` was zero
+(`0xBE4B61–0xBE4B99`). A smaller sequence difference refreshes `+0x34`
+with the current time sample. Activation also initializes that timestamp
+and clears both failure fields (`0xBE3FCD–0xBE3FED`); intervening writes
+remain possible. The flag's formal purpose is unproven; it suppresses these two
 failure transitions in the observed code. These are not oracle-ticket
 retry delays, which are measured in seconds and capped at 300.
 
 Acknowledgment handler `0xBE43B0` reads network-byte-order WORDs, advances
 modular sequence frontiers, and removes acknowledged outstanding entries.
+At `0xBE4447–0xBE4457`, if `(current +0x2E - incoming second WORD) & 0xFFFF`
+is below `0x8000`, it skips the `+0x2E` store and cumulative-entry traversal.
+The exact half-range takes the update path. The skip reaches `0xBE4567`, not
+a return: if the low WORD of the second stack argument exceeds 2, the code
+continues reading WORDs starting at input `+4`. This does not establish
+runtime receipt or complete selective-ack semantics.
+The opcode-2 and opcode-3 callers derive that count by masking the header
+WORD with `0x7FF`, subtracting 3 in 16 bits, rejecting results below 4 or
+odd, then shifting right once (`0xBD38E1–0xBD3920`,
+`0xBD3940–0xBD397F`). The handler initializes its optional-WORD loop count
+to the low WORD of `N-2` and advances the input by two on each completed
+iteration (`0xBE456B–0xBE4594`, `0xBE46ED–0xBE46F6`). Notably, masked
+value 1 wraps to `0xFFFE` before the unsigned checks and locally yields
+`N=32767`; masked values 0 and 2 fail the odd check. This arithmetic alone
+does not establish that an outer parser admits these values, that the input
+buffer is long enough, or that the loop completes at runtime.
+On the documented `0xBD3140` parser-to-queue path, the unsigned 16-bit
+`length-2` check at `0xBD322F–0xBD3235` admits lengths 2 through 1392 and
+rejects 1 before the normalized header is stored at `0xBD338D–0xBD33AE`.
+If that header is retained, parser-originated lengths passing the ACK
+arithmetic are odd values 7 through 1391, with `N` at most 694. Other
+producers, pointer validity and runtime behavior remain unresolved; the
+handler's own shorter-than-3 diagnostic falls through if it returns
+(`0xBD37AD–0xBD37D8`).
+The later retry scan initializes a marker from `+0x2E`, conditionally
+updates it while processing the optional WORD list, and enters the tree scan
+only when `(frontier - marker) & 0xFFFF` is at least `0x8000`
+(`0xBE4567–0xBE470F`). Each entry must also pass
+`(marker - sequence) & 0xFFFF < 0x8000` and the unsigned WORD test
+`(sequence - [queue+0x2C]) & 0xFFFF < 0x100`; a failure exits the scan
+rather than merely skipping that entry. A passing entry reaches retry
+preparation only when the unsigned 32-bit time difference is at least 250
+(`0xBE4728–0xBE475C`). A smaller difference skips that call but continues
+into the pointer walk; `0xBE47AA` can return to the entry scan instead of
+exiting it. Pointer validity, helper effects, runtime ordering, timestamps,
+and delivery remain unobserved.
+On the below-250 path, nonzero node byte `+0x0D` skips the pointer-walk
+updates and compares the same node pointer to `[queue+0x50]`
+(`0xBE4761–0xBE4765`, `0xBE47A7–0xBE47AA`). Equality exits; inequality
+returns to the entry checks without a local pointer advance on that branch.
+This does not establish node type, pointer validity or eventual termination.
 It also feeds elapsed time back into the capped retry interval. Its
 peer frontiers, optional exact-sequence list, and matching outbound builder
 are described below; the remaining receive-window and reliability behavior
@@ -285,6 +392,10 @@ or8**, not the opening state1. Thus the initial application packet is first
 queued; connection-open success does not mean that this data packet has
 already gone to Winsock. The context-driven handshake progression is
 described below; the complete transport state machine remains partial.
+Other initial states branch to a shared tail rather than an immediate return.
+That tail rereads socket `+0x108` and calls `0xBD2430` only if the reread
+is 8 (`0xBD4360–0xBD436E`, `0xBD475A–0xBD4765`). Whether the state changes
+between reads and the helper's effects remain unknown.
 
 The working buffer is socket `+0x7F1`. The assembler writes a four-byte
 network-order prefix from socket DWORD `+0x114` (semantic identity unknown),
@@ -309,6 +420,19 @@ time-gated extra block containing a network-order size, type byte6, and
 repeated `rand()`-derived filler while adjusting a second size-bound WORD
 at socket `+0x106`. Its role is consistent with probing a larger packet
 size, but the full probing/feedback algorithm is not proven.
+
+On the inspected path, raw `0xBD47EA–0xBD480A` derives a candidate `N` by
+truncating a difference to 16 bits and capping it at `0x5D4`; `N <= 3` skips
+the append. After a separate end-versus-baseline check, `0xBD4822–0xBD4840`
+subtracts socket DWORD `+0xD84` from the indirect call's returned DWORD with
+32-bit wraparound. It skips the append unless that unsigned difference is
+strictly greater than `10 * N`. Counter units, the indirect target's live
+identity, and actual elapsed time remain unobserved. The file-image IAT slot
+VA `0x1AC4D24` names `WINMM.dll!timeGetTime`, whose documented units are
+milliseconds; on the append path the sampled DWORD is stored at `+0xD84`
+at `0xBD4887`. If the live slot retains that import and the stored value is
+a comparable earlier sample, the threshold is `10 * N` milliseconds; the
+live binding and provenance of the stored value are not established.
 
 Socket send `0xBD2980` uses `sendto` (legacy ordinal20) or `send`
 (ordinal19) according to byte `+0x259`, with the handle at `+0x118`.
@@ -337,12 +461,53 @@ container `+0xA4` and invokes GameSocket slot `+8` (`0xBCFDF0`), which
 stores Network at socket `+8`. The connection handler is separately at
 socket `+0x10C`.
 
+Registration holds the critical section at Network `+0x6C` while appending,
+but releases it at `0xBBD7FB` before the slot `+8` call at `0xBBD807`.
+Separately, `0xBBDDB0` acquires that same critical section and, on its
+nonzero-argument path, walks nonempty container `+0xA4` and calls each
+entry's slot `+0x10` (`0xBBDDDD–0xBBDE6C`). File-image GameSocket slots
+`+8` and `+0x10` select raw `0xBCFDF0` and `0xBD4BC0`, respectively.
+This ordering permits a potential observation between lock release and the
+backpointer call if the paths can interleave and no outer serialization
+prevents it. Live vtables, interleaving, and whether maintenance needs
+socket `+8` are not established; no runtime defect is demonstrated.
+
+For the newly constructed socket in the inspected Matrix setup, the
+constructor writes zero to `+8` and `+0x108` (`0xBD00FA`, `0xBD0146`)
+before registration, and the setup's open call follows registration
+(`0x4960D2–0x4961AD`). If state `+0x108` is still zero when the file-image
+slot `+0x10` target runs, its state check exits before the queue consumer
+and later state dispatch (`0xBD4C32–0xBD4C4B`). State 9 also takes that
+exit. This does not rule out intervening or indirect state changes.
+On the later socket-open path, `0xBD1023` writes state 1 before the network
+association call at `0xBD1054` and before the first receive submission.
+The `+8` backpointer check immediately before the store only gates a
+diagnostic; if that returns, the pointer is reloaded and dereferenced
+(`0xBD100F–0xBD1054`). This ordering does not establish that a maintenance
+thread observes state 1 or a missing backpointer.
+On an active path reaching `0xBD2430`, that helper checks socket `+8`,
+but a zero value leads to a diagnostic, not a local return; if the
+diagnostic returns, it reloads `+8` and calls through its vtable
+(`0xBD24EF–0xBD2523`). These conditional paths do not establish that the
+publication interval reaches the helper.
+
 Network initialization `0xBBD110` creates a completion port at call
 `0xBBD2E1`, stores its handle at Network `+0xDC`, and starts the embedded
 PumpThread at `+0x48` through `_beginthreadex`. Network slot `+4`,
 `0xBBD820`, associates the socket handle with that port through
 `CreateIoCompletionPort`, using **GameSocket* as the completion key**.
 It does not require a socket backpointer in the operation record.
+
+On the first-reference path, `0xBBD110` sets Network `+8` to 1 before
+calling `WSOCK32.dll!WSAStartup` with version `0x202` at `0xBBD20A`.
+A nonzero result takes the reporting and cleanup path, calls `0xBBD570`
+with `0xBB8`, and returns AL zero on normal continuation
+(`0xBBD210–0xBBD229`, `0xBBD3BD–0xBBD453`). The import at VA
+`0x1AC4DA0` on that path is `WSAGetLastError`. At the separate client
+initializer call `0x307208`, AL zero reports `Unable to init networking`
+and reaches its false-return cleanup (`0x30720D–0x30721F`,
+`0x3079A0–0x307A11`). This does not establish a live failure or a
+universal policy for other callers.
 
 The second inspected caller of network initialization, raw `0xE9BE03`, does
 not test its initializer result before continuing. On the completion-port
@@ -353,12 +518,33 @@ initialization sets `+8` to one before that failure, but intervening changes
 are not ruled out. Separately, Matrix setup passes the Network cell's
 value to `0xBBD730` at `0x4960F6`. That routine diagnoses a zero `+8` but
 continues on normal diagnostic return, appends the socket and calls its
-slot `+8`, which stores the Network backpointer. The socket-open path calls
+slot `+8`, which stores the Network backpointer. Back in the setup caller,
+nonzero socket `+0x108` reaches a diagnostic-shaped indirect call, while
+zero skips it; both paths store the handler at socket `+0x10C` if the call
+returns (`0x496101–0x496121`). This check alone does not skip the later
+socket-open call at `0x4961AD`. The socket-open path calls
 Network slot `+4` at `0xBD1054`; `0xBBD820` diagnoses a `-1` port but
 still calls `CreateIoCompletionPort` at `0xBBD8B7` and tests its result.
 Thus no local state gate prevents that association call under those stated
 conditions; an execution path from the ignored failure to the later Matrix
 setup, intervening state changes, and the API's actual result are unverified.
+
+The association helper maps a zero API result to `AL=0` after its error
+handling returns, and a nonzero result to `AL=1` (`0xBBD8BD–0xBBD91E`).
+Socket open tests that byte at `0xBD1056`; on zero, its error path sets
+socket `+0x108` to 7, then returns `AL=0` (`0xBD1134–0xBD113E`,
+`0xBD12FA`). The setup caller tests `AL` at `0x4961B2` and follows its
+failure-side path on zero. A nonzero association result only advances to
+receive setup; it does not establish a successful connection.
+
+At the second caller, `0xE9BDF5–0xE9BE0F` skips initialization when
+Network `+8` is any nonzero unsigned DWORD; otherwise it calls
+`0xBBD110` and, on return, writes 1 to byte VA `0x1E49B7D` without testing
+the result. Both paths then request a `0x28` allocation. The earlier test of
+byte VA `0x1E49A5B` invokes a diagnostic on nonzero but falls through if
+it returns; the later store to that byte is distinct from the `0x1E49B7D`
+store. IDA and pinned bytes establish these local gates, not their meanings,
+successful initialization, or a path to subsequent Matrix registration.
 
 PumpThread method `0xBBC860` calls `GetQueuedCompletionStatus` at
 `0xBBC911`. Its `EDI` limit at `0xBBC9C1..0xBBC9C5` bounds counted dequeue
@@ -371,21 +557,27 @@ stop byte at `0xBBC9CE`.
 
 The static path initializes timeout `EAX` to zero and sets fallback state
 `EBX` to 500 at `0xBBC8B6`. When the elapsed-time branch is taken, it calls
-opaque helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop;
-the helper's return and preservation of `EBX` were not audited. For an empty
+helper `0xBBDDB0` at `0xBBC8D6` before entering the dequeue loop. The helper
+saves EBX at `0xBBDDC4` and restores it at `0xBBDEC3` on its shared normal
+return path. For an empty
 dequeue (`OVERLAPPED == 0`), error 258 skips the diagnostic; another error
 takes the diagnostic call at `0xBBC940` and, on normal return, reaches the
 same fallback test at `0xBBC949` as error 258. If `EBX` is nonzero there, it
 supplies the next timeout and is cleared; if zero, the pass exits. The common
 post-result continuation at `0xBBC9BB` loads zero as the next timeout. These
-are static routes, not evidence that a 500-ms wait occurred at runtime or that
-it is guaranteed after the opaque call. The earlier November 4 pass trace
-remains a separate recorded observation; this byte audit does not establish
-the helper's register preservation or that a wait occurred at runtime. The
+are static routes, not evidence that a 500-ms wait occurred at runtime. The
+intervening indirect calls at `0xBBC911` and `0xBBC916`, and the conditional
+diagnostic at `0xBBC940`, have not been independently shown to preserve EBX.
+The earlier November 4 pass trace remains a separate recorded observation. The
 outer stop byte is reread at `0xBBC9CE`; a quiet worker can reach that read
 through the empty-dequeue path if the relevant calls return normally, but the
-exact wait depends on `EBX` after the opaque call. Callbacks and maintenance
+exact wait depends on `EBX` at the fallback test. Callbacks and maintenance
 may delay progress.
+At entry, `0xBBC878–0xBBC87C` sends a nonzero worker byte `+4` directly to
+the exit call through VA `0x1DF9760`; otherwise the batch runs. After the
+batch, zero at `0xBBC9CE` repeats the outer loop, while nonzero falls through
+to that exit call and return (`0xBBC9D5–0xBBC9E7`). These gates do not
+establish that sockets close or network teardown completes.
 
 On a successful dequeue, the native path tests the completion key; if it is
 null, it calls a diagnostic and reloads the key, then dereferences it at
@@ -429,13 +621,13 @@ argument from the pump. The retained `0xA0`-byte operation record at socket
 On the success path, the caller invokes `0xBE3A00` with data derived from the
 operation record, pushes that helper's EAX and a stack-relative value, sets
 ECX to the socket, and calls packet entry `0xBD3030` at `0xBD2F25`; the call
-uses socket buffer `+0x278` downstream. Interpreting the helper as decoding
-the sender sockaddr and the stack-relative value as the transferred byte
-count is consistent with the surrounding API/caller shape, but is not fully
-proven by these windows. In particular, the latter operand refers to the
-earlier bytes-out local only if ESP after the opaque helper at `0xBD2F19`
-equals ESP at the original call setup. The projections do not model or
-establish that equality. After the packet-entry call returns, the callback
+uses socket buffer `+0x278` downstream. Both normal epilogues of `0xBE3A00`
+use `ret 4` (`0xBE3AFB`, `0xBE3B49`), removing its one stack argument.
+Consequently, after the push of its return value, the operand at `0xBD2F1F`
+addresses the same local passed as the API's bytes-out pointer at
+`0xBD2EC0–0xBD2EC4`. The value is the reported transferred count if the
+API writes it and intervening calls do not alter it; live API binding and
+runtime behavior remain unknown. After the packet-entry call returns, the callback
 reposts
 `WSARecvFrom` at `0xBD2FE2` with the same retained OVERLAPPED, sender
 storage, and 1400-byte buffer; the completion-routine argument is null.
@@ -457,17 +649,29 @@ The original PE's `nl::Network` vtable (VA `0x1C734B4`) has slot `+8` at
 VA `0xFBE540`, raw `0xBBD940`. That method receives a pointer to a socket
 handle, calls the optional callback at Network `+0xD8`, then calls
 `WSOCK32.dll` ordinals 22 and 3 with the handle (shutdown mode `2`, then
-close) and writes `-1` through the handle pointer. If Network `+0xDC` is
-valid, it posts a zero-byte/null-overlapped completion using the first
-argument as completion key. This is the observed Network socket-close and
-pump-wakeup path.
+close) and writes `-1` through the handle pointer. Network `+0xDC == -1`
+takes a diagnostic path, but if that call returns the method still
+attempts to post a zero-byte/null-overlapped completion using the first
+argument as completion key (`0xBBD9DF–0xBBDA10`). Posting, dequeue and
+live callback delivery are not established by this static path.
+
+At `0xBD2D13–0xBD2D68`, handle `+0x118` unequal to `-1` and an already
+nonzero byte `+0xD94` each select a diagnostic, not a local early return.
+If those diagnostics return, execution stores 1 to `+0xD94` and calls
+`0x12CE310` with receiver `this+0x260` and argument 1 in either case.
+Diagnostic side effects and runtime queue behavior remain unknown.
 
 GameSocket vtable slot `+0x1C` is raw `0xBD2D10`; it marks byte `+0xD94`
 and drains the queue, but does not close the socket. The GameSocket deleting
 destructor (`0xBD03D0` -> `0xBD0410`) checks socket handle `+0x118` and, when
 valid, calls `0xBE36B0` with its address. `0xBE36B0` performs the same
-shutdown-mode-2/close sequence and stores `-1`. Thus the GameSocket owns the
-socket field; Network's close path also closes a socket supplied by pointer.
+shutdown-mode-2/close sequence and stores `-1`. Within that helper,
+`0xBE36B3–0xBE36CF` routes an initially `-1` handle through a diagnostic,
+then rejoins the same sequence if it returns normally; it does not itself
+skip either call. The handle is reloaded after intervening calls, so its
+value at each call is not established by the initial comparison. Thus the
+GameSocket owns the socket field; Network's close path also closes a socket
+supplied by pointer.
 The Network destructor vtable slot `0` (`0xBBCD00` -> `0xBBCD30`) tears down
 its embedded pump thread and owned buffers, but the eventual close of its
 IOCP handle at `+0xDC` was not established by that destructor trace.
@@ -476,7 +680,13 @@ The later active-sample final-release trace resolves a separate path:
 socket vector for the supplied timeout, joins the worker with INFINITE
 timeout, deletes residual socket entries, closes IOCP at `0xBBD6CA`,
 then calls WSACleanup at `0xBBD6DA`. It runs only for the last network
-reference; nonfinal release merely decrements the owner-thread-affine count.
+reference on the normal nonzero-count path; nonfinal release decrements the
+owner-thread-affine count. An initially zero count exits immediately
+(`0xBBD578–0xBBD57C`). After a thread-ID check and possible diagnostic, the
+routine reloads the count: greater than one decrements and returns, one
+enters cleanup, and zero enters a diagnostic before cleanup if it returns
+(`0xBBD5AA–0xBBD5D9`). The zero-on-reload case is a static path, not an
+observed concurrent change or runtime outcome.
 
 For concrete ManagedUDP, vtable VA `0x1C73D78` slot `+0x1C`
 resolves to `0xBED590`, which queues sentinel 1; `0xBEDAA0` consumes
@@ -496,8 +706,12 @@ ManagedUDP's receive path is distinct from GameSocket's. It owns a persistent
 reposts at `0xBED8F5`; nonempty results first enqueue a separate packet.
 At the IOCP layer, error 995 skips callbacks, while other nonnull-operation
 failures reach slot `+0x20`. Inside ManagedUDP result retrieval, error 996
-instead suppresses callback/repost and 995/10038 become zero. Error slot
-`0xBED5F0` always queues close token 2; zero suppresses logging only.
+instead suppresses callback/repost and 995/10038 become zero. At
+`0xBED75E–0xBED763`, the transformed value is pushed and the original
+receiver is placed in ECX before the call through slot `+0x20`. The
+file-image slot selects `0xBED5F0`, which passes token 2 to the queue
+helper after any argument-dependent calls return; zero skips those calls.
+Live vptr selection and token publication are not established.
 Persistent receive storage is freed by destruction, not those error paths.
 Queued `0x38`-byte packets contain independent blob byte snapshots before
 receive-buffer reuse. States 1/2 synchronously lend packet blob/endpoint and

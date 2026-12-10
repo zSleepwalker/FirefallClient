@@ -3,7 +3,7 @@
 Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\ClientMainLoopNativeLayout.cs`; fingerprints: `StartupBinaryEvidence.cs` ("Binary client main loop"). Related: `MatrixConnection.md` (App/login/oEngineSystem). Offsets below are IDA/file offsets (.text VA = +0x400C00).
 
 ## Observed
-- Bootstrap `0x2EAE70`: `ClientApplicationInitialize(App,"",&v)` at `0x2EB18F`; on success `ClientApplicationRunLoop(App)`; otherwise a severity-5 log. `ClientApplicationShutdown` call at `0x2EB1F9`, followed by teardown helpers.
+- Bootstrap `0x2EAE70`: `ClientApplicationInitialize(App,"",&v)` at `0x2EB18F`; on success `ClientApplicationRunLoop(App)`. On zero AL, the failure diagnostic is called only if the signed DWORD at VA `0x1E80818` is at most 5 (`0x2EB1A5–0x2EB1BD`). Both branches reach common cleanup, including `ClientApplicationShutdown` at `0x2EB1F9`, if intervening calls return. The threshold and diagnostic effects at runtime are unknown.
 - `RunLoop 0x3098C0` (`__thiscall(App*)`): `while(!byte_1E4B0B0)` (quit flag, checked at `0x3098F1` and `0x309F79`). All per-frame work is inline; there is no separate per-frame function. Per-iteration order:
   1. `0x323E00(App+0xA88)` frame timer (reads `dword_1AC43B8`, 11-sample ring).
   2. `0xBBDB60(dword_1DFFF70)` pump: calls slot +0x14 on each object in a vector, records entries whose calls return false, then calls slot +0xC and compacts those entries in a deferred removal pass. If `[obj+0xA0]` is non-null, it calls `0xBC4550` on that object (`ClientApi_PumpRoutes` is an analysis label).
@@ -14,10 +14,44 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
   6. `0x3289D0()`, then slot +8 of `dword_1E46774` (`0x309B0D`), then `0x30E1D0(App)` (status/log text builder).
   7. `0x386430(.., App+0xC64, ..)` on the non-null load-state object `[App+0xC64]` (assert line 91).
   8. Profiler-sampled section (`dword_1E0004C`, `0x481430` samples). It calls slot `+0x24` of `[App+0xB98]` at `0x309C9B` (guarded by `test ecx,ecx`), then virtual calls on the returned context and the `0x35E700` stack.
+- One producer is `0x30BFE0`: when the quit byte is clear it calls
+  `0x48E8B0`, then stores 1 at `0x30C123` if that call returns. The Login
+  provider-error route can reach this branch; its additional gates and
+  unobserved external effects are documented in `LoginMode.md`.
 - `[App+0xB98]` is the current mode object. `Client_ApplyPendingAppModes` builds it: `AppMode_Login_Ctor 0x6365B0` (size 0xA58, default case, selector 1), `AppMode_World_Ctor 0x64AE40` (0x2904, selector 2, arg `App+0x9E8`), `AppMode_LookingGlass_Ctor 0x65A190` (0x1368, selector 3, args `App+0x9F0`, `[App+0x9E8]`). `App+0x9E8` is cleared after world/looking-glass construction (`0x30DB8A`). Any other selector hits an assert (line 3045).
 - At `0x30976B` (`ClientApplicationShutdown`): `mov eax,[ecx]; push 1; call [eax]` is **vtable slot 0, the deleting destructor** with delete flag 1. After the slot +0x14 call (leave/exit hook) at `0x30975A`, the pointer is reloaded and the destructor is called only if `App+0xB98` is still non-null; the field is then zeroed.
 - Shutdown then clears `App+0xB80`, calls the `dword_1DFC82C` slot +0x64 with 0, runs `0xBC4620`/`0xBBD570(0xBB8)` against `dword_1DFFF70`, and tears down `[App+0xC64]` (`0x386290`, `0x12C8D60`).
 - Initialize (`0x3063D0`, large) stores `App+0xBDC = (v == 183)` (`0x306441`), and calls `0xBBD110(.., dword_1DFFF70, ..)` near its end.
+
+### Quit-byte literal references
+
+A whole-file search of the pinned image for little-endian VA `0x1E4B0B0`
+found 19 occurrences, all in `.text`. Decoding the candidate references
+identified 14 reads and five byte stores of 1:
+
+- `0x30C123`, after the clear-byte gate and returning call described above.
+- `0xBF1FCD`, in a dispatch case gated by key-state tests and a bit in
+  `[ebx+6]`: a null `[edi]` reaches the store; a non-null value is called
+  instead. The file-image switch maps selector 115 to this case; selector 13
+  maps elsewhere. The preceding `GetAsyncKeyState` calls require the high
+  bit for key `0x12` set and that for key `0x11` clear. Actual key states,
+  selector meaning and runtime execution remain unobserved.
+- `0x12BD0BB`, selected by dispatcher `0x12BD080` for indices 0, 1, 2, 5
+  and 6. The comparison at `0x12BD099` gates a diagnostic call, not the
+  store; the selected path calls `Sleep(30000)` afterwards.
+- `0x12E1702` and `0x12E1730`, unconditional stores at their respective
+  entries. The former also stores `ecx`, or 1 when `ecx` is zero, to the
+  separate DWORD at VA `0x1E4B0B4`.
+
+For the entries at `0x12E1700` and `0x12E1730`, whole-file searches found no
+raw-offset, VA or RVA pointer literals, and a raw-relative `E8`/`E9` scan
+found no direct near references. Neither entry appears in the PE export table.
+This does not rule out computed references, indirect dispatch or relative
+tables; no runtime use or common owner is established.
+
+The literal scan does not cover aliases, computed addresses or indirect
+writes. Static dispatch and instruction decoding do not establish that any
+of these paths execute or that preceding calls return.
 
 ## Proven App fields
 `+0xC` byte first-frame flag; `+0x10/+0x14` copied shared-state words; `+0x9E8` pending-mode node; `+0xA28` shared state ptr; `+0xA2C/+0xA30` timeout start/limit; `+0xA88` frame-timer object; `+0xB48` u64 step ticks; `+0xB70/+0xB74` floats; `+0xB78` byte one-shot; `+0xB80` mode selector; `+0xB98` current mode object; `+0xC64` load-state object. Types and roles come from access patterns only.
@@ -38,7 +72,25 @@ Static, read-only IDA analysis of `FirefallClient.exe`. Constants: `src\Startup\
 
 ### Observed
 - `dword_1E60EA4` is a copy cell of the oEngineSystem instance slot (existing MatrixConnection.md notes). The vtable at file offset `0x187682C` has slot 8 (+0x20) = VA `0x1256590` = raw `0xE55990`, so the RunLoop engine-step call at `0x3099CD..0x3099DE` (arg = int ms delta) lands in `0xE55990` (`__thiscall(this, ms)`; vtable word checked in Startup checks).
-- `0xE55990` per call: returns 1 immediately if `[this+0x12C]` is set; accumulates `ms` into the u64 at `+0x18`, increments frame counter `+0x20`, derives float `+0x24` (seconds, from `u64/50e9` times a float constant), splits ms into `+0x0C` (sec) / `+0x10` (ms remainder). If byte `+0xBC` == 0 it runs a message pump: `while (PeekMessageW(msg,0,0,0,0) && ...)` using imports `PeekMessageW` (`dword_1AC4BA4`), `GetMessageW` (`dword_1AC4BA0`), `TranslateMessage` (`dword_1AC4C38`), `DispatchMessageW` (`dword_1AC4B9C`); when GetMessageW returns 0 (WM_QUIT) it calls `dword_1E69348` vtable +0xD4 and breaks out. Then calls render-system object (`dword_1DFE970` +0x3C getter) virtuals +0x20 and +0x160, `dword_1E6A4F0` slot +8, `dword_1E69348` slot +0xF8, an optional callback at `this+0x100(ms)`, `0xE4FE10(&unk_1E6A450)`, render virtuals +0xE8(-1), +0x14C when +0x134 returns 0, per-index +0x94 loop when byte `+0xD9`, then `0xE55C80(this)`, `0xE55750(this+0x28, +0x30, +0x2C)` and an import `dword_1DF975C()` when byte `+0xDA`. Returns 0.
+- `0xE55990` per call: returns 1 immediately if `[this+0x12C]` is set; accumulates `ms` into the u64 at `+0x18`, increments frame counter `+0x20`, derives float `+0x24` (seconds, from `u64/50e9` times a float constant), splits ms into `+0x0C` (sec) / `+0x10` (ms remainder). If byte `+0xBC` == 0 it runs a message pump: `while (PeekMessageW(msg,0,0,0,0) && ...)` using imports `PeekMessageW` (`dword_1AC4BA4`), `GetMessageW` (`dword_1AC4BA0`), `TranslateMessage` (`dword_1AC4C38`), `DispatchMessageW` (`dword_1AC4B9C`). When GetMessageW returns zero it calls `dword_1E69348` vtable +0xD4; as corrected below, it does not immediately break. Then calls render-system object (`dword_1DFE970` +0x3C getter) virtuals +0x20 and +0x160, `dword_1E6A4F0` slot +8, `dword_1E69348` slot +0xF8, an optional callback at `this+0x100(ms)`, `0xE4FE10(&unk_1E6A450)`, render virtuals +0xE8(-1), +0x14C when +0x134 returns 0, per-index +0x94 loop when byte `+0xD9`, then `0xE55C80(this)`, `0xE55750(this+0x28, +0x30, +0x2C)` and an import `dword_1DF975C()` when byte `+0xDA`. Returns 0.
+- Correction: `0xE55A90–0xE55B0F` tests only whether GetMessageW's return is zero. On zero, after slot `+0xD4` and conditional cleanup return, control falls through to TranslateMessage and DispatchMessageW and loops back to PeekMessageW. A nonzero value, including `-1`, takes that same translation/dispatch path without the slot call. A zero PeekMessageW result exits the pump at `0xE55A80`. IDA and pinned bytes establish this instruction flow, not live API results, callback effects or application-exit behavior.
+- The indexed slot `+0x94` loop at `0xE55BC5–0xE55BF1` is skipped if
+  `this+0xD9` is zero or signed `this+0xC0` is initially nonpositive. If
+  the bound remains a positive N and calls return, indices 0 through N-1
+  are passed. The bound is re-read after each call, so the static loop does
+  not establish a fixed iteration count or the live indirect target.
+- The `+0x100` callback is skipped when null; otherwise its return value is
+  not tested before the shared call to `0xE4FE10` (`0xE55B5C–0xE55B73`).
+  This continuation assumes a normal callback return and does not exclude
+  side effects on later work.
+- In `0xE4FE10`, a zero receiver byte `+0` returns immediately. Otherwise,
+  a nonzero byte `+0x18`, or an unsigned index `+0x10` at least the
+  arithmetic-shifted `(end-begin)/4`, selects mask `0xFF`; the other path
+  takes the indexed entry's DWORD `+0x14` as the mask. For each indexed
+  entry, a nonzero intersection with its DWORD `+0x14` invokes its slot
+  `+8`; the return is not tested, and the loop recomputes its range after
+  each iteration (`0xE4FE13–0xE4FE6C`). Entry validity, mutations, mask
+  semantics, indirect targets and runtime calls remain unknown.
 - So the message pump and render-side per-frame calls are in this slot, not inline in RunLoop. No `Sleep`/`timeBeginPeriod` call was seen in `0xE55990` itself (scope: that function body only, not its callees).
 - `0x3289D0`: gated by `byte_1E4677A`; handles `dword_1E68204` (1 -> call imported function pointer `dword_1AC5054`, which resolves to `twitchsdk_32_release.dll`; 2 -> lookup + `dword_1E69348` +0x98 call, clear), then switches on `dword_1E6819C-1` (cases 0..3, jump table VA `0x729CF4`). Decompile fails (alignment-stack prologue `53 8B DC 83 EC 08 83 E4 F0`). Also called from bootstrap shutdown when the gate byte is set.
 - `0x30E1D0`: periodic status/log text builder (float compares at `dword_1E7354C+44` / `dword_1E734E4+44`, throttle fields App+0xBD4..0xBE0, `dword_1E60EA4`, `0x2FCC90`, `0xE546A0`).
@@ -144,6 +196,12 @@ downloader `0x386D90` to `0x3865C0`.
 - `0x1319520(this=dword_1DFFF5C, out vector, name)` reads the ordinary list (this+8): converts `/` to `\`, a leading `!` marks the name as already absolute (stripped, returned as-is); otherwise it joins each root with `name`, converts UTF-8 to UTF-16 (code page 65001), calls an inferred GetFileAttributesW and keeps entries that are directories (attr 0x10). Guarded by the lock at this+24. Callers: `0xEE5030`, `0xEE5790` and `0xF07FD6` (with "engine/autodetect" at 0xF07FD0; that site is a data-loading routine with 36-byte records, not a file-open routine).
 - `0x12B78F0` (the `.include?` gate): converts the UTF-8 name to UTF-16 (code page 65001) and calls the `_wstat64i32` import at IAT VA `0x1AC4714`. At raw `0x12B793C`, the gate returns true only when that call returns zero and the tested dword has bit `0x4000` clear; any nonzero result or set bit returns false. Microsoft documents `_wstat64i32` as returning `0` when status is obtained and `-1` on error, including `ENOENT` ([CRT return values](https://learn.microsoft.com/en-us/cpp/c-runtime-library/reference/stat-functions?view=msvc-170)). Thus a stat failure, including not-found at check time, takes the false-gate skip-success path in `0x12DD300`; a zero result with bit `0x4000` set does too. This is not a reliable existence test: the bit's meaning is unresolved, and when the gate is true the later loader can still fail to open the path.
 - `0xE54BF0` (oEngineSystem vtable slot 0, no direct xrefs because it is virtual) is the engine start routine: it logs "Operating System", "Total usable system memory", "Memory constrained mode", "Cinematic mode", "--- Initialization ---", "Initializing Main Window", populates display and window-related fields at this+312..340, requires a windowing callback ("Required windowing callback not set"), then "--- Finished Initialization (%.2f seconds) ---". Static import and dataflow checks distinguish a display-settings-or-metrics triplet at `this+0x14C..0x154` (copied to `+0x138..0x140`) from global-option-derived values at `+0x144/+0x148` passed to window helper `0xE546F0`. Display enumeration selects the settings call; a separate nonzero `this+0xC0` check gates the window-helper path. No exclusion between those paths is established; the field's meaning and runtime values remain unknown.
+- At raw `0xE55043–0xE550D5`, zero `this+0xC0` skips six checks and the
+  window-helper call, continuing at `0xE53AC0` rather than returning there.
+  With nonzero `+0xC0`, any zero field among `+0xF0/+0xF4/+0xF8/+0xFC/
+  +0x104/+0x108` calls virtual slot `+0x1C`, then returns AL=0 if it returns.
+  Otherwise a zero AL from `0xE546F0` selects the same return; nonzero AL
+  continues to `0xE53AC0`. Indirect effects and actual field values are unknown.
 
 **Interpreted**: the dispatcher skips on any `_wstat64i32` error, including not-found at check time, but the additional bit gate and later open mean this is not a reliable existence guarantee. The meaning of bit `0x4000` remains unresolved.
 

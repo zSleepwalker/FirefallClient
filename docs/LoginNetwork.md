@@ -42,7 +42,32 @@ Primary localization lookup `0x6A6B00` searches records at VA `0x1E55E48`,
 count VA `0x1E55E4C`, stride `0x1C`, using the unsigned key at record `+0x18`.
 Optional remapping uses pointer/count VAs `0x1E55DD8/0x1E55DDC` only when the
 flag low byte is zero; each 8-byte record contains the original ID at `+4`
-and replacement ID at `+0`. No match preserves the original ID.
+and replacement ID at `+0`.
+In wrapper `0x3909C0`, the flag comes from caller-object byte `+0x13`
+(`0x3909C9–0x3909E8`). The helper's nonzero branch bypasses remapping but
+still calls the primary lookup with the original ID; the zero branch
+substitutes the candidate's `+0` only after its bounded search accepts it
+(`0x6A8BEE–0x6A8C23`). Specifically, the returned pointer must differ from
+the computed end and the input ID must be unsigned-greater-than-or-equal to
+the candidate's `+4`. The search at `0x6A9FC0` acts as a lower-bound search;
+only if keys are ascending does that gate imply equality and preserve the
+original ID for a missing key. Ordering, the flag's semantic meaning and
+runtime values remain unknown.
+When the flag is zero and remap count is zero, the computed base and end
+are equal. Search `0x6A9FC0` returns the base without examining a row, and
+the caller passes the original ID to `0x6A6B00`
+(`0x6A8BF3–0x6A8C23`, `0x6A9FC9–0x6A9FD0`, `0x6AA005–0x6AA00A`).
+This empty-table case does not depend on key ordering.
+
+At raw `0x390F20`, the result of `0x3914F0` gates the call to wrapper
+`0x3909C0`: nonzero is forwarded to the wrapper, while zero instead calls
+`0x3915F0` with the destination and returns that destination. The latter
+passes immediate VA `0x1B3FDB9` to `0x2ED250` (raw `0x3915F6–0x391605`);
+the file byte at that VA is zero. Within `0x3914F0`, a null `0x391680`
+result or null first pointer produces zero; otherwise the returned value is
+the pointed object's `+4` field (`0x39155B–0x391571`, `0x3915D0`).
+Other causes of zero and the helper's effects remain unresolved; this is
+static control flow, not an observed lookup.
 
 Manager `+4` supplies the selector at raw `0x3909D9`. The table at VA
 `0x1DE0868` maps selectors `0..5` to `en/ko/de/fr/zh/ru`, respectively, and
@@ -57,6 +82,26 @@ mapper at `0x10DB480` maps unknown strings to English before validation, while
 invalid numeric selectors leave state unchanged. `Config.ForceLanguage` is
 read at raw `0x307153`; its presence selects the string setter, otherwise the
 numeric config value is used only when `<=5`.
+
+Another consumer, raw `0x669090`, iterates `0x2C`-byte candidate records and
+compares each candidate's primary-row `+0x10` text with the string at its
+input object's `+0`. A missing row uses an empty string; only bytewise
+equality reaches the candidate's `+0x24` gate helper `0x777400`
+(`0x6690D1–0x66919C`). A text mismatch advances to the next candidate,
+but a matching candidate whose helper returns zero immediately returns
+`AL=0` instead of trying later candidates (`0x669162–0x66919C`). If that
+helper returns nonzero, a separate `0x6A6B00`
+lookup uses the other input's `+8` ID, and a found row's `+0x10` text is
+copied through the destination at input `+4` (`0x66919E–0x6691FF`); empty
+or null text instead takes the helper path at `0x669200`. Both accesses use
+the field mapped to English above, with no selector-dependent offset in
+this body. Purpose, row ordering, extractor output validity, gate semantics,
+and runtime display remain unestablished.
+Within `0x777400`, after an earlier call, `0x327890` receives a pointer to
+the saved candidate `+0x24` value. A null result, or a zero DWORD at that
+result, takes the `AL=0` return (`0x777414–0x777431`,
+`0x777779–0x777781`). This identifies two local false paths, not all
+possible false causes or the effects of the earlier call.
 
 The active sample identity was rechecked after a prior hash transcription
 error; its SHA-256 is
@@ -75,8 +120,50 @@ The reset is reached indirectly through table raw `0x186097C`, slot `+8`
 raw `0x1312065` calls that slot. Success callback `0x32C070` later rebinds the
 triples. Exception and concurrent-reader behavior remain unestablished.
 Helper `0x6AA040` assumes primary rows sorted by unsigned key `+0x18` with
-stride `0x1C`; it neither sorts nor validates them. Row construction and the
-ordering contract remain unresolved.
+stride `0x1C`; it performs a lower-bound search and neither sorts nor validates
+them. Equality at `0x6AA082–0x6AA097` keeps the lower half rather than
+returning the midpoint. For a valid range sorted in nondecreasing unsigned
+order, this selects the first duplicate when a key repeats; runtime ordering
+and duplicate contents are unknown. The caller rejects the end pointer and otherwise accepts only when its
+unsigned requested key is at least the candidate key; with sorted rows that
+means equality. Binding at `0x32C457–0x32C481` obtains the rows and count via
+metadata key `0x97DFAFF9` and helper `0x1310670`, which looks up a holder and
+returns its payload pointer and count, not a row ordering check. The ordering
+contract remains unresolved.
+
+For table hash `0x97DFAFF9`, the pinned compiled catalog entry at VA
+`0x1DDDC5C` (raw `0x19DC05C`) specifies stride `0x1C`, seven field
+descriptors, and a type-3 field at `+0x18`. The table-matching path calls
+row mapper `0x1311BD0` at `0x1310E9E`. Its identical-layout path retains
+source row storage; the conversion path uses the same row index for source
+and destination (`0x1311E1B–0x1311E26`). This entry's optional table
+postprocessor pointer at `+0x20` is zero. No row-key sort or monotonicity
+check was identified in this bounded path; converted field values, loaded
+row contents, and any ordering imposed by an upstream producer remain
+unverified.
+
+The upstream decoded-block parser compares a table offset against the prior
+offset at `0x1310D4E–0x1310D51`; a lower offset calls a helper before control
+continues if that call returns. This compares table offsets, not row keys at
+`+0x18`, and does not establish a sorted localization table.
+
+On the successful decoded-block load path, `0x131046F` parses using the
+loader object and `0x13104B7–0x13104BB` invokes its slot `+4`. The documented
+localization object's initial table selects `0x32C070`; the mapper inserts
+result holders by table hash into that same object's tree at `+0x34`
+(`0x1311CA1–0x1311CC6`), which `0x1310670` searches. Thus, conditional on
+the initial callback table and a matching holder, that callback publishes the
+mapper's rows/count to the globals consumed by `0x6A6B00`. An alternate
+setter at `0x740450` also writes the primary triple. Its body copies its
+three stack arguments directly to those globals and returns without sorting
+or inspecting rows (`0x740453–0x74046C`). A byte-pattern scan for `E8/E9`
+relative targets within `.text` found no candidate targeting the setter,
+and a whole-file search found no literal for its PE VA `0xB41050`. These
+bounded searches do not exclude indirect or computed callers; its inputs,
+callers and actual runtime use remain unresolved. The catalog entry's row initializer at
+`0x7403F0` zeros fields through `+0x14`, not the key at `+0x18`; its
+postprocessor and teardown slots are zero. None of this establishes runtime
+contents or key ordering.
 
 ## Observed
 - `0x304F30` (thiscall, this=App) is the `firefall://` URI handler. Prefix cached from string `firefall://`. Non-matching URIs go to `0x306050` (looking-glass queue). Matching paths tested in order: `matches/`, `replays/`, `adventure/`, `devspectate/`, `devjoingame/`, `operator/` (remainder validated by `0x2FCD00`; empty -> log `URI missing operator host`; else stored at App+0x2900). Unmatched -> `0x3054F9`. Query `?k=v&k=v` parsed into a map first.
@@ -111,6 +198,45 @@ ordering contract remain unresolved.
 ## Observed
 - Strings in the earlier `asc_*` IDA labels were junk; decoding at VA-0x401400 gives: `clientapi_host` (0x1B520A8; host key looked up via `0x322CB0(App, this, key)`), `Keep-Alive`/`Connection`, `application/json`, `ver`, `%s/api/v1/oracle/ticket`, `Unable to resolve oracle URL %s`, `Oracle URL [%s] not configured for HTTPS (request must be secure)`, `Oracle auth not available (was cleared?)`, `Accept-Language`, `OS-Language`, `?`, `build`, `matrix`, `squad`, `platoon`, `group`, `Querying Oracle at '%s' with character 0x%016llx`.
 - `0x494E30` requires state 2 and in-flight flag this+0x1C clear. Needs App+0xA28 (2600) object with a flag at +52 set (else text `Oracle auth not available` into this+16 and state=1). Resolves the oracle host from config key `clientapi_host`, formats `%s/api/v1/oracle/ticket` (a request object of 0x78 bytes from `0x3233B0`; URL accepted by `0xBCE800`, HTTPS required: on failure state=1 with an error text at this+16). It then sets method type 2 (POST), copies this+0xB98 auth blob (`0x498680` from this+2968), adds `Connection: Keep-Alive` style header and `application/json` content-type, a timeout from this+0x18 when >0, writes a JSON body beginning with `ver`, (snprintf at `dword_1AC4870` into a 127-byte buffer) then fields through `0x49B050` (character id/`build`, session text this+2976 when non-empty, and chat `squad`/`platoon`/`group` when a current chat exists), adds Accept-Language/OS-Language headers, then submits via `0x49AEF0`; success sets this+0x1C=1. No Matrix UDP host/port is chosen here: they come from the oracle response (`matrix_url`/`ticket`, `0x4956C0`).
+- The suffix is formatted onto the resolved host text **before** URL parsing
+  (`0x494EFB–0x494F06`, `0x494FEC–0x495005`). The parser separates the
+  path at its first slash, then splits that path at `?`
+  (`0xBCE8AB–0xBCE8C0`, `0xBCE95C–0xBCE983`); the request-path helper
+  combines nonempty query text using `%s?%s` (`0xBCE150–0xBCE19C`). Thus,
+  for example, a hypothetical host value `https://example.test/base?token=a`
+  places the appended `/api/v1/oracle/ticket` after the `?`, in the query
+  rather than the parsed path. Actual configuration, network submission,
+  and final wire encoding remain unobserved.
+- The optional chat member is written only if the current object exists,
+  its `+0x118` is nonzero, its `+0x10C..+0x110` 104-byte record range has
+  more than one entry, and the collected vector is nonempty
+  (`0x495271–0x4952CB`, `0x48C2B0–0x48C2DE`). Type 1 selects `squad`,
+  type 3 selects `platoon`, and other types select `group`
+  (`0x4952CD–0x495306`). Collector `0x6E5360` takes each record's first
+  two DWORDs; when a pair matches object `+0x120/+0x124` and the vector is
+  nonempty, it appends the previous first pair and replaces that first pair
+  with the match (`0x6E53D1–0x6E543A`, `0x34F750`). The JSON writer emits
+  the pairs as unsigned decimal 64-bit numbers in an array, with comma-space
+  separators (`0x49A27E–0x49A314`, `0x49A351–0x49A35F`).
+  One conditional update to this same current-chat collection starts at
+  `0x4CF804–0x4CF828`. On the branch where descriptor `+0x40` is empty,
+  the pairs at `+0x28/+0x58` match, and `+0x58` matches chat `+0x120/+0x124`,
+  `0x6E6A10` traverses 16-byte entries
+  from descriptor `+0x48` and places their first two DWORDs into newly
+  constructed records (`0x6E7178–0x6E731E`). Entry byte `+0x0C == 0x11`
+  also selects its pair for chat `+0x120/+0x124`; the new collection is
+  swapped into chat `+0x10C..+0x114` (`0x6E725D–0x6E7271`,
+  `0x6E75BA–0x6E75EA`). Intervening updates can change these values.
+  Multiple entries with byte `0x11` overwrite that pair in iteration order,
+  so the last selects it; if none match, this loop leaves the prior pair
+  unchanged (`0x6E725D–0x6E7271`, `0x6E731E`). If the replacement vector
+  is empty, the subsequent `0x6F4D40` path clears chat `+0x118` and
+  `+0x120/+0x124`, dispatches event 263, and conditionally dispatches
+  event 224 when chat byte `+0x1C8` was set
+  (`0x6E75EE–0x6E75FE`, `0x6F4DCD–0x6F4E70`).
+  The descriptor's conditional secondary selector `0xA9` parser is documented
+  in `MatrixSecondaryGameProtocol.md`; live routing, field semantics, actual
+  request values, and server acceptance are unknown.
 - `ClientApi_PumpRequestWorker` (`0xBC2B30`) registers `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) with `WinHttpSetStatusCallback(session, callback, 0xFFFFFFFF, 0)` at `0xBC31E9`. The original sample's IAT slot `0x1AC4D0C` resolves to `WINHTTP.dll!WinHttpSetStatusCallback`. It then passes the 0x1C-byte worker context as `dwContext` to `WinHttpSendRequest` at `0xBC31F8/0xBC3213`; IAT slot `0x1AC4D10` resolves to `WINHTTP.dll!WinHttpSendRequest`.
 - `ClientApi_WinHttpStatusCallback` (`0xBC26E0`) asserts the callback handle matches the handle stored in its context. Status `0x800` (`WINHTTP_CALLBACK_STATUS_HANDLE_CLOSING`) sets response kind at `[context+0x18]+8` to 3 only if it was unset, clears the context handle, and conditionally releases/clears context `+0x18` when context byte `+0x11` is set. Other statuses are dispatched only while context `+0x14` is zero. A nonzero dispatcher result is stored there if still empty, sets that response kind to 4 only if unset, and closes the WinHTTP handle via `WinHttpCloseHandle`. Remaining status handling and response-kind meanings are still incomplete.
 - `ClientApi_DispatchWinHttpStatus` (`0xBC1DA0`) handles `WRITE_COMPLETE` (`0x100000`) by advancing its upload count and request progress, then calling `WinHttpReceiveResponse` once the upload is complete. `HEADERS_AVAILABLE` (`0x20000`) queries the numeric HTTP status and raw headers, inserts parsed header pairs into response `+0x10`, then calls `WinHttpQueryDataAvailable`. `DATA_AVAILABLE` (`0x40000`) reserves response-body capacity and starts `WinHttpReadData`; `READ_COMPLETE` (`0x80000`) appends received bytes to response text `+0x1C` and queries for more data, or marks observed response kind 1 and terminates on zero bytes. `REQUEST_ERROR` (`0x200000`) is an eight-byte async result; `SECURE_FAILURE` (`0x10000`) reports the security flags, and `REDIRECT` (`0x4000`) has a separate path. These status values are modeled as callback notifications, not a complete response-kind enum.
@@ -142,15 +268,129 @@ ordering contract remain unresolved.
 # Round 16: oracle parser internals, header-builder callers, sock:// consumer
 
 ## Observed
-- `0x4956C0` is chunked (IDA decompile fails; disasm of the first chunk was followed via call targets, jumps into other chunks were not all followed). Calls: JSON accessors for `matrix_url`/`ticket`/`datacenter`/`operator_override`/`session_id`/`hostname`; for the ticket text it builds a stream object (vtable VA 0x1C80CC4) and calls `0x12CEB00` (decompiled): a standard-alphabet **Base64 decoder** (A-Z a-z 0-9 + /, `=` padding) that writes 3-byte groups through stream vtable+0x18. It then checks the decoded buffer: length > 2 and bytes `'R'`(0x52) `'5'`(0x35) at 0x4959CE; on mismatch the `Invalid decrypted oracle login ticket` / `Decode: invalid oracle login ticket` paths are used. After the prefix check it stores two strings into App+0xA34 and a second App field (matrix_url / hostname-derived, exact roles not proven), then calls `0x495F20 MatrixConnection_OpenTransport(...)` (4 args) at 0x495A43; success logs `Matrix connection initiated to %s (%s)`, failure `Could not initiate Matrix connection ...`. Cleanup path sets this+0x0C = 1 (state 1) and clears this+0x820 (`0xFD2C90` release).
+- `0x4956C0` is chunked (IDA decompile fails; disasm of the first chunk was followed via call targets, jumps into other chunks were not all followed). Calls: JSON accessors for `matrix_url`/`ticket`/`datacenter`/`operator_override`/`session_id`/`hostname`; for the ticket text it builds a stream object (vtable VA 0x1C80CC4) and calls `0x12CEB00` (decompiled): a standard-alphabet **Base64 decoder** (A-Z a-z 0-9 + /, `=` padding) that writes 3-byte groups through stream vtable+0x18. It then checks the decoded buffer: length > 2 and bytes `'R'`(0x52) `'5'`(0x35) at 0x4959CE; on mismatch the `Invalid decrypted oracle login ticket` / `Decode: invalid oracle login ticket` paths are used. After the prefix check it stores two strings into App+0xA34 and a second App field; the first is traced more specifically below. It then calls `0x495F20 MatrixConnection_OpenTransport(...)` (4 args) at 0x495A43; success logs `Matrix connection initiated to %s (%s)`, failure `Could not initiate Matrix connection ...`. Cleanup path sets this+0x0C = 1 (state 1) and clears this+0x820 (`0xFD2C90` release).
+- On the inspected success-response path, the `datacenter` lookup at
+  `0x49584E–0x495860` conditionally reads and copies a token into the local
+  holder at `[ebp-0x5AC]`, retaining it in ESI; the holder and ESI begin at
+  zero (`0x495750–0x495752`, `0x495862–0x49588B`). After the decoded ticket
+  passes the length and `R5` checks, `0x4959E1–0x4959F5` passes that value
+  (or the fallback text pointer if null) to the assignment helper for
+  App `+0xA34`, before transport setup. This identifies the first of the
+  previously uncertain stores as `datacenter`. The same global pointer slot
+  is read at `0x6E63FA–0x6E6413`; a subsequent loop compares that text
+  byte-for-byte against enabled entries, treating a nonempty mismatch as
+  false (`0x6E6555–0x6E65D8`). Another same-slot read is formatted as
+  `datacenter = %s\n` (`0x48C532–0x48C57F`). The pointer could change
+  between events; complete downstream meaning, actual values and acceptance
+  of a missing field by the full flow remain unknown.
+- The same parser conditionally reads `hostname` into `[ebp-0x598]`
+  (`0x4958FC–0x495932`) and passes that holder alongside the `matrix_url`
+  holder to `0x495F20` after the ticket checks (`0x495A33–0x495A43`).
+  Setup parses and validates the `matrix_url` argument first
+  (`0x495F95–0x495FDA`). It selects the hostname holder for connection
+  `+0x838` if nonempty, otherwise the `matrix_url` holder
+  (`0x496017–0x49604E`); the latter is also retained at `+0x834`.
+  Setup copies the parsed family flags, present address bytes and port into
+  the endpoint passed by value to `0xBD0960` (`0x49613D–0x4961AD`);
+  selecting the hostname holder does not replace that endpoint on this path.
+  Actual values, resolution and connection success remain unknown.
+- One later consumer of `+0x838` is `0x48FE50`: it copies the text,
+  truncates at the last colon only if that colon is not first, calls transformation helper
+  `0xBBE780`, and consults a key lookup against the receiver's optional
+  map at `+0x8C0` (`0x48FE84–0x48FF2A`, `0x48FC86–0x48FD1A`).
+  The caller supplies the lookup key separately from the hostname. A
+  nonzero WORD result produces `%s:%u` from transformed text and that
+  value; zero, whether from an absent map, missing key or stored zero,
+  selects shared-text slot PE VA `0x1E66BEC` (`0x48FF32–0x48FFBA`).
+  The file-image rewrite table maps `.r5internal.com`, `.r5external.com`
+  and `.r5test.com` to their corresponding `.net` suffixes; its fourth
+  key is `localhost` with an initially null replacement (table raw
+  `0x19FDE84`). On the helper's first call, that replacement is set from
+  the network object's `+0x28` text or an empty string. Matching uses
+  case-sensitive `strstr`; a first match is replaced only if followed by
+  the end of the string or a colon, with no preceding-boundary check
+  (`0xBBE784–0xBBE854`). Runtime table and text values may differ.
+  Script-facing caller `0xA20611–0xA206B0` obtains its receiver through
+  `0x494BF0`. On the documented mode-1 selection this can be the
+  Login connection, provided the selected pointer has not changed. The
+  effective result, other modes' object identities, and any network use of
+  the derived string remain unknown.
+- A separate conditional path loads the same global App pointer slot and
+  copies `+0xA34` to a local text holder (`0x6E91B3–0x6E91C5`,
+  `0x6E92B9–0x6E92DC`). It passes that holder to record constructor
+  `0x811E00`, which retains it at record `+0x1C`
+  (`0x6E9351–0x6E9399`, `0x811E3C–0x811E5F`). The record-copy helper
+  retains that member as well (`0x6E487E–0x6E48A1`).
+
+  Serializer `0x709A90` writes the following record members in order,
+  with integer writes in little-endian x86 byte order
+  (`0x709A9E–0x709B66`, `0x709A00–0x709A71`):
+
+  | Record offset | Serialized bytes |
+  | --- | --- |
+  | `+0`, `+4`, `+8`, `+9`, `+0xC` | byte, DWORD, byte, byte, DWORD |
+  | `+0x10`, `+0x18` | eight bytes, DWORD |
+  | `+0x1C` | text and terminating NUL, no local length prefix |
+  | `+0x20` | DWORD |
+  | `+0x28` | presence byte; if set, eight bytes at `+0x30`, DWORD at `+0x38`, bytes at `+0x3C` and `+0x3D` |
+  | `+0x40`, `+0x41`, `+0x44`, `+0x48` | byte, byte, DWORD, WORD |
+
+  The serializer copies the stored text length plus one using `0x159D8F4`;
+  it does not separately check that the final byte is NUL. For a valid
+  terminated text of length N, nominal output is `37 + N` bytes, or
+  `51 + N` with the optional member. The writer is called from `0x6FD4F9`,
+  and that path subsequently passes type 5 to `0x6E4AE0` at `0x6FD590–0x6FD5A8`.
+  This is not proof of actual transmission, server acceptance, or the
+  semantic meaning of the other record fields.
+
+  On the conditional `0x6E4AE0` route, constructor `0x532D80` creates a
+  secondary `0x91` descriptor with type byte 5 and a present blob
+  (`0x6E4BB7–0x6E4BE4`, `0x4D9580–0x4D95BD`,
+  `0x532DB8–0x532E4F`). If construction and subsequent writes succeed,
+  `0x707870` writes the following application buffer
+  (`0x7078E1–0x7078F9`, `0x5BE040–0x5BE0E0`):
+
+  | Order | Bytes |
+  | --- | --- |
+  | 1 | Eight-byte descriptor key; compact selector `0x91` |
+  | 2 | Descriptor `+0x28` text, stored length plus one; byte `+0x2C` |
+  | 3 | Pair-presence byte, optionally eight bytes from `+0x38` |
+  | 4 | Nested-text presence byte, zero on this construction path |
+  | 5 | Type byte `05`; blob-presence byte `01` |
+  | 6 | Little-endian WORD blob length and the serialized record |
+
+  The blob writer checks one length call against 65535, then calls the
+  length slot again for the WORD and copy (`0x12EDFA1–0x12EDFD8`); stable
+  length and valid storage are assumptions. For inner text length S and
+  outer text length T, normally terminated text, pair presence P (0 or 1)
+  and successful writes, nominal size is `54 + S + T + 8P`, plus 14 when
+  the inner optional member is present. The inspected path conditionally
+  submits on channel 2 (`0x705A94–0x705A9E`); it does not establish actual
+  delivery, server acceptance, or equivalence with the separate secondary
+  fan-out header.
+
+  On this construction path the outer text pointer comes from the shared-text
+  slot at PE VA `0x1E66BEC`, passed by address and retained at descriptor
+  `+0x28` (`0x6E4BDF–0x6E4BE4`, `0x532DD3–0x532DF3`), not from the inner
+  record's App `+0xA34` text. Its runtime value and indirect writers are
+  unknown; the zero-initialized image does not establish an empty value at
+  submission. Construction also requires the `0x49DDD0` result and its
+  `+0x4D20` member and a valid `0x6E94E0` result; a selected observer is
+  required before the later submission helper is called
+  (`0x6E4B23–0x6E4BB1`, `0x6E4C0A–0x6E4C2E`).
+  One teardown routine releases a non-null shared reference and clears this
+  slot (`0x16C15F0–0x16C166B`); a different routine reads it into another
+  global (`0x2E88C0–0x2E88E7`). A whole-file scan for the exact encoded VA
+  found 127 occurrences, but address escapes and computed aliases mean it
+  cannot exclude indirect initialization or establish the runtime value.
 - `0x636550` is a thin wrapper around the ClientApi header builder `0x635E90`; callers: `0x3813A0` (replay-related), `0x388BD0` (hotfix downloader), `0x48E8B0`, `MatrixConnection_QueueOracleTicket` (0x495327), `0x4A4A70`, `0x4A4D50`, `Login_QueueLoginRequest` (0x63B65C), `Login_QueueCharacterRefreshRequest` (0x63EDC5), `0x7E3510`. Another wrapper at 0x3E05B0 has no code callers.
-- `0x381A10` is a replay/chunk source constructor (this+0 text, +4 arg, +8 type, +12 stripped path, +0x18 sub-object `0x380DF0`; log `unk_1B45258`), then runs the classifier `0x3820E0` and `0x3823F0`. Callers: `LookingGlass_CreateReplayReader` (0x65D7BF), `0x3D60A0`, `0x6AE3E0`, `0x6AF120`. `0x3823F0` switches on type with `cmp eax,4; ja default` (0x382423) and a 5-entry jump table at VA 0x783348 (types 0,1 -> 0x382433, 2 -> 0x38249E, 3 -> 0x382545, 4 -> 0x3825DE).
+- `0x381A10` is a replay/chunk source constructor (this+0 text, +4 arg, +8 type, +12 stripped path, +0x18 sub-object `0x380DF0`; log `unk_1B45258`), then runs the classifier `0x3820E0` and `0x3823F0`. Callers: `LookingGlass_CreateReplayReader` (0x65D7BF), `0x3D60A0`, `0x6AE3E0`, `0x6AF120`. At raw `0x38241F..0x38242C`, `0x3823F0` decrements the type before an unsigned comparison with 4. Its five-entry table at VA `0x783348` / raw `0x382748` maps source types 1 and 2 to `0x382433`, 3 to `0x38249E`, 4 to `0x382545`, and 5 to `0x3825DE`.
 
 ## Interpreted
-- The oracle ticket is Base64 text whose decoded payload starts with `R5`; `Decode`/`decrypted` wording suggests further decryption, but no cipher call was identified in the chunk read. `sock://` (type 5) is therefore not handled by a case in the `0x3823F0` switch (goes to its default); `sock://` is a replay/LookingGlass stream source, consistent with `0x306050` queueing it as a looking-glass request.
+- The oracle ticket is Base64 text whose decoded payload starts with `R5`; `Decode`/`decrypted` wording suggests further decryption, but no cipher call was identified in the chunk read. `sock://` is classified as type 5 and has its own switch arm; its downstream effects remain unverified. It is a replay/LookingGlass stream source, consistent with `0x306050` queueing it as a looking-glass request.
 
 ## Unresolved
-- Cipher/key for the ticket (if any), exact meaning of the two stored strings, the `0x495F20` argument roles and UDP host:port parse, the default-case handler of `0x3823F0` and whether type 5 is consumed elsewhere; the request struct/queue layout (`0x3233B0` 0x78 bytes) was not decoded.
+- Cipher/key for the ticket (if any), exact meaning of the two stored strings, the `0x495F20` argument roles and UDP host:port parse, and downstream type-5 effects; the request struct/queue layout (`0x3233B0` 0x78 bytes) was not decoded.
 
 # Round 17: MatrixConnection_OpenTransport, ClientApi request wrapper, 0x3823F0 default
 
@@ -160,15 +400,44 @@ ordering contract remain unresolved.
 - `0xBC1680`, called by `ClientApi_PumpRequestWorker` at `0xBC338D`, learns and updates the same per-host clock-offset tree. The worker looks up the HTTP response header named `"date"` and passes its value to parser `0xBCB5A0`. That parser uses `sscanf` format `"%3s, %d %3s %d %d:%d:%d %3s"`, compares month abbreviations with `_strnicmp`, and converts the parsed UTC fields with `_mkgmtime64`. The worker subtracts current `_time64()` from the parsed server timestamp and supplies that difference to `0xBC1680`. The updater stores/replaces that offset in seconds under lowercase `host:port`; for default HTTP/HTTPS ports it also creates or updates dot-prefixed suffix keys with the same offset. `0xBC4CB0` returns the value slot for an existing key or inserts a new node; `0xBC7A10` performs ordered-tree insertion and balancing. Tree node key/value fields are at `+0x10/+0x14`. Sample-mapped strings, import slots, and call sites confirm the clock-offset path. `CaptureClientApiServerClockOffsetEntries` and `CaptureClientApiAdjustedTimestamp` model these operations; application policy remains unknown.
 - Builder `0x12E4100` uses the adjusted timestamp from `0xBC1460` as the `tc` field in an inner query string. The PE-mapped VA `0x1C57568` is `ver=%d&tc=%u&nonce=%04x%04x%04x%04x&uid=%s&host=%s&path=%s&hbody=%s&cid=%llu`: version is constant `2`; `tc` receives the adjusted timestamp; four calls to the imported `rand()` supply 16-bit nonce words rendered as four-digit lowercase hex; the named string fields are inserted in `uid`, `host`, `path`, and `hbody` order; and `cid` receives a 64-bit unsigned value from two adjacent object words. The builder computes two optional HMAC-SHA1 values over this same query using distinct object-held keys; each 20-byte digest is rendered as 40 lowercase hex digits. It places these as the first and third fields of a `"Red5 %s %s %s"` wrapper at VA `0x1C576D0`, with the query in the middle. `CaptureClientApiRequestQuery` and `CaptureClientApiRequestSignature` model query formatting and the byte-level signature operation. The native text encoding and semantic roles of some input fields remain unresolved.
 - Auto-login setup `Login_StartAutoLogin` at `0x63DE80` calls `0x12E3960` with a non-empty input string on its accepted branches. `0x12E3960` retains that string in fields at `+0x3C` and `+0x48` and clears `+0x40`; these offsets align with the first HMAC key, `uid`, and optional second HMAC key consumed by `0x12E4100`, although the cross-path object identity is not yet proven. The initializer also hashes two distinct suffixed forms of its input with CryptoAPI SHA-1, imports the second digest's first 16 bytes as a `PLAINTEXTKEYBLOB` AES-128 key (`0x660E`), and sets the first digest as `KP_IV` (parameter 1). The embedded suffix values are not copied into the reconstruction. The downstream encryption operation and the precise lifetime/ownership of this key object remain unresolved.
+- On the initializer's nonempty-input path, if allocation helper `0x12B7FB0`
+  returns zero, `0x12E3AEE–0x12E3B29` sets the replacement pointer to zero,
+  conditionally cleans up the old key, stores zero at `this+0x58`, and calls
+  `0x12EF070` with that pointer as receiver. The helper tests its separate
+  stack argument, then attempts to read `[receiver+4]` at `0x12EF09D`
+  before the file-image `CryptSetKeyParam` call. This is not a clean
+  allocation-failure return; a fault or other runtime outcome is not observed.
+  If the helper and subsequent call return normally, the caller sets
+  `this+0x34` to 1 and stores its third argument at `+0x38`.
 - Cipher helper `0x12E4680` uses the key object at `this+0x58` and delegates blob decryption to `0x12EF0D0`, which calls imported `CryptDecrypt`. The November 4 active-sample trace corrects the former block-size interpretation: after successful reference-counted backing assignment, it optionally realigns data by preserve-resizing to the same logical length. `0x12EF1E0` contains a corresponding `CryptEncrypt` wrapper, but no direct code xrefs to it were found. Call-through dispatch and the application consumer remain unresolved; explicit mode/padding setters were not found in the scoped paths. Exact slBlob fields and provider-default caveats are in `Handoff.md`.
+- Active-sample instructions at `0x12EF22D–0x12EF318` show that the
+  encrypt wrapper first calls the file-image `CryptDuplicateKey` import.
+  If that succeeds, the subsequent `CryptEncrypt` call receives the
+  original receiver field `+4`, while the duplicate is passed to
+  `CryptDestroyKey` afterward. Encryption failure calls output slot `+0x1C`
+  with the prior length and, if cleanup returns, returns false; success
+  calls it with prior length plus the returned length and returns true even
+  if key destruction fails and its diagnostic returns. PE import evidence
+  `ev_b8bc84aa2f47b3d934d4c52bdf772548ade743a5b74a34e55d5a7b9183eff681`
+  identifies these imports, not loaded targets. Runtime effects and wrapper
+  reachability remain unknown.
 - Request timing fields use the imported `timeGetTime` at four observed points: reset (`ClientApiRequest_Reset`, `0xBC1280`) stores the tick at request `+0x68` and tick-minus-one at `+0x6C/+0x70/+0x74`; request tracking (`0xBC43C0`) stores a fresh tick at `+0x6C` after linking the request; `ClientApi_PumpRequestWorker` (`0xBC2B30`) stores a tick at `+0x70` after its WinHTTP-open-request branch; and its response-completion path stores a tick at `+0x74` immediately before callback acquisition/dispatch. These are millisecond tick samples, distinct from the `_time64` seconds timestamp used for the `tc` query field. The meanings of the four marks beyond their observed lifecycle positions remain unproven.
-- `0x3823F0` default (type > 4, incl. type 5 `sock://`): VA 0x78331A jumps to an assertion call `dword_1C15EA0` with line 0x15C (348) then returns - no handler.
+- `0x3823F0` default at raw `0x38271A` calls diagnostic cell `dword_1C15EA0` with line `0x15C`, then reaches the return path if the call returns. It applies when unsigned `(type - 1)` exceeds 4, not to type 5.
+- The type-5 arm at `0x3825DE` calls `0x2FCD00` on the source text; a nonzero AL skips construction and reaches the `+0x1A0` pointer check at `0x382686`. Otherwise it calls `0xBCBF90`, requests `0x18` and `0xE0` bytes, conditionally invokes `0xBE1040` and `0xBDFBC0`, and passes their results or zero to helpers on `this+0x1A4` and `this+0x1A0`, respectively. A null `+0x1A0` skips the later wrapper construction. Allocation outcomes, other helper effects and runtime behavior remain unknown.
+- Those two field-replacement helpers (`0x382CF0` and `0x382C30`) first
+  diagnose a nonnull new pointer equal to the existing field; if the
+  diagnostic returns, they reload the old field and store the new pointer.
+  A nonnull old pointer is then passed in ECX to its virtual slot `+0` via a
+  tail jump with argument 1; a null old pointer returns directly. A null new
+  pointer is still stored and can still cause dispatch on a nonnull old
+  pointer. Diagnostic effects, alias consequences and virtual targets remain
+  unknown.
 
 ## Interpreted
-- `sock://` is not consumed by the replay-source switch; it is rejected by assert there. Handshake first packet is type 17 `MatrixInitialPacket` carrying ticket text, flags, and client identity blobs, sent over UDP (consistent with docs\MatrixConnection.md).
+- Handshake first packet is type 17 `MatrixInitialPacket` carrying ticket text, flags, and client identity blobs, sent over UDP (consistent with docs\MatrixConnection.md).
 
 ## Unresolved
-- Wire layout of the encoded packet (`0x4980A0`), meanings of this+2120/2408 blobs, 1962 constant, request-struct field map and queue storage inside `0xBC2B30`, and where type 5 is consumed outside this switch.
+- Wire layout of the encoded packet (`0x4980A0`), meanings of this+2120/2408 blobs, 1962 constant, request-struct field map and queue storage inside `0xBC2B30`, and downstream effects of the type-5 switch arm.
 
 # Round 18: UDP open, initial-packet emission, existing-code mapping
 
@@ -184,11 +453,15 @@ ordering contract remain unresolved.
 
 ## Observed
 - `0x498A00(packet, writerStream)` (stdcall): local header DWORD = 17 (message id); asserts stream flag a2+4 clear (line 82); ensures stream capacity >= 29 bytes (vtable+16 grow); calls `Wire_WriteCompactPositiveUInt16` (`0x320900`) on the stream, then `MatrixInitialPacket_Encode` (`0x349E60`); calls stream vtable+0 (finalize); returns 1.
+- For message ID 17 the compact encoding is one byte `0x11`. The encoder writes, in order, object fields `+0x28` (byte), `+0x2C` (DWORD), `+0x30` (text bytes plus one), `+0x38` (two DWORDs), `+0x40/+0x44` (DWORDs), `+0x48` (WORD), `+0x4A/+0x4C/+0x4D` (bytes), and `+0x50` (text bytes plus one). A byte at `+0x58` controls a serialized 0/1 marker; if nonzero, two DWORDs from `+0x60` and text at `+0x68` follow. Finally the dynamic-size bytes at `+0x70` are reserved and conditionally copied without a local length prefix (`0x349E60–0x349FBF`, `0x349CE0`). Numeric stores are little-endian. Null text pointers select a one-byte NUL at PE VA `0x1C5EA68`, mapped to raw `0x185D668`; nonnull text's copied last byte and all field semantics remain data-dependent. This is a static serialization shape, not an observed packet or server acceptance.
+- On the inspected Oracle-response path, the `ticket` text is passed to the Base64-style decoder `0x12CEB00`. Success, a nonnull output descriptor with length greater than two, and decoded leading bytes `R5` are required before the output stream is passed to `0x495F20` (`0x495984–0x495A43`). After address validation and successful UDP opening, `0x495F20` copies its reference pair and extra word to a temporary stream, and constructor `0x338250` copies them to packet `+0x70` (`0x496302–0x496391`, `0x338354–0x33837A`). With the constructor-installed vtable, `0x12CB9C0` returns the referenced descriptor's `+0x0C` length, or zero when absent; the writer copies from descriptor `+0x04` only when both pointers are nonnull. The same constructor call passes an empty text reference for packet `+0x30`; the earlier tentative identification of that field as ticket text does not apply to this path. The decoder's append calls are indirect and live packet bytes and server acceptance are unobserved.
+- The Oracle response callback is indirect: connection construction sets a wrapper's owner, target PE VA `0x896060` (raw `0x495460`), and zero adjustment before storing its reference pair at connection `+0xB98/+0xB9C` (`0x48F0A7–0x48F0F4`). Request construction copies that pair to request `+0x50/+0x54` (`0x4950FB–0x49510C`). A worker completion path acquires the wrapper and invokes virtual slot `+4` if nonnull (`0xBC37D8–0xBC37FC`). The file-image slot maps to raw `0x496DF0`, which adds the wrapper adjustment to its owner and jumps via its target; if those values remain unchanged, `0x495460` clears connection `+0x1C` and calls the response parser (`0x4954A0–0x4954A4`). Callback delivery and live indirect targets remain unproved.
+- The inspected incoming descriptor dispatcher `0x33CE40` admits IDs 34–68, so ID 17 takes its default branch (`0x33CE67–0x33CE76`). No paired reader for this outgoing message was identified in the bounded direct-reference search; alternate routes and the server-side contract remain unknown.
 - `0xBD3B20 SubmitApplicationBuffer(channel, stream)` (disasm; decompile fails): asserts this+0x108 and this+0x10C non-zero (lines 0x47E/0x47F); returns early if byte this+0xD95 set; stream vtable+0x0C yields the byte length (0 = return); if length > WORD this+0x104 and channel==3 and length > 0x56C it asserts (line 0x499), logs and promotes channel to 2; channel switch (jump table 0xFD4A3C, channels 0-3, default asserts line 0x4D3).
 - No checksum, signature or cipher instruction appears in these two functions.
 
 ## Interpreted
-- The 'compact positive UInt16' written before the packet body is probably a length/size prefix (not proven which); existing `MatrixInitialPacket.cs` documents `FixedEncodedSize = 30` and no prefix, so the prefix may belong to the stream layer, not the encoder. Possible mismatch; unverified.
+- The compact value written before the packet body is the message identifier `17`, not a demonstrated length prefix. Transport framing remains separate.
 - Framing/ack/reliability: already in docs\MatrixConnection.md (lines ~180-320); nothing contradicting it was seen.
 
 ## Unresolved
@@ -436,14 +709,14 @@ ordering contract remain unresolved.
 ## Interpreted
 - Request byte `+0x60` controls whether the refresh/bypass-cache flag is
   passed to the handle-opening API. Its request-reset default is disabled.
-  This establishes only the flag argument, not effective cache behavior or
-  which callers later enable the byte.
+  The retry path can later set it to 1 (Round 35). This establishes only the
+  flag argument, not effective cache behavior.
 - The null HTTP-version argument delegates version selection to WinHTTP; it
   does not establish an explicit HTTP-version policy in the client.
 
 ## Unresolved
-- Writer provenance for request byte `+0x60` beyond reset has not yet been
-  located. No caller behavior is inferred from this field alone.
+- Other writers and the byte's value at a particular later request-opening
+  call remain unresolved.
 
 # Round 32: ClientApi route-worker timeout
 
@@ -465,6 +738,15 @@ ordering contract remain unresolved.
   overwrites that timestamp on the observed path at `0xBC2C0F`.
   CompanionTools checks the original sample bytes for the active-completion
   gate, 64-bit timeout comparison, constructor seed, and pump-path store.
+- On the pinned sample, IDA and bytes `0xBC2B92–0xBC2C12` show that this
+  store is not unconditional. A zero owner `+0x10`, nonzero worker `+0x1C`,
+  or null `0x12CE400` result bypasses this processing path. For a nonnull
+  result, two DWORDs at `+0x48/+0x4C` are compared against the captured
+  time: zero or a value not later than the snapshot reaches the clock and
+  store, using signed high-word and unsigned low-word comparisons. A later
+  value calls `0x12CE310` and skips the store for that iteration; the
+  `0xBC3285` loop can revisit another candidate in the same pump. Calls,
+  live values and other timestamp writers remain unverified.
 
 ## Interpreted
 - The route loop's timeout arithmetic is unsigned 64-bit, and the threshold
@@ -474,8 +756,7 @@ ordering contract remain unresolved.
   timeout check.
 
 ## Unresolved
-- The pump-path timestamp rewrite is branch-dependent; its precise renewal
-  cadence is not established.
+- Runtime pump cadence and all timestamp writers are not established.
 - The teardown helper's completion-context cleanup behavior is observed, but
   cancellation guarantees for an in-flight WinHTTP operation are not proven.
 
@@ -551,6 +832,9 @@ ordering contract remain unresolved.
   callback `+0xB0` aliases manager `+0xB4`. The constructor clears that
   manager field at `0xBDCF3C`, and `0xBDE327–0xBDE32C` atomically increments
   it after `0xBC43C0` returns nonzero and any intervening diagnostic returns.
+  The separate field test at `0xBDE2FE–0xBDE30B` skips the diagnostic when
+  the field is zero; a nonzero field reaches the same increment if that
+  diagnostic returns.
   The constructor also builds a callback record with the manager pointer,
   target `0xBDDFB0`, and zero adjustment at `0xBDCF9D–0xBDCFAD`. If that
   record is dispatched through `0xBDE9E0`, the target receives the manager;
@@ -589,6 +873,12 @@ wait's outcome, and indirect callers remain unresolved.
   initializes `+0x3D` to 2 as the high byte of word `0x0205` at `+0x3C`,
   while the low byte 5 remains the WinHTTP automatic-redirect limit; reset
   clears `+0x3E` and `+0x60`.
+- The store at `0xBC35AF` precedes handoff of the same request pointer at
+  `0xBC3612`. If that request later reaches the flag construction with
+  `+0x60` still nonzero, `0xBC2CE3–0xBC2CE9` includes `0x100` in its
+  `WinHttpOpenRequest` flags. The default first accepted retry has incremented
+  count 1 below limit 2, assuming those fields are unchanged when compared;
+  intervening writers, queue scheduling and actual reopening are unknown.
 - After the count increments, the worker computes `2^count` seconds using
   `__libm_sse2_powf`, clamps to 120 seconds, adds the result to `_time64()`,
   and stores the absolute 64-bit deadline at request `+0x48/+0x4C`. Conversion
@@ -621,6 +911,14 @@ wait's outcome, and indirect callers remain unresolved.
   deadline is still in the future, `0xBC2BF0` re-enqueues that pointer and
   branches away from this pass's normal request processing. This is not a
   wait or proof of when a subsequent pump executes.
+- A null pop result branches at `0xBC2BC9` to the post-scan path at
+  `0xBC329E`, rather than immediately returning. That path reads worker
+  `+0x1C`; zero reaches the common epilogue, while a nonzero pointer reaches
+  a separate check of its first DWORD (`0xBC32A4–0xBC32B8`). A nonzero
+  DWORD also takes that epilogue; a zero DWORD clears worker `+0x1C` and
+  continues into result processing at `0xBC32BE–0xBC32D6`. The same context
+  field is passed as a request handle on the observed send path. Actual queue,
+  handle transitions and completion timing remain unobserved.
 - The deadline test uses the `_time64` sample taken once at worker entry
   (`0xBC2B72–0xBC2B7F`), not a fresh clock read for each popped request.
   An all-zero deadline bypasses the comparison. Otherwise

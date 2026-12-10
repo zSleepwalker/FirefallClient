@@ -151,6 +151,19 @@ become socket `+0x30/+0x32`, explaining the default values of POKE/KISS's
 previously opaque WORDs. The second tag numerically matches Login's zone-list
 protocol filter; its derivation/checksum meaning is **not** established.
 
+For an accepted channel-3 result, the state-5 drain conditionally invokes
+the owner's slot `+8` with flag zero (`0xBD542B–0xBD5491`). The file-image
+connection slot resolves to `0x4904C0`, which forwards through its `+0x910`
+receiver's slot `+8` (`0x4904FC–0x49052B`). The constructor installs a
+`0x7FD670` object there (`0x48EEC8–0x48EF0A`); its file-image slot resolves
+to `0x7FDC00` (slot raw `0x186C22C`). If the receiver mode byte `+0x18`
+is nonzero, that handler calls `0x7FDC60`, where a nonzero low byte of
+the message key selects keyed dispatch at `0x800420`
+(`0x7FDC09–0x7FDC52`, `0x7FDC6E–0x7FDD59`). EnterZone can enable the
+mode on its corresponding receiver (`0x490F61–0x490FAA`). These are
+conditional file-image bindings, not observed delivery; channel 1 has a
+separate descriptor-dispatch path.
+
 Channel1 decoder `0x33E2E0` builds a bounded read view from the supplied
 buffer, or an optional alternate buffer, reads a compact message code through
 `0x34A020`, then calls descriptor factory `0x33D4B0`. IDA flags a bad stack value in this
@@ -457,9 +470,9 @@ The keyed map is heterogeneous and lookup-key-dependent: the `tfGenericCharacter
 producer traced below proves one concrete entry path, not the type of every
 recipient. This BaseController callback ID `0x79` is a separate dispatch
 namespace from Matrix nested selector `0x79`; it does not establish
-`PrivateDialog` message semantics for a keyed object. The selector-`0x03`
-MandMController code remains conditional, and the `tfGameProtocolHandler`
-findings elsewhere in this document concern a different ReplayReader path.
+`PrivateDialog` message semantics for a keyed object. The MandMController
+code below remains conditional; the `tfGameProtocolHandler` findings elsewhere
+in this document concern a different ReplayReader path.
 
 ### Concrete keyed-registry recipient
 
@@ -516,9 +529,9 @@ callback adapter at receiver `+0x2C`; its primary vtable also has setup slot
 assignment remains withdrawn: the actual BaseController `+0x18` callback is
 `0x4C9B80`, which returns with `ret 4`.
 
-### Conditional selector-`0x03` adapter code, not an NPC runtime binding
+### Conditional byte-`0x04` adapter code, not an NPC runtime binding
 
-`0x4A17C0` also contains selector-`0x03` code that allocates `0xB0` bytes at
+`0x4A17C0` also contains code that allocates `0xB0` bytes at
 `0x4A190F` and constructs a `tfLocalCharacter::MandMController` at
 `0x4C6360`. Its vtable VA is `0x1C64640` (raw `.rdata` `0x1863240`, RTTI
 `.?AVMandMController@tfLocalCharacter@@`); its constructor stores context at
@@ -528,12 +541,22 @@ unadjusted `this` pointer to the receiver's `+0x2C` at `0x4C64A1`. If
 installed, the adapter's vtable slots `+0x14/+0x18` point to
 `0x4C7C50/0x4C82E0`.
 
+The switch at `0x4A17F0–0x4A1805` uses the low byte of its argument's
+`+0x18` field, subtracts 2, and bounds the result at 5. The table at VA
+`0x8A2774` (raw `0x4A1B74`) sends byte `0x04` to `0x4A18EF`, which
+leads to that allocation; byte `0x03` instead targets `0x4A1B43`. This
+corrects the earlier `0x03` label for this local switch. A nonzero
+context `+0x1C` invokes a diagnostic before allocation; if it returns,
+allocation still proceeds. A null allocation skips the constructor and passes
+zero to `0x4DB2A0` (`0x4A18EF–0x4A1942`).
+
 This is conditional code, not evidence that an NPCController receives this
 adapter through the traced registration path. `0x4A17C0` has only the direct
 caller `0x426840`; the keyed state factory at `0xAC9350` creates
-`tfGenericCharacter` for selector `0x02` and takes selector `0x03` to its
-unsupported-ID path. Thus the available path establishes the BaseController
-binding but does not establish an NPCController `+0x2C` writer or runtime
+`tfGenericCharacter` for selector `0x02` and takes its selector `0x03` to
+an unsupported-ID path. The relationship between that factory's selector
+and this switch's byte is not established. The available path establishes
+the BaseController binding but not an NPCController `+0x2C` writer or runtime
 adapter identity.
 
 The separate indirect store at raw `0x4A2F07` is still not a controller
@@ -604,16 +627,550 @@ first two DWORDs at `a3` and the returned pointer, then appends it to the
 queue at `this+0xB4` via `0xBD8B80`. The queue helper copies the three DWORDs;
 no retain/add-reference operation is visible in that insertion. The native
 consumer at `0xBD62F0` drains that same `this+0xB4` queue and stages records
-in a second queue at `this+0xC8`. It reads the stored context from `this+0x20`
-and dispatches through its vtable slots `+4` or `+8`, selected by the record's
-byte at `+6`. The observed numeric routing is: byte `1` calls slot `+4`;
+in a second queue at `this+0xC8`; the staging call at `0xBD661B` and callback
+dispatch at `0xBD66F2–0xBD6710` are later instructions within the worker,
+not separate consumer entry points. It reads the stored context from `this+0x20`
+at `0xBD66B3`; a null context branches directly to `0xBD6736`, bypassing
+both callback dispatch and the following reference-count decrement. With
+a non-null context it dispatches through its vtable slots `+4` or `+8`,
+selected by the record's byte at `+6`. The observed numeric routing is: byte `1` calls slot `+4`;
 byte `2` calls slot `+8` with argument `1`; byte `3` calls slot `+8` with
 argument `0`; other values skip these virtual calls. The message-pointer slot
-is passed by reference, and the consumer reloads the possibly updated pointer
-after dispatch. It atomically decrements that pointer's DWORD at `+8`; when
-the old count is one, it calls that object's vtable slot `+8` with argument
-`1`. These are numeric routing facts only; no message semantics are inferred
-from the tag byte.
+is passed by reference on the callback paths, and the consumer reloads the
+possibly updated pointer after dispatch. If the pointer is non-null, it
+atomically decrements that pointer's DWORD at `+8`; when the old count is one,
+it calls that object's vtable slot `+8` with argument `1`. The null-context
+path does not establish how the object is eventually owned or released.
+These are numeric routing facts only; no message semantics are inferred from
+the tag byte.
+For the file-image `tfGameSocketHandler` context vtable at VA `0x1C6D624`,
+slot `+4` selects raw `0x7FDBE0`. That function calls an indirect diagnostic
+with fixed arguments and returns without explicitly reading or writing its
+message-pointer-reference argument. This is a bounded direct-code observation;
+the diagnostic's effects and runtime vtable selection are not established.
+
+On the conditional ReplayReader active-callback and fan-out path, these
+numeric tags can be carried into a new recipient header: tag 2 supplies
+callback argument 1 and tag 3 supplies 0; `0x7FDD75–0x7FDD81` maps those
+arguments back to selectors 2 and 3, respectively. `0xBD7460` writes that
+selector to the new header byte `+6`, separately from its length WORD at
+`+4` and the message discriminator encoded in the payload. This requires
+the selected callback, active-mode and fan-out gates; it does not establish
+network echo, recipient behavior or runtime execution.
+
+For one concrete secondary route, selector `0x53` in route 2 reaches
+`0x81EF1C`, which requests `0x40` bytes and, on non-null allocation, calls
+constructor `0xADBAA0`. Its base helper writes 1 to object `+8` at
+`0xB0767A`; the derived constructor returns the object pointer. After body
+reader `0x83AD90` returns, the case restores that pointer to EAX at
+`0x81EF58`. On the registered ReplayReader path, the parser's normal return
+preserves EAX and the non-null pointer enters the queued record. This proves
+an initial value on this selected path, not its value after all callees or a
+general transfer/ownership policy for other message types.
+The constructor installs vtable VA `0x1C723C0` at raw `0xADBABD`; its
+file-image slot `+8` points to raw `0xADBAF0`, which resets the vptr and calls
+allocator-release helper `0x12C8D60` when argument bit 0 is set. Thus if the
+worker's reloaded pointer is still this object and its atomic decrement sees
+old count 1, the worker's argument 1 selects that release path. The
+`0xADBAF0` body does not explicitly read or separately free a serialized
+buffer or another owned field; indirect allocator effects and separate
+buffer ownership remain unknown. Callback
+replacement, other aliases, intervening changes and other message classes'
+vtable targets remain unverified.
+
+For this route-2 object, if the keyed callback path is selected, the
+discriminator snapshot is `0x53`, and `0x800070` returns a recipient,
+`0x800420` takes its default branch and passes the message pointer by value
+to that recipient's slot `+4` (`0x800450–0x80046E`,
+`0x8005F3–0x80061D`, `0x800697–0x80069B`, `0x8008D3–0x8008D8`).
+After the enclosing callback returns, the worker reloads its local pointer
+before the decrement (`0xBD6713–0xBD6733`). For the registered
+`tfGameSocketHandler` slot-`+8` path, raw `0x7FDC60` saves the pointer-reference
+argument and loads its current value into EBX (`0x7FDC69–0x7FDC6E`). Its
+dispatch branches pass EBX by value to `0x800420` or `0x81BB90`
+(`0x7FDD56–0x7FDD59`, `0x7FDD47–0x7FDD4F`); the function does not write
+through the pointer-reference argument. On the route-key-`0x18`, selector-`0x53`
+candidate path, handler `0xAEE3F0` also receives the message by value. It
+calls an optional observer at receiver `+0x10` through slot `+4` with the
+message and its `+0x24` field, then, when receiver `+0x2C` is non-null and
+message ID `+0x10` is `0x53`, calls that object's slot `+4` with the message
+by value (`0xAEE3FD–0xAEE411`, `0xAEE414–0xAEE45B`). These inspected bodies
+have no direct write to the callback's pointer slot or the message
+reference-count field `+8`. This bounds the direct candidate path; indirect
+callees could still retain aliases or change the count, and other callback
+implementations may use the generic by-reference interface differently.
+Recipient identity, indirect effects, and runtime delivery remain unknown.
+
+The parser selects route 2 using the low byte of the key supplied to its
+constructor: table entries `0x13–0x19` reach `0x81EE63`, and the selected
+case passes that key to the base helper that stores it at message
+`+0x18/+0x1C` (`0x81CC80–0x81CCA6`, `0x81EF36–0x81EF3D`,
+`0xADBAA5–0xADBAB8`, `0xB07688–0xB07691`). For an unchanged key with low
+byte `0x18`, the keyed factory's `0x18` case constructs an
+`AreaVisualData::LootObjectView` candidate, whose file-image slot `+4`
+is raw `0xAEE3F0`. That body can pass the message to an optional observer
+at receiver `+0x10`, then, if `+0x2C` is non-null and the current message
+ID is `0x53`, to another slot `+4` (`0xAEE3FD–0xAEE45B`).
+On the valid-ID path, nonzero receiver `+0x30` additionally calls
+`0x322820`, which checks its argument's signed `+0x10` against 2 before
+conditionally calling `0x12C2030` (`0xAEE43B–0xAEE452`,
+`0x32282D–0x32283D`). The recipient pointer is reloaded afterward;
+intervening effects and its live value remain unknown.
+The candidate constructor calls base helper `0xBCAD70`, which writes zero
+at receiver `+0x10`, then writes zero at `+0x2C` itself
+(`0xBCAD91`, `0xAEE274–0xAEE2A2`). Later calls and writes can change
+either field. The inspected slot body does not directly retain or copy the
+message; neither indirect target nor its ownership effects are established.
+The separate `0x35` factory case is not the ordinary unchanged-key
+candidate for this route: the parser maps `0x35` to route 6. Existing
+registry contents, key changes, creation gates and live identity remain
+unknown.
+
+On the inspected framing paths ending at `0xBDA63F` and `0xBDFF61`, the
+input to `0xBD6B40` includes an eight-byte header. The little-endian WORD at
+header `+4` supplies the payload length, while header byte `+6` is a distinct
+byte copied into the queue record and later used for callback routing. The
+former path reads the length at `0xBDA5F4` and accesses payload at `+8`; the
+latter copies the header at `0xBDFE88–0xBDFE8F` and reads its length at
+`0xBDFEBF`. The parsed object's discriminator at `+0x10`, including `0x75`,
+is a different field. These observations do not exclude an upstream
+convention correlating them, and do not establish all callers' header sources.
+Another caller, `0xBD7B00`, requests eight bytes into a stack buffer from the
+reader at `this+0x10` (`0xBD7B10–0xBD7B19`) and proceeds only when eight are
+returned. If a header read returns any other count, including zero, it
+branches directly to the shared epilogue at `0xBD7C07`, sets `AL=1`, and
+skips the current header's length read, payload read and dispatch. Earlier
+loop iterations may already have dispatched; the caller's interpretation of
+`AL` and runtime reasons for a short read remain unknown. A complete header
+with a zero payload length is a different case: if the intervening virtual
+calls return and the reader passes `0x129FD10`'s validation, the zero-size
+read returns zero without entering its copy/refill loop. The comparison at
+`0xBD7B5C` accepts it and control reaches `0xBD6B40`; its own callback and
+queue gates still apply. If the compact-type gate reaches the registered
+ReplayReader parser at raw `0x821BA0` with length zero and the supplied null
+fourth argument, `0x821BCB–0x821BD8` returns null before that parser's view
+checks or reads. The dispatcher then skips queue insertion
+(`0xBD6D4A–0xBD6D6B`). The dispatcher has already read its compact type;
+this is not a claim that the entire path reads no bytes. In fact, a zero
+length view reaches `0x356F80`'s eight-byte availability check first; its
+slot `+8` resolves in the file image to raw `0x3570F0`, which calls the
+`MSVCR120!_CxxThrowException` import through thunk `0x159E27A` and has an
+`INT3` after it. Thus the zero-length parser result is conditional on
+getting past that earlier short-read path and the compact-type gate. Static
+C++ metadata for `0xBD6B40` places the read call in try state 2; its single
+typed handler covers states 2–5 and matches the thrown type descriptor
+`sl::serialize::unpack_exception` at VA `0x1E033E4`. The catch funclet at
+raw `0xBD6D9C` returns the continuation VA for raw `0xBD6D6B`, after queue
+insertion. This supports a catch-and-cleanup path for that throw, not observed
+exception delivery or behavior for other exceptions. The continuation
+decrements `[this+0x88]` and calls the `LeaveCriticalSection` import on
+`this+0x58`. If it returns normally to `0xBD7B00`, the caller ignores the
+dispatcher return, loops only when bit 31 of the wrapped subtraction
+`headerDWORD - callerArgument` is set, and otherwise returns with `AL=1`.
+On an eight-byte read, the caller
+reads a payload using the WORD at buffer `+4`, then passes that same header
+buffer to `0xBD6B40` at `0xBD7BE6–0xBD7BF0`.
+If the payload read returns a count unequal to that WORD, it also branches
+to the `AL=1` epilogue without dispatching that record
+(`0xBD7B44–0xBD7B5E`, `0xBD7C07–0xBD7C0F`). On the buffered
+reader branch, `0x129FD93–0x129FDB2` copies available bytes to the supplied
+destination from the cursor at reader `+4`, then advances that cursor and
+decrements the count at `+0`; the read can loop for remaining bytes.
+After a complete payload read, `0xBD7B00` forms a 64-bit sum from underlying
+reader `+8/+0xC`, adding `+0x50/+0x54` only when `+0x58` is nonzero.
+Null or unsupported readers use all ones. It stores the low DWORD at owner
+`+0x74` only when the high DWORD equals its sign extension; otherwise it
+stores `-1` (`0xBD7B64–0xBD7BCA`). A subsequent null-worker diagnostic may
+clobber registers before the dispatcher call; the `+0x74` store precedes it.
+The owner's constructor initializes its reader pointer at `+0x10` to zero;
+this trace does not identify its later source or the buffer producer. Header
+byte `+6` is supplied by the read, not assembled by a visible direct store
+in this caller; its ultimate source and any indirect effects remain unknown.
+The file-image `DefaultReplayReader` vtable slot `+8` at raw `0x18726C4`
+contains VA `0xFD8700`, selecting `0xBD7B00`. A separate wrapper invokes
+slot `+4` at `0xBD6130–0xBD6135`; that is not evidence of a slot `+8`
+caller.
+Constructor `0xBD74E0` stores vtable VA `0x1C73ABC` at object `+0`
+(`0xBD751D`). In the `0x3823F0` switch, selector values 1 and 2 reach
+`0x382433`; when its string check permits construction and allocation
+succeeds, `0x382477` calls that constructor. Its returned pointer is passed
+to `0x382970` for storage at the enclosing object's `+0x190`
+(`0x382480–0x38248E`, `0x382999–0x38299B`). The same branch loads that
+field into `EDI`, jumps to the shared worker construction, and passes `EDI`
+as the first argument to `0xBD6060` (`0x382493–0x382499`,
+`0x38268C–0x3826B5`); the worker stores it at `+0x24`
+(`0xBD6099–0xBD609C`). Thus, if this path constructs a reader and its
+pointer and vptr remain unchanged until the conditional call at `0xBD64E5`,
+the file-image slot selects `0xBD7B00`. Runtime reachability and intervening
+indirect effects remain unknown.
+Another worker invokes slot `+8` at `0xBD64E5` when its `+0xB0` byte is zero,
+passing the low DWORD returned by unsigned division of
+`[worker+0x44]:[worker+0x40]` by 1000 (`0xBD64BC–0xBD64E5`).
+On one construction path the worker is supplied a `0xBDFBC0` wrapper whose
+file-image vtable slot `+8` selects `0xBDFDA0`, not `0xBD7B00`
+(`0x382662–0x3826B5`, `0xBD6099–0xBD609C`). This conditional path does
+not supply the `+0x190` reader directly. The wrapper's own slot `+8` eventually
+loads its `+8` pointer and calls that object's slot `+8` at
+`0xBE0087–0xBE008F`; the particular wrapper construction passes the enclosing
+object's `+0x1A4`, not `+0x190` (`0x382662–0x38266A`). This does not
+establish that those fields hold distinct objects at runtime, or prove any
+forwarded target. No explicit argument push immediately precedes this indirect
+call. In the empty-list branch (`0xBDFDD0–0xBDFDD6`) it goes directly there
+after the prologue: assuming ordinary entry and no intervening stack mutation,
+the top stack DWORD is the value pushed at `0xBDFDBE`, not the wrapper's
+incoming stack argument. One separately documented interface target,
+`0xBE1600`, takes no explicit stack argument and returns with plain `ret`;
+`0xBD7B00` instead reads `[EBP+8]` and returns with `ret 4`. These are
+different call shapes, not evidence that the wrapper calls `0xBD7B00`.
+Live vptr selection and other callers remain unknown.
+
+The `DefaultReplayReader` vtable's slot `+4` selects `0xBD7710`, which
+assigns its `+0x10` reader from `0x129EF10`: first using the stored path and
+`"rb"`, then, on a null result, a `"%s.nsr"` fallback. The opener's selected
+branch calls the import slot for `MSVCR120!_open` and stores its result in
+the underlying reader's `+0x14`; refill helper `0x129F800` calls the `MSVCR120!_read` import
+slot with that value. These are static import identities, not observed live
+targets or filesystem results. A non-null primary open skips the `.nsr`
+open; later validation failure does not retry it. A separate conditional
+path may instead open formatted `"%s.index"` and then `"%si"` names into
+outer `DefaultReplayReader+0x14` (`0xBD798A–0xBD7A46`); those opens do not change the
+failed validation status. After a successful open, `0xBD7710` requires
+two 24-byte reads, the first beginning with `NSRD` and a DWORD value 5 at
+object `+0x34`; additional conditional reads and a seek-result check also
+affect the returned `AL` (`0xBD7837–0xBD790C`). On the validation-failure
+path it calls a type-selected cleanup helper, clears `+0x10`, and returns
+false; two null open results likewise return false (`0xBD7933–0xBD7986`,
+`0xBD7ADE`). If worker constructor `0xBD6060` receives false from its
+reader's slot `+4`, it sets worker byte `+0x8D` under a critical section
+and still returns the worker pointer (`0xBD6130–0xBD6173`).
+Failed initial reads or header comparisons clear the status, but do not
+immediately skip all later operations: when reader `+0x3C` is nonzero,
+two embedded-object virtual calls precede the status test, and the seek
+using reader `+0x44` is attempted even when the status is already false
+(`0xBD7871–0xBD7894`, `0xBD78E3–0xBD790E`). Their inputs after a short
+read are not established. After cleanup or both failed opens, control can
+still enter the separately gated auxiliary-open path before passing the
+status to `0xBD6A80` (`0xBD7933–0xBD798E`, `0xBD7A82–0xBD7A8D`).
+Constructor `0xBD74E0` installs vtable VA `0x1C80CC4` at embedded object
+`+0x60` (`0xBD753C`). If retained at those calls, file-image slots `+0x14`
+and `+0x1C` select `0x12CBA00` and `0x12CBAC0`, respectively. They call
+`0x12CBCB0` with `(0, 0)` and `(reader+0x3C, 1)` respectively
+(`0x12CBA00–0x12CBA09`, `0x12CBAC0–0x12CBACE`, raw table
+`0x187F8C4`). This is conditional static dispatch; allocation outcome,
+live vptr and values after a partial read remain unknown.
+The first 24-byte block is stored at reader `+0x30`: its DWORDs at
+relative `+0` and `+4` are compared to `NSRD` and 5, respectively. If
+relative `+0xC` is nonzero, the code passes relative `+8` to a seek helper
+and uses `+0xC` as a read length; it later passes relative `+0x14` to
+that helper (`0xBD7873–0xBD7908`). Both inputs are sign-extended; the
+subsequent checks require the returned high DWORD to equal the low DWORD's
+sign extension and reject `-1`, not equality to the requested position.
+The helper has a conditional branch calling the `_lseeki64` import with
+origin 1 (`0x129F39F–0x129F3BD`); other helper paths do not establish an
+OS seek. The second 24-byte block is stored at
+reader `+0x18` and passed to the worker helper below. Apart from these
+uses, the fields' format meanings and actual data remain unknown.
+Reader teardown `0xBD75C0` independently tests outer `+0x10` then `+0x14`,
+calling `0x12A0100` for a child marker `+0x10 == 0x1C4F` and `0x12A0A60`
+otherwise (`0xBD75FA–0xBD762D`). It does not compare the two outer pointers
+or clear them in that sequence. If they alias, effects of the first call
+may affect the second; actual aliasing, lifetime and helper effects remain
+unproved, so this is not evidence of a repeated-close defect.
+Helper `0xBD7E10` selects outer `+0x14` if non-null; otherwise it selects
+outer `+0x10` only when outer `+0x40` is nonzero
+(`0xBD7E1C–0xBD7E2D`). It requests a seek to zero for a distinct auxiliary
+reader, or to the sign-extended outer `+0x40` for the primary reader,
+then checks for a sign-extended result other than `-1`, a 24-byte read into
+outer `+0x48`, `NSRI`, and DWORD 5 (`0xBD7E2F–0xBD7E7B`). Failure goes
+through a logging call, and on normal return the helper still returns the
+selected pointer, not a validation boolean (`0xBD7E7D–0xBD7E97`). This
+does not establish a successful runtime read or additional format semantics.
+The requested block spans outer `+0x48` through `+0x5F`, including the
+DWORDs at `+0x58` and `+0x5C`; a failed seek skips the read entirely, while
+a short read does not establish complete new values for those DWORDs
+(`0xBD7E4D–0xBD7E6C`). The subsequent caller can nevertheless use them
+after the helper returns its selected pointer.
+Caller `0xBD7C20` requires outer `+0x10` and a non-null selected pointer,
+but does not receive a separate validation status. It derives a bounded
+index using its argument and outer `+0x28` and `+0x58`, then requests a
+seek to the sign-extended DWORD `outer+0x5C + index*4` and reads four bytes
+from the selected reader (`0xBD7C2E–0xBD7CD1`). It passes that DWORD in
+`EDX` with outer `+0x10` in `ECX` to `0x129F4C0`, which sign-extends the
+DWORD and calls the seek helper. If the returned low DWORD is not `-1`,
+the caller invokes `0xBD5F50` and returns true
+(`0xBD7CD3–0xBD7D1E`, `0x129F4C0–0x129F4F0`). The field meanings,
+indirect effects, data contents and actual seek outcomes remain unknown.
+More precisely, treat the argument `X`, outer `+0x28` as `D`, and outer
+`+0x58` as `N` as unsigned DWORDs. If `D` or `N` is zero, the index is
+zero. Otherwise it is the smaller of `N-1` and `(X-min(X,D))/D` using
+unsigned integer division (`0xBD7C65–0xBD7C8C`). Thus `N=1` gives zero;
+for `N>1`, the index reaches its cap when `X` reaches `N*D`, provided
+that mathematical threshold fits in a DWORD. The later multiplication
+and address arithmetic retain their low 32 bits. These calculations do not
+establish field units, table validity or successful reads.
+If the initial seek result fails its sign-extension/sentinel checks, or
+the four-byte read returns anything other than four, the caller logs and
+returns false without invoking `0x129F4C0` or `0xBD5F50`
+(`0xBD7CA3–0xBD7CD1`, `0xBD7D21–0xBD7D40`). A later `-1` from
+`0x129F4C0` also logs and returns false before `0xBD5F50`
+(`0xBD7CE3–0xBD7D06`), assuming the logging call returns normally.
+In this method a null primary reader returns false directly; a null
+selection, a failed index lookup, or a failed primary seek each have
+separate diagnostic paths before returning false
+(`0xBD7C2E–0xBD7C62`, `0xBD7CAD–0xBD7D40`). File-image diagnostic strings
+label the supplied argument as `playback time` and the computed index as
+`keyframe`; these labels do not establish units, file semantics or live
+outcomes.
+The 24-byte read into outer `+0x48` spans outer `+0x58` and `+0x5C`
+(relative offsets `+0x10` and `+0x14`); a full read supplies their bytes.
+Likewise, the earlier 24-byte read into outer `+0x18` spans `+0x28`.
+Short reads can leave only part of a destination updated; file contents
+and field meanings are unobserved.
+At `0xBD7D09–0xBD7D11` the caller passes the product of the bounded index
+and outer `+0x28`, and the original argument, to `0xBD5F50`. That helper
+loads outer `+4`, enters its `+0x58` critical section, stores those two
+values at inner `+0xA8` and `+0xAC`, clears `+0xB1`, and sets `+0xB0`
+(`0xBD5F75–0xBD5FB4`). The preceding pushed `ECX` value is not read by
+this helper; live object identity, state effects in callees and meanings
+of these fields remain unknown.
+Another reader method, `0xBD7D50`, calls `0xBD7E10`; on a non-null
+selection it invokes its own vtable slot `+0xC` with `(outer+0x58 - 1) *
+outer+0x28` when `+0x58` is nonzero, or zero otherwise
+(`0xBD7D53–0xBD7D86`). The `DefaultReplayReader` file-image vtable VA
+`0x1C73ABC` selects `0xBD7C20` at that slot (raw table `0x18726BC`).
+The multiplication retains only the low 32 bits; after either slot call,
+`0xBD7D50` returns without replacing its result. Live vptr selection and
+file-derived values remain unknown.
+Separately, constructor `0xBD7EA0` initializes another object's 24-byte
+block at `+0x44` with `NSRI`, DWORD 5, and four zero DWORDs
+(`0xBD7FF0–0xBD8013`). In `0xBD8480`, if its `+0x10` handle is non-null
+and byte `+0x60` is zero, it copies object `+0x5C` into block `+0x54`,
+calls an imported positioning routine with zero offset and origin, and
+passes the block and lengths 1 and 24 to an imported write routine
+(`0xBD848F–0xBD84C7`). It logs a non-24 result under a conditional log
+gate, proceeds to another positioning call and flush, sets `+0x60`, and
+returns true (`0xBD84C9–0xBD8509`). The block's initial signature, version
+and size match the reader's checked shape, but no live file, successful
+write, producer-to-reader pairing or other field semantics are established.
+The positioning calls' return values and `fflush` result are not checked;
+assuming calls return normally, even a short header write reaches the second
+seek, flush and `+0x60 = 1`. If `+0x60` was already nonzero, the header
+write and seeks are skipped but the flush and assignment still occur. A null
+`+0x10` skips those operations and returns true without setting the byte
+(`0xBD8492–0xBD8509`). The preceding call on writer `+0xC`, when non-null,
+also has its return ignored (`0xBD8483–0xBD848F`).
+Writer method `0xBD8260` sets the `NSRD` block's relative `+8` to `0x30`,
+relative `+0xC` to the return of its embedded object's slot `+0xC`, and
+relative `+0x14` to that return plus `0x30`. With writer `+0xC` non-null,
+it attempts 24-byte writes of the block and the supplied argument, followed
+by a conditional write whose length is the slot result
+(`0xBD826E–0xBD82DD`). The reader checks the same `NSRD`/5 prefix and
+uses the corresponding relative `+8`, `+0xC` and `+0x14` fields as seek
+or read inputs, but actual writer-to-reader pairing, indirect effects and
+successful I/O are unobserved.
+If any primary `0x12A0660` write returns a count unequal to its requested
+length, the writer calls a type-selected cleanup helper, clears `+0xC`,
+logs and clears its success flag; a null `+0xC` also clears the flag. In
+either case it still prepares the `NSRI` block and, if `+0x10` is non-null,
+attempts its 24-byte `fwrite`. A short result closes and clears `+0x10`
+and returns false; a full result returns the earlier primary success flag
+(`0xBD8288–0xBD837D`). These paths assume helpers and diagnostics return.
+Writer constructor `0xBD7EA0` installs embedded-object vtable VA
+`0x1C80CC4` at writer `+0x14` (`0xBD7F50`). Its file-image slot `+0xC`
+selects raw `0x12CB9C0`, which returns zero if `[ECX+4]` is null, otherwise
+the DWORD at `[[ECX+4]+0xC]` (`0x12CB9C0–0x12CB9CD`, raw table
+`0x187F8C4`). If that vptr remains selected, the `0xBD8260` call therefore
+uses writer `+0x18` and its pointed-to `+0xC`. Live vptr, pointer and
+returned value are unknown.
+Before that call, the constructor zeroes writer `+0x18/+0x1C` and passes
+the second constructor argument's `+4/+8` pair to `0x12CC430`, which
+copies it into those fields and atomically increments the second member's
+`+4` count when non-null (`0xBD7F44–0xBD7F68`,
+`0x12CC430–0x12CC49A`). The helper also has a conditional old-control
+release path; the constructor's directly zeroed old control bypasses it
+if the immediately preceding operations complete normally. Pointer
+identity, lifetime and runtime contents remain unresolved.
+The same method sets writer `+0x58` to 24 and `+0x54`
+to `-1`, then, if its `+0x10` stream is non-null, passes the 24-byte
+block at `+0x44` to `fwrite` (`0xBD8319–0xBD8343`). The later
+`0xBD8480` path does not itself assign `+0x58`; prior calls or intervening
+effects determine its value at that point. The writer constructor stores
+file-image vtable VA `0x1C73ADC`, whose slot `+4` selects `0xBD8260`
+(`0xBD7ECD–0xBD7EE6`, raw vtable `0x18726DC`); a live indirect caller is
+not established.
+Writer method `0xBD8380` obtains a 64-bit helper result from object `+0xC`,
+places its low DWORD in a local if its high DWORD is the low DWORD's sign
+extension, otherwise stores `-1`, and passes that four-byte local to
+`fwrite` as one item. On an item-count return of 1 it increments writer
+`+0x5C` and clears `+0x60` (`0xBD8396–0xBD83DD`). A failed write logs,
+calls a separate imported routine, clears writer `+0x10`, and returns 1;
+a null initial handle returns 0 (`0xBD8387–0xBD8393`,
+`0xBD83E0–0xBD840B`). This is static control flow, not proof of completed
+I/O or a writer-to-reader pairing.
+The called helper `0x129F500` returns all ones for a null object or a
+`+0x10` value other than `0x1C4F` or `0x79B1`. Otherwise it returns the
+64-bit pair at object `+8/+0xC`, adding object `+0x50/+0x54` only when
+object `+0x58` is nonzero (`0x129F500–0x129F55C`). The writer can pass
+the resulting `-1` DWORD to `fwrite`; it does not reject that sentinel
+before the call (`0xBD839A–0xBD83C1`). If that write reports one item, the
+counter increment and `+0x60` clear still occur even for the sentinel; the
+four-byte local is written in the x86 little-endian memory representation.
+In `0xBD62F0`, after the earlier state gates, worker `+0xB0` nonzero
+enters a loop that locks worker `+0x58`, copies `+0xA8` and `+0xAC`,
+captures and clears `+0xB0`, and unlocks (`0xBD645A–0xBD649C`). If the
+captured byte is nonzero it calls `0xBD69C0` with the copied `+0xA8` and
+`+0xAC` values, then clears its local incoming argument; it rechecks
+`+0xB0` for another iteration (`0xBD64A2–0xBD64C9`). The initial and
+loop rechecks are outside that lock, and indirect effects, concurrent
+updates and runtime scheduling are not established by this static trace.
+In `0xBD69C0`, the first copied value is conditionally passed to context
+slot `+8`; the routine then calls `0xBD6910`, combines the unsigned product
+of that value and 1000 with worker `+8/+0xC`, and stores the result at
+worker `+0x38/+0x3C` and `+0x40/+0x44` (`0xBD69DB–0xBD6A1E`). From two
+division-helper results and the second copied value it forms a wrapping
+32-bit difference; if its sign bit is clear, it calls `0xBD62F0` with
+that difference multiplied by 1000 and a null second argument
+(`0xBD6A21–0xBD6A4B`). It subsequently conditionally calls context slot
+`+0xC` (`0xBD6A61–0xBD6A70`). These are conditional static operations;
+reentrant callback targets, intervening state and runtime results are
+unresolved.
+For the LookingGlass subobject's file-image vtable VA `0x1C6786C`, slots
+`+8` and `+0xC` select raw `0x65E940` and `0x65EB80`, respectively.
+Candidate `0x65E940` checks subobject `+0x1330` and its source's `+0x18C`,
+then loads that worker pointer after diagnostic paths
+(`0x65E94C–0x65E9B0`). Those checks do not prove the diagnostic call
+returns or prevents subsequent access. Live vptr selection and callback
+effects remain unobserved.
+Candidate slot `+0xC`, raw `0x65EB80`, tests subobject byte `+0x1352`:
+nonzero branches directly to the return without clearing it; zero sets it
+to 1, follows conditional indirect and direct calls, and clears it on the
+normal path (`0x65EB92–0x65EB9F`, `0x65ECA0–0x65ECAD`). In one conditional
+loop it calls owner vtable slots `+8` and `+0xC` with a value derived from
+a global DWORD multiplied by 1000 (`0x65EBA6–0x65EC21`). The candidate
+does not directly read its incoming stack argument in this routine; live
+dispatch, global values, indirect effects and loop termination are unknown.
+The LookingGlass primary file-image vtable VA `0x1C6781C` selects
+`0x65C1F0` and `0x65C360` for owner slots `+8` and `+0xC`, respectively
+(raw vtable `0x186641C`). If both candidate vtables are selected and the
+loop reaches slot `+8`, it can reenter the direct worker call described
+above. Worker identity, intervening state, actual recursion and runtime
+termination are not established.
+The worker's `+0xB0` is cleared before `0xBD69C0` and rechecked after it
+returns, while candidate `0x65EB80` sets subobject `+0x1352` before the
+owner-slot calls and skips its body on a nonzero entry. These distinct
+checks do not establish mutual exclusion or rule out reentry via other
+paths (`0xBD645A–0xBD64C9`, `0x65EB92–0x65EBFE`).
+Before returning, `0xBD7710` passes its validation-status byte and
+`reader+0x18` to worker helper `0xBD6A80` (`0xBD7877`, `0xBD7A82–0xBD7A8D`).
+After the header-pointer push, the status DWORD is read from the shifted
+stack position; the helper tests only its low byte. Under its lock, nonzero
+copies 24 bytes to worker `+0x90` and sets `+0x8E`; zero sets `+0x8D`
+without that copy (`0xBD6A80–0xBD6AEC`).
+When worker `+0x8E` is nonzero, `0xBD62F0` copies 24 staged bytes from
+`+0x90..+0xA7` to `+0..+0x17`, sets `+0x8C` to 1 and clears `+0x8E`
+(`0xBD631E–0xBD6366`), subject to intervening calls returning. After the
+earlier callback and `+0x8D` checks, zero `+0x8C` calls the object at
+worker `+0x24` slot `+0x18`, writes zero to the optional output pointer
+and returns `AL=1`, assuming the call returns (`0xBD6401–0xBD6423`,
+`0xBD6844–0xBD6858`). Nonzero passes this gate, not necessarily later queue
+conditions. The byte's semantics, other writers and live callback effects
+remain unknown.
+If the previously traced reader or wrapper construction path still supplies
+worker `+0x24` with its original vptr at that call, their file-image slot
+`+0x18` entries select different targets: `DefaultReplayReader` table raw
+`0x18726D4` contains VA `0xFD89C0` (raw `0xBD7DC0`), and the wrapper
+table raw `0x18728D8` contains VA `0xFE0D00` (raw `0xBE0100`). The latter
+forwards to slot `+8` of wrapper `+8` without explicit null checks; its
+nested target is unresolved. The former returns `AL=0` when reader `+0x0C`
+is zero. Otherwise it calls the `timeGetTime` import and tests the sign bit
+of the wrapping DWORD expression `reader+0x70 - tick + 0x1F4`. If set, it
+stores the tick at `+0x70` and calls `0x129F6C0` for each nonnull pointer
+at `+0x10` and `+0x14`, then returns `AL=1` if calls return
+(`0xBD7DC0–0xBD7E04`). These are conditional file-image candidates, not
+proof of the live receiver or any runtime timing or cleanup effects.
+When the sign bit is clear, that reader also returns `AL=1` without the
+tick store or cleanup calls; the worker does not test the slot return.
+Helper `0x129F6C0` returns without its later stores unless child `+0x10`
+is `0x1C4F` or `0x79B1`. The former clears `+0x40/+0x44`. Both accepted
+values clear `+0x5C`; for nonnull `+0x60`, they call the file-image `free`
+import unless `+0x5C` equals `-4`, then clear `+0x60` on normal continuation
+(`0x129F6C7–0x129F712`). Child identity, aliasing and runtime effects remain
+unknown.
+If a later `0xBD62F0` invocation reaches the `+0x8D` check with that byte
+nonzero, it conditionally calls context slot `+4` with zero, sets worker
+`+0x54`, and returns `AL=0` before the reader slot `+8` call
+(`0xBD63C5–0xBD63FE`). An earlier `+0x8E` path can invoke a different
+callback and return before this check; intervening state changes and live
+execution remain unknown.
+On the `+0x8E` path, the slot `+4` call with argument 1 requires nonnull
+worker `+0x28` and zero worker byte `+0x2C`; the worker sets that byte to 1
+before the indirect call. A zero `AL` returns through the `+0x54`-setting
+tail without reaching the `+0x8D` check. A skipped call or nonzero `AL`
+reaches that check (`0xBD6395–0xBD63E6`). The byte's meaning, its other
+writers and the runtime callback target remain unresolved.
+One direct caller, `0x65C1F0`, checks owner `+0x1334`, loads source
+`+0x18C`, and if both are non-null invokes `0xBD62F0` with that worker,
+the caller's stack argument and its address (`0x65C21F–0x65C245`).
+When the call returns false it branches past the immediate worker-field
+reads (`0x65C24A–0x65C25F`). This static callsite does not establish that
+the callback or cleanup paths execute or return at runtime.
+On that false branch the subsequent instructions call owner vtable slot
+`+0x24` and use its returned pointer, then may use owner `+0x54` before
+returning (`0x65C2AC–0x65C35B`). They do not directly reload the saved
+worker or source fields, but indirect and other callee effects are unknown.
+Both paths use slot `+4` of worker `+0x28`: the earlier path supplies 1
+and tests `AL`, while the failure path supplies 0 and does not test the
+result (`0xBD6395–0xBD63E3`). The source constructor stores its first
+argument at source `+4` before calling `0x3823F0`
+(`0x381A41–0x381A4B`, `0x381AD7–0x381AE0`); the worker construction
+passes that field to worker `+0x28`. One caller supplies its LookingGlass
+object's `+4` GameInterface subobject (`0x65D7B6–0x65D7BF`), whose
+file-image vtable VA `0x1C6786C` selects `0x65E870` at slot `+4`.
+This is a conditional static route, not proof of live vptr selection.
+The separate `tfGameSocketHandler` candidate at `0x7FDBE0` has no proven
+connection to this worker context.
+For the LookingGlass file-image candidate, `0x65E870` interprets `ECX`
+as the `+4` subobject, clears byte `[ECX+0x1351]`, and, for a nonzero
+argument, calls `0x65D880` with `ECX-4`; a nonzero `AL` returns 1.
+Argument zero or an initialization failure reaches `0x65E4B0` with `ECX-4`
+and then returns 0 (`0x65E896–0x65E92E`). That helper clears the owner
+field `+0x1334` and, if its prior value was non-null, calls `0x381C80`
+and `0x12C8D60` (`0x65E4B9–0x65E4D7`). Intervening cleanup effects and
+live callback selection remain unresolved.
+After construction, the source stores the returned worker at `+0x18C`
+before the LookingGlass caller publishes that source at owner `+0x1334`
+(`0x3826B5–0x3826F0`, `0x65D7BF–0x65D7FA`). Source cleanup `0x381C80`
+first calls `0x382760`, which clears source `+0x18C` and, if non-null,
+calls worker teardown `0xBD6180` and release helper `0x12C8D60`
+(`0x381CB3`, `0x382764–0x382781`). Therefore, if the callback candidate
+is selected and owner `+0x1334` and source `+0x18C` still identify the
+source and executing worker, cleanup can reach that worker before the
+callback returns to `0xBD62F0`; if the calls return normally, it then
+writes worker `+0x54`.
+Actual aliasing, intervening calls, reclamation and runtime reachability
+are unobserved; this is not a demonstrated runtime defect.
+Worker teardown first calls `0xBD6910`, which traverses a range associated
+with worker `+0xB4`, decrements selected reference counts atomically, and
+conditionally calls an indirect slot `+8` before clearing queue storage
+(`0xBD61B1`, `0xBD6922–0xBD6990`). If those calls return, teardown clears
+`[worker+0x24]+4`, cleans storage at worker `+0xC8` and `+0xB4`, and calls
+the `DeleteCriticalSection` import for worker `+0x58`
+(`0xBD61B6–0xBD6247`). The release helper used along this route can
+conditionally call `EnterCriticalSection` (`0x12C8D66–0x12C8D82`).
+Blocking or other effects of indirect calls and release operations remain
+unknown; the static route does not establish that cleanup returns.
+When at least two buffered input bytes begin
+`1F 8B`, `0x129FA0F–0x129FA2B` selects reader mode 2. That mode calls the
+internal processor `0x129D090` through `0x129FA90`, which publishes its
+output count and cursor at `0x129FB06–0x129FB13`. This supports a
+gzip-aware decoding path, but its full format and runtime success are not
+established; the header need not equal raw resource bytes.
+In that decoder, a matched `0x8B1F` header enters a path that rejects
+compression method other than 8 and reserved flag bits
+(`0x129D2ED–0x129D30E`). Later comparisons at `0x129E5BC` and `0x129E62A`
+set error state on mismatches labelled `incorrect data check` and `incorrect
+length check`. These checks are consistent with a gzip trailer, but do not
+establish complete format conformance or a successful decode.
 
 The ReplayReader context type and primary vtable are now identified from the
 registration path. At `0x65DB3F`, `ReplayReader_Initialize` calls constructor
@@ -649,6 +1206,174 @@ through its vtable slot `+8` if the reference count reaches zero. For a
 nonmatching discriminator, `0x81BB90` is called only when callback-context
 field `+8` is non-null; this remains conditional on the earlier `+0x18`
 low-byte test being zero.
+The nested endpoint is the 16-bit sum of fields `+0x38` and `+0x3A`,
+and the loop tests cursor equality with that endpoint (`0x7FDC9D–0x7FDCB6`,
+`0x7FDD24–0x7FDD2E`). The slot `+8` entry supplies initial depth 0;
+after a non-null child is parsed, signed depth below 10 recurses with depth
+plus one, while depth 10 or higher logs instead and still decrements the
+child's count (`0x7FDCD1–0x7FDD21`). These checks do not prove termination
+for malformed records or establish the indirect reader's bounds behavior.
+When the initial cursor equals the endpoint, or the loop later reaches that
+equality, `0x7FDD30–0x7FDD44` copies the DWORD reached through global slot
+VA `0x1E608FC` at `+0x3C` into context `+0xC8` and returns; this path does
+not rejoin the later fan-out gate at `0x7FDD5E`. The parser receives the
+address of the cursor local, so its value after the call is not necessarily
+the initial cursor, even when the child result is null.
+At `0x7FDCC0–0x7FDCCC`, the nested caller passes the address of context
+`+0x0C` to `0xBCA850`. When header bit `0x20` is clear, the parser's optional
+callback branch reads the function pointer at that address `+4`
+(`0xBCAB9B–0xBCABB4`). The context constructor stores VA `0xC227A0`
+(raw `0x821BA0`) at context `+0x10` (`0x7FD820`), making it a file-image
+target candidate if the field is unchanged. This is a direct function-pointer
+field, not a dereferenced vtable; actual branch and target are unobserved.
+On the non-null callback-context branch, the indirect call's EAX is copied
+to EBX and the unconditional jump at `0xBCABB9` bypasses the separate
+reader-adaptation path. After normal cleanup, `0xBCAD2B` returns EBX in
+EAX; the caller tests that returned value before the depth gate and possible
+recursion (`0x7FDCD1–0x7FDCFF`). Cleanup calls, exceptional paths, returned
+object validity and ownership remain unresolved.
+The setter at `0x7FE9F0` returns immediately when the requested selector
+equals context WORD `+0x0C`; if different, it accepts `0x4C5F` and copies
+a configured pair over context `+0x0C/+0x10`, with parser VA `0xC227A0`
+(`0x7FEA17–0x7FEA4B`). This conditional write does not exclude other
+indirect changes.
+On the candidate `0x821BA0` route, the previously documented compact-code
+dispatch can reach factories `0xBC9B80` and `0xBC9DB0`. Their base helpers
+write 1 at object `+8` (`0xBCB0CE`, `0xBCB18D`), before subsequent
+factory operations. This is an initial value on those paths, not proof of
+the count at the nested walker's later decrement.
+
+The child parser reloads the full parent `+0x3A` extent for each call and
+writes the next cursor as a WORD using the initial cursor, decoded length,
+and reader-consumed byte count (`0xBCA88B–0xBCA8B5`,
+`0xBCA9AD–0xBCA9BE`). The outer equality test does not itself enforce the
+remaining extent. Indirect reads and failure paths may affect actual behavior,
+so no runtime overshoot or termination outcome is asserted.
+Static C++ exception metadata for `0xBCA850` associates states 0–9 with a
+typed `sl::serialize::unpack_exception` handler at raw `0xBCACE7`, not a
+catch-all. If this handler runs, it writes the wrapped endpoint to the cursor
+only when the cursor pointer is non-null and its WORD still equals the initial
+cursor; otherwise it leaves the cursor unchanged (`0xBCAD04–0xBCAD1F`).
+The handler returns continuation raw `0xBCAD28`. Matching throws, indirect
+effects and actual exception delivery are unobserved.
+The local header view is initialized with vtable VA `0x1C62124`; its file-image
+slot `+8` selects raw `0x3570F0`. The first header-byte shortfall calls that
+slot at `0xBCA905` in EH state 3, and the second-byte shortfall calls
+the view's slot `+8` at `0xBCA958`. If that vptr remains unchanged, the
+target invokes `_CxxThrowException` with the same `unpack_exception` type
+described above. State 3 falls within this handler's try range, but actual
+shortfalls, vptr changes and exception delivery are unobserved.
+Both header shortfall sites precede the normal cursor store at `0xBCA9BE`.
+If a matching throw reaches this handler and the cursor remains equal to its
+initial value, the handler sets it to the outer endpoint; on return the
+outer equality test exits that walk. Indirect effects and actual catch
+delivery remain unknown.
+If child header bit `0x40` is set, `0xBCA850` calls `0x800C40`; on a
+nonzero return it selects that helper's output reader, and on zero it retains
+the original reader (`0xBCA9CC–0xBCAA48`). The helper reaches `0x129D090`,
+which includes conditional `0x8B1F` signature checks; this establishes a
+gzip-related code path, not successful decoding or the encoding of every
+flagged child. The cursor update precedes this helper.
+The writer at `0xBC9E90` emits the same bounded header shape: lengths up
+to `0x1F` use one byte; lengths through `0x1FFF` use a first byte with
+bit `0x80` and high length bits followed by the low byte. With a non-null
+optional callback and nonzero input length, a nonzero callback result selects
+its output blob and sets bit `0x40` (`0xBC9F69–0xBC9FA8`); otherwise the
+original input is used. Values above `0x1FFF` enter a diagnostic path that
+continues if it returns. Matching encoding is static evidence, not proof
+that a particular child was produced by this writer or that callback output
+is valid gzip data.
+Writer `0xBC9E90` derives bit `0x20` from the low byte of its sixth
+argument (`0xBC9F59–0xBC9F66`); call sites `0xBCA2D4` and `0xBCA4C0`
+pass zero, while `0xBCA5DE` passes one. In the reader, set bit `0x20`
+selects the branch that conditionally calls `0xBC9DB0`
+(`0xBCAB61–0xBCAB96`); it is distinct from the clear-bit callback path.
+These call-site values and matching grammar do not establish runtime pairing.
+Caller `0xBCA0F0` builds a temporary input for `0xBC9E90`. With its separate
+callback absent, it writes an eight-byte value and compact code; a nonzero
+callback result skips those explicit writes. A zero result calls
+`_CxxThrowException`, rather than taking an ordinary fallback
+(`0xBCA1B3–0xBCA1F9`). On either normal path, a non-null source at
+`[EBP+0x10]` is appended with length `[EBP+0x14]`
+(`0xBCA201–0xBCA20D`, helper `0x336CA0`). Callback output, source ownership
+and exception delivery remain unknown.
+The throw uses TypeDescriptor VA `0x1E033B8`
+(`sl::serialize::pack_exception`); static C++ EH metadata covers this call
+in state 3 with a matching typed handler at `0xBCA2F9`. Its continuation
+`0xBCA31C` destroys the temporary writer and returns `AL=0`, rather than
+resuming the explicit prefix writes. This is a static exception path, not
+observed delivery or a catch-all.
+Before invoking its optional transform, `0xBC9E90` compares the 32-bit sum
+of a virtual-call result, 2, and the original input length against its limit,
+returning `AL=0` when the unsigned comparison exceeds it
+(`0xBC9EC0–0xBC9EEB`). The additions have no visible overflow check and
+the selected callback output length is loaded later. This preliminary
+comparison alone therefore does not establish a bound on transformed output
+or rule out wraparound; downstream writer checks remain separate.
+The later writer constructed by `0x12ED760` stores the supplied limit at
+`+0x18`. Its file-image growth slot selects `0x12ED9B0`, which, for a
+nonzero limit, compares the 32-bit sum of writer `+0x14` and requested
+growth against that limit and throws `pack_exception` if greater
+(`0x12ED9D5–0x12ED9EC`, `0x12EDA7D–0x12EDA8A`). Finalizer `0x12ED900`
+also compares cursor-minus-base against a nonzero limit, throwing if greater,
+after calling the underlying object's slot `+0x1C`
+(`0x12ED91A–0x12ED94C`). These checks are distinct from the preliminary
+comparison; indirect effects, overflow and actual exception delivery remain
+unresolved. The header writes, body append and finalizer call occur in EH
+state 2 (`0xBC9F55`, `0xBCA033–0xBCA054`). The writer's try record covers
+states 0–3 and has a typed `sl::serialize::pack_exception` handler:
+FuncInfo VA `0x1D57B68`, try record raw `0x19567B4`, handler record raw
+`0x19567C8`, and TypeDescriptor VA `0x1E033B8`. The downstream limit throw
+sites use the same type. The handler at raw `0xBCA0C4` returns continuation
+VA `0xFCAC98` (raw `0xBCA098`), where the outer object's slot `+0x0C`
+result is stored as a WORD at `+0x3A` before returning `AL=1`
+(`0xBCA098–0xBCA0C1`). This is conditional static EH control flow, not
+evidence that a throw, catch, completed write, or delivery occurred.
+Sibling caller `0xBCA340` changes its EH state from 3 to 2 at `0xBCA44C`
+before the writer call at `0xBCA4C0`. Its separate try record at raw
+`0x1956894` covers only state 3, with a `pack_exception` handler at raw
+`0xBCA4E5` that returns continuation `0xBCA508` and `AL=0`. That caller
+handler therefore does not cover the writer call in state 2; a matching
+exception caught inside the writer follows the writer's own continuation
+instead. The `0xBCA0F0` caller's catch also covers only state 3
+(try record raw `0x1956824`), but its writer call at `0xBCA2D4` is in
+state 2 after the store at `0xBCA260`. Its earlier callback-zero throw
+is in state 3 and can match that catch; an exception escaping the later
+writer call cannot match it there. Escaping exceptions and any outer handler
+remain unobserved.
+On normal return from `0xBC9E90`, callers at `0xBCA2D4` and `0xBCA4C0`
+preserve its `AL` across cleanup. The caller at `0xBCA5DE` instead sets
+`AL=1` after the call without testing that result
+(`0xBCA5DE–0xBCA5EB`). These are distinct return paths; the ultimate
+callers and live outcomes are not established.
+The enclosing `0xBCA530` bypasses that writer when its callback argument
+is null: after obtaining a data pointer, it calls the output object's
+slot `+0x18`, adds the input object's WORD `+0x3A` to the output object's
+WORD `+0x3A`, and returns `AL=1` (`0xBCA5BE–0xBCA609`). With a non-null
+callback, the unconditional `AL=1` follows only a normal writer return;
+it does not itself catch an exception. The wrapper's preliminary check adds
+the input WORD `+0x3A` to a virtual result; the writer separately adds 2
+and its passed length to another virtual result. As a conditional
+instruction-level example, if the input and output extents are both 1,
+the length-adjustment flag is zero, the callback is non-null, the limit is 2,
+and those virtual calls return 1 without altering relevant state, the wrapper
+check passes but the writer returns `AL=0`; the wrapper then returns `AL=1`.
+Indirect effects, feasible live values and runtime reachability are unknown.
+
+For that non-nested branch, the pointer returned by `0x821BA0` is copied into
+the queued record at `0xBD6D41–0xBD6D66`. The consumer loads its `+8` pointer
+at `0xBD6699` and passes a local pointer's address through slot `+8` at
+`0xBD66F2` or `0xBD6702`. In active mode, `0x7FDC60` loads that pointer at
+`0x7FDC6E` and passes it by value at `0x7FDD4E` to `0x81BB90`; the selector
+`0x75` case pushes the same value at `0x81C9D5` before calling slot `+0x158`.
+For the documented handler table, that slot contains VA `0xECE9E0`
+(`0xACDDE0`). No pointer replacement is visible on this direct route before
+that receiver. It is conditional on successful registration, record byte
+`+6` being `2` or `3`, active mode, the message gates, a non-null receiver,
+and that handler table. The record byte's relationship to selector `0x75`,
+the nested path and other callback targets remain unresolved. The interface
+allows replacement in general: the consumer reloads its local after the
+callback.
 
 That `+8` value is not a fixed global target. In `ReplayReader_Initialize`,
 the object in EDI invokes its vtable slot `+0x24` at raw `0x65DB10`; the
@@ -673,20 +1398,65 @@ numeric cases.
 The other direct call, `0xBD7060`, is separately gated by a zero return from
 `0x80A030(message[+0x18])` and non-null context field `+0xB0`. Its selector
 argument is `3` when the callback-supplied argument is zero, otherwise `2`.
+The helper's file-image byte and target tables at raw `0x80A058` and
+`0x80A050` return one for low-byte values `0x02–0x07`, `0x1B–0x1C`, and
+`0x27`, and zero for the other byte values. The caller saves the zero-result
+predicate before its later route and applies it with the context check at
+`0x7FDD5E–0x7FDD6B`; reaching that gate and runtime state remain unobserved.
+The preceding split tests that same message field's low byte: nonzero calls
+`0x800420`, while zero compares message `+0x10` with the DWORD at VA
+`0x1DFC030`. Inequality takes the optional `0x81BB90` route; equality takes
+the nested path that returns before the later gate (`0x7FDC70–0x7FDD59`).
+These are separate predecessors, not guarantees that fan-out is reached.
 `0xBD7460` passes an eight-byte local header to each recipient's vtable slot
 `+0x0C`, separately from the output-buffer pointer. The header contains
 `owner[+0x20]` as a DWORD, output length as a WORD, the selector byte, and a
-zero byte; the length is narrowed to WORD. The analyzed PE's `.text` header
+zero byte; the length is narrowed to WORD. At `0xBD7463–0xBD7475`, a null
+buffer or zero full-width length returns `AL=0`. Otherwise, the helper calls
+each computed recipient's slot without testing its return value and returns
+`AL=1` after the loop, including when the computed recipient count is zero
+(`0xBD749A–0xBD74C7`). The caller at `0xBD7201` returns that value without
+testing it. A true return therefore does not establish recipient acceptance
+or delivery, and the full-width length check does not imply a nonzero
+truncated WORD. The analyzed PE's `.text` header
 maps raw offsets to VAs with `+0x400C00` (`ImageBase=0x400000`, section RVA
 `0x1000`, raw pointer `0x400`), so raw `0x7FDC60` maps to VA `0xBFE860`; the
 binary check validates this mapping and the selector-table entries against the
 requested executable. Message-field meanings and producer-side reference
 policy/ownership transfer remain unproven.
 
+Two conditional registration paths populate the fan-out owner at callback
+context `+0xB0`: `0x7FE1C0` creates that separate owner if absent, appends the
+supplied recipient to its vector at owner `+0x2C`, and calls the recipient's
+slot `+4` (`0x7FE1EA–0x7FE2BB`). One path constructs `0xBD7EA0`, stores it
+at context `+0xB4`, and registers it (`0x7FE4D2–0x7FE56F`); its final
+file-image vtable raw `0x18726DC` selects `0xBD8410` at slot `+0x0C`.
+Another constructs `0xBE0340`, stores it at context `+0xB8`, and registers
+it (`0x7FE851–0x7FE923`); its file-image vtable raw `0x18728E0` selects
+`0xBE08A0` at slot `+0x0C`. Actual registration and intervening writes remain
+unobserved.
+
+On the latter image-selected method, `0xBE08A0` reads the header's WORD length,
+requests length plus eight bytes from buffer helper `0xBDFA90`, extends the
+returned buffer, and copies the eight-byte header and that many body bytes
+(`0xBE08D8–0xBE0A24`). When the selected buffer is empty it first requests
+owner-provided bytes and appends byte 1 (`0xBE0902–0xBE0994`). A missing
+buffer or data pointer returns zero; normal completion returns one, but the
+fan-out caller ignores the recipient return. The constructor instruction at
+`0xBE0384` stores PE VA `0x1C73CE0`; the `.rdata` mapping places it at raw
+`0x18728E0`, whose slot `+0x0C` contains VA `0xFE14A0`, mapping to text raw
+`0xBE08A0`. This is a buffer handoff, not evidence of socket transmission or
+live delivery.
+
 The parser's returned pointer is still passed through EAX by both `0x821BA0`
 and the wrapper `0x821DE0`. The registration field is therefore distinct
 from the readiness probe at `0xBD68F4`, which calls a vtable slot through an
-object at `this+0x24`; its AL result sets or clears `this+0xB1`. The separate
+object at `this+0x24`. Nonzero `this+0x8D` or zero `this+0x8C` returns
+AL zero without invoking the probe or locally writing `this+0xB1`
+(`0xBD68D3–0xBD68E3`, `0xBD6908–0xBD690B`). Otherwise the routine writes
+1 to `+0xB1` before the call and clears it if the call returns zero; a
+nonzero return leaves any intervening changes intact (`0xBD68E5–0xBD6907`).
+The live state and indirect target remain unknown. The separate
 store of `0xC227A0` into `qword_1EDD1EC` at `0x7FE9F0` remains an independent
 state update. No code or data xrefs to raw `0x821DE0` or mapped VA `0xC229E0`
 were found in the current IDA database; the wrapper's application caller and
@@ -745,19 +1515,22 @@ relationships as well as constructor bytes.
 The receiver slots below are separate from the dialog-message serialization
 vftables above. Case targets are the switch-table destinations, and the slot
 call sites follow the dispatcher's `4 + 4 * (ID - 0x20)` formula:
+For an unchanged zero-low-byte key, these discriminator values select the
+distinct zero-key classes below, not the keyed dialog classes above; see
+`MatrixSecondaryGameProtocol.md` for the separate factories.
 
-| Dialog message | ID | Case target / slot-call raw offset | Receiver slot | Vtable method VA / raw | Target form |
+| Zero-key message | ID | Case target / slot-call raw offset | Receiver slot | Vtable method VA / raw | Target form |
 | --- | --- | --- | --- | --- | --- |
-| `OpenMovieDialog` | `0x78` | `0x81CA38` / `0x81CA57` | `+0x164` | `0xECEEE0` / `0xACE2E0` | Direct |
-| `PrivateDialog` | `0x79` | `0x81CA63` / `0x81CA82` | `+0x168` | `0xECEF00` / `0xACE300` | Tail-jump thunk to `0xD92110` / `0x991510` |
-| `PublicDialog` | `0x7A` | `0x81CA8E` / `0x81CAAD` | `+0x16C` | `0xECEF90` / `0xACE390` | Direct |
+| `VendorProductsResponse` | `0x78` | `0x81CA38` / `0x81CA57` | `+0x164` | `0xECEEE0` / `0xACE2E0` | Direct |
+| `VendorPurchaseResponse` | `0x79` | `0x81CA63` / `0x81CA82` | `+0x168` | `0xECEF00` / `0xACE300` | Tail-jump thunk to `0xD92110` / `0x991510` |
+| `ConductorGlobalAnnouncement` | `0x7A` | `0x81CA8E` / `0x81CAAD` | `+0x16C` | `0xECEF90` / `0xACE390` | Direct |
 
-One selected path is traced farther: `OpenMovieDialog` handler `0xACE2E0`
+One selected path is traced farther: receiver `0xACE2E0`
 calls `0x991320`, which prepares an application-dispatch record and calls
 `dword_1E002B8` through vtable slot `+0xAC` with numeric event code `228`
-(`0xE4`; immediate at raw `0x99147C`). The `PrivateDialog` thunk reaches
+(`0xE4`; immediate at raw `0x99147C`). The `0x79` thunk reaches
 `0x991510`, which similarly dispatches numeric code `229` (`0xE5`; raw
-`0x99165B`). `PublicDialog` handler `0xACE390` calls `0x49DCC0`, then
+`0x99165B`). Receiver `0xACE390` calls `0x49DCC0`, then
 `0x4D6C10` with the returned value, the message's `+0x28` address, and a
 boolean derived from byte `+0x84`; that helper dispatches numeric code `357`
 (`0x165`; raw `0x4D6D43`). These are observed dispatch codes and arguments,
@@ -859,18 +1632,18 @@ pointer):
 
 | Receiver route | Numeric code | Prepared record |
 | --- | ---: | --- |
-| `OpenMovieDialog` (`0x991320`) | `228` | `vendor_id` = DWORD at `+0x28`; the separate text pointer at `+0x30` also enters a helper/cache path through the object referenced by global `dword_1E0031C`, but is not placed in the dispatched record. The virtual call receives the record and trailing zero. |
-| `PrivateDialog` (`0x991510`) | `229` | `success` = byte at `+0x28`; `product_id` = DWORD pair at `+0x30/+0x34`; `price_id` = DWORD pair at `+0x38/+0x3C`; `vendor_id` = DWORD at `+0x40`; `code` = NUL-terminated text at `+0x44`. If the success byte is nonzero and the text is absent/empty, the code field is filled with the literal `PURCHASE_SUCCESSFUL`. The virtual call receives this record and trailing zero. |
-| `PublicDialog` (`0x4D6C10`) | `357` | Prepares `action_id` = DWORD at `+0x30` and `activated` = byte at `+0x84`, but the actual `uiManager+0xAC` call passes null for both payload arguments. Do not treat those prepared values as dispatched payload fields. |
+| `VendorProductsResponse` (`0x991320`) | `228` | `vendor_id` = DWORD at `+0x28`; the structure at `+0x30` enters a helper/cache path through the object referenced by global `dword_1E0031C`, but is not placed in the dispatched record. The virtual call receives the record and trailing zero. |
+| `VendorPurchaseResponse` (`0x991510`) | `229` | `success` = byte at `+0x28`; `product_id` = DWORD pair at `+0x30/+0x34`; `price_id` = DWORD pair at `+0x38/+0x3C`; `vendor_id` = DWORD at `+0x40`; `code` = NUL-terminated text at `+0x44`. If the success byte is nonzero and the text is absent/empty, the code field is filled with the literal `PURCHASE_SUCCESSFUL`. The virtual call receives this record and trailing zero. |
+| `ConductorGlobalAnnouncement` (`0x4D6C10`) | `357` | Prepares `action_id` = DWORD at `+0x30` and `activated` = byte at `+0x84`, but the actual `uiManager+0xAC` call passes null for both payload arguments. Do not treat those prepared values as dispatched payload fields. |
 
 These are dictionary keys and a fallback **value**, not event subscription
-names. The `PrivateDialog` handler reads through `+0x44`, beyond the currently
-fingerprinted serialized field set (`+0x28`, `+0x30`, `+0x38`); how the extra
-fields are populated remains unresolved. The local UI assets contain
+names. Reader `0x83B9F0` for zero-key `VendorPurchaseResponse` populates
+fields through `+0x44`; the smaller keyed `PrivateDialog` is a different
+class. The local UI assets contain
 `ON_VENDOR_PURCHASE_RESPONSE` bound to `OnVendorPurchaseResponse`
 (`system/gui/components/MainUI/Panels/Vendor/Vendor.xml:24`); its Lua handler
 uses `product_id`, `success`, and `code` (`Vendor.lua:258-275`). This is a
-plausible content-level candidate for the private record only. Because the
+plausible content-level candidate for the purchase record only. Because the
 name-to-ID insertion order is not reconstructed, it is **not verified** as
 subscriber to numeric code `229`, and no name is assigned to any of the three
 numeric codes.
@@ -948,5 +1721,12 @@ Selector `0x55`'s 12-byte temporary prefix and selector `0x6D` body
 consumption also remain open. The immediate `0x81CC50` pass-throughs, dialog
 primary-vftable roles, ReplayReader registration, and conditional recipient
 dispatch through `0x81BB90` are recorded above. The indirect parser invocation
-and parsed-object ownership details are still open; numeric application codes
-are not assigned event names.
+and queue-to-consumer pointer path are now byte-traced: insertion copies the
+returned pointer without a visible retain, and the worker decrements the
+current pointer only on the non-null-context path after callback dispatch.
+For route-2 selector `0x53`, the object starts with reference count 1. Its
+candidate key-`0x18` handler receives the message by value and has no direct
+pointer/refcount update; indirect callees may still retain aliases or change
+the count. The null-context path skips the worker decrement. Generic
+ownership transfer, indirect effects, aliases, and runtime final release
+remain unresolved; numeric application codes are not assigned event names.

@@ -25,6 +25,8 @@ public static class CharacterAlmostHitNativeLayout
     public const int NominalInputByteCount = 8;
 }
 
+// The selector-based receiver applies only if the message reaches this dispatcher
+// with the documented protocol-handler receiver; that route is not established.
 public static class CharacterAlmostHitConsumerNativeLayout
 {
     public const int MessageDiscriminator = CharacterAlmostHitNativeLayout.InnerSelector;

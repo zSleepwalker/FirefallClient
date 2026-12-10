@@ -16,6 +16,38 @@ The two words copied to connection+860/+864 are halves of this one QWORD,
 not evidence of two independent semantic identifiers. Their meaning and
 both blob meanings remain unresolved.
 
+On the inspected connection path, a successful UDP open precedes the
+write of state 3 to connection `+0x0C` (`0x4961AD–0x4961B4`,
+`0x4962C3`); the failed-open branch instead writes 1 (`0x49627E`).
+Channel-1 dispatch adjusts the connection pointer by four (`0x4904A6`).
+Message35 then compares receiver `+8` with 3 and later writes 4
+(`0x490ADC–0x490AF3`, `0x490BB4`). A mismatch invokes a diagnostic;
+if it returns, the handler continues rather than rejecting there.
+Intervening state changes and delivery remain unobserved.
+
+After transferring the first blob reference, handler `0x490AD0` checks
+connection `+0x874` and the blob backing pointer at `+0x86C`. If both
+are nonzero and backing `+4` is not divisible by `+0x874`, it calls
+`0x12CBCB0` on the blob at connection `+0x868`, using backing `+0x0C`
+as length and preserve flag 1 (`0x490B32–0x490B5C`). This is consistent
+with an alignment constraint; its configured value and later blob
+consumers remain unknown.
+Connection constructor `0x48ED50` explicitly initializes `+0x874` to
+zero (`0x48EDAD`, `0x48EE5D`); if unchanged at the handler, the resize
+branch is skipped. A bounded direct-displacement scan of
+`0x48E000–0x49C000` found no other store to that displacement, but
+indirect and adjusted-base writes remain possible.
+
+The second blob begins with a length WORD at body offset `10 + N`, where
+`N` is the first blob's byte length. Reader `0x3570B0` passes descriptor
+`+0x40` to the same blob reader (`0x3570CD–0x3570D7`). Handler
+`0x490AD0` directly assigns the first blob's reference at descriptor `+0x34`
+but does not directly access the second blob. Descriptor cleanup
+`0x339B60` conditionally releases the control pointer at `+0x48`
+(`0x339B68–0x339B8F`); that is ownership cleanup, not a payload
+interpretation. Indirect consumers and the second blob's meaning remain
+unresolved.
+
 `MatrixServerMessages\MatrixMessage35Wire.cs` decodes this bounded packet
 and reports malformed/truncated input explicitly. It exposes consumed
 length instead of pretending trailing bytes are validated, makes managed
@@ -31,7 +63,70 @@ QWORD instance; DWORD zone; opaque QWORD at descriptor+38; preview byte;
 NUL-terminated raw text for+44; WORD+48; DWORD+4C; byte+50; QWORD match;
 byte+60; DWORD+64; NUL-terminated zone-name bytes; optional metadata.
 
-Optional metadata reader `0x3565C0` begins with a byte. Zero means absent;
+The opaque QWORD starts 12 bytes into the body, excluding the message code.
+Reader `0x356850` copies its two DWORDs without conversion and advances
+eight bytes (`0x356875–0x35687D`); it requests a refill for fewer than
+eight remaining bytes and can issue a diagnostic after the copy.
+Handler `0x490C10` passes descriptor `+0x28` to copy helper `0x491070`,
+which copies the QWORD to handler-this `+0x884/+0x888`, corresponding to
+connection `+0x888/+0x88C` (`0x490C5A`, `0x490CEA–0x490CF0`,
+`0x49108E–0x491097`). This assumes preceding diagnostic calls return;
+the field's meaning and subsequent consumer remain unproved.
+
+Message 68 is distinct from EnterZone's optional wrapper: factory path
+`0x33E1C9` constructs a descriptor whose constructor passes ID `0x44`
+and then directly reads the first and second maps at descriptor `+0x28`
+and `+0x30`, with no intervening presence byte
+(`0x33CC7F–0x33CC85`, `0x33E207–0x33E21E`). On the inspected channel-1
+dispatch receiver, `0x4925F0` passes descriptor `+0x28` and receiver
+`+0x8B8` to `0x3563E0`; the receiver adjustment is connection `+4`
+(`0x4904A6–0x4904AB`). Thus a successful copy targets connection flag
+`+0x8BC` and maps `+0x8C0/+0x8C8`; existing maps are replaced, or absent
+maps are constructed and the flag set (`0x35640D–0x356460`). EnterZone
+can also change this state. Dispatch, live ordering, and the map values'
+meaning remain unobserved.
+
+With the constructor-installed vtable unchanged, writer slot 0 resolves to
+`0x342000`, which writes the first map followed by the second without a
+presence byte (`0x342004–0x342017`). Writers `0x344D30/0x344EC0` emit
+chunks of at most 255 entries, repeating after a count of `0xFF`; exactly
+255 entries therefore require a final zero count, while 256 use counts
+`0xFF` and `0x01`. Each writer copies stored key length plus one and then
+the low WORD or DWORD, respectively (`0x344D53–0x344E2A`,
+`0x344EE3–0x344FBA`). This assumes a consistent tree, terminated keys,
+and successful buffer operations; it does not prove runtime output.
+
+EnterZone copies its optional metadata from descriptor `+0x6C` into the
+same connection state through `0x491070` and `0x497280`
+(`0x490CE9–0x490CF0`, `0x49111F–0x491126`). If the source is absent and
+the destination present, `0x356520` destroys the second map, then the
+first, then clears the presence byte (`0x356529–0x356562`); if both are
+absent it does nothing. With a present source, an absent destination is
+constructed first-map then second-map before the flag is set; an already
+present destination is replaced first-map then second-map
+(`0x4972AD–0x49732B`, `0x3562A0–0x356312`). Replacement is not atomic.
+Assuming both handlers complete without intervening changes, a later absent
+EnterZone clears message 68's metadata, and a later message 68 restores
+presence. Actual ordering and indirect-call effects remain unknown.
+
+The descriptor's destructor destroys its second map, then its first
+(`0x33CCE0–0x33CD18`). The inspected replacement clones map nodes and
+numeric values rather than transferring them, but key text is shared
+through retained reference-counted pointers (`0x359179–0x35918E`,
+`0x358A89–0x358A9D`); it is not a full deep copy. The inspected path
+does not establish the descriptor's runtime lifetime or other aliases.
+
+Accessor `0x48FD50` searches the second map at receiver `+0x8C8`: absent
+metadata returns zero, a missing key returns `0xFFFFFFFF`, and a match
+returns its raw DWORD (`0x48FD76–0x48FE2F`), so matching values can collide
+with either sentinel. IDA reports no indexed references to the accessor;
+indirect or inlined consumers are not excluded.
+Separately, a diagnostic path selects a connection through `0x494BF0` and
+formats nonempty second-map entries under `devPids = `
+(`0x48C3FC–0x48C403`, `0x48C934–0x48CAAA`). The label does not prove
+the values are process IDs, and pointer identity and logging are conditional.
+
+EnterZone's optional metadata reader `0x3565C0` begins with a byte. Zero means absent;
 nonzero parses two temporary maps through `0x355140/0x355E50` before
 copy/cleanup. Each map uses **chunked byte counts**: read a count followed
 by that many entries; read another chunk only when the previous count was255.
@@ -43,6 +138,11 @@ types are unresolved; the DWORD is not assumed to be a pointer or float.
 Lookups `0x3550A0/0x355DB0` compare keys lexicographically as unsigned
 bytes and return existing value slots, so later duplicate keys overwrite
 earlier values. The maps stay separate even when keys match across them.
+Comparisons are case-sensitive and stop at NUL (`0x354630–0x354657`,
+`0x355340–0x355367`). For normally parsed keys, writing the tree in order
+therefore emits sorted, duplicate-normalized entries, not original input
+order. A NUL in incoming key bytes terminates that key; whether another
+producer can create an in-memory key with an embedded NUL is unknown.
 Their adjacent temporary head/size pairs are at stack+1C and+24.
 Copy helper `0x3563E0` copies the first at input+0 and the second at input+8;
 the decompiler's split locals do **not** mean the second map is discarded.
@@ -67,6 +167,29 @@ Text remains bytes with no guessed encoding, the suffix boolean normalizes
 any nonzero input, the spectator byte remains raw, and trailing bytes are
 exposed by consumed length rather than silently treated as validated.
 Shared bounds/byte-copy helpers also serve the message35 decoder.
+
+Descriptor byte `+0x50` occurs at body offset `0x1B + S`, where `S`
+is the preceding text's byte length including its terminator. The
+EnterZone handler copies it to connection `+0x8A0` and passes it
+zero-extended to `0x386900` (`0x490CF0`, `0x490F4C–0x490F5C`). A
+missing subsystem pointer reaches a diagnostic that may return; the
+byte's meaning and runtime effects remain unknown.
+Before that copy, EnterZone compares connection state `+0x0C` to 4
+and writes 6 (`0x490C8A–0x490CAA`). Message35 can have written 4 on the
+same connection as described above; intervening state changes remain
+possible. A mismatch calls a diagnostic but is not locally rejected if
+that call returns.
+In `0x386900`, a pending-state byte or an existing operation can defer
+the requested value into receiver `+0x60`. Otherwise it compares the
+value with child `+0x38`; for a mismatch, zero selects the helper call
+with zero and local state 4, while nonzero selects a request path
+(`0x386937–0x386975`, `0x3869B0–0x3869BA`,
+`0x386AE8–0x386BBC`). These outcomes depend on live state and returning
+calls; they do not establish the field's application meaning.
+On the nonzero request path, constructor `0x385B10` stores the requested
+byte at request `+0x1C` and the previous child byte at `+0x1D`
+(`0x386B41–0x386B6E`, `0x385B51–0x385B5A`). Subsequent virtual
+dispatch and effects on selection remain unverified.
 
 ## EnterZone clock and downstream initialization
 
@@ -128,12 +251,23 @@ A nonzero connection byte+B94 selects descriptor construction and gate
 optionally logs when diagnostic byte+14 has mask2, and overwrites the
 descriptor's +18/+1C pair with current instance context from+878/+87C.
 The constructor's provisional global context is therefore not the sent value.
+If the socket is null or the signed state is at most 4, the gate returns
+zero before stamping or submitting (`0x498357–0x498389`). The EnterZone
+caller does not test that return and continues after descriptor cleanup
+(`0x490FF3–0x49100B`); suppression does not end the handler.
 
 Sender `0x499840` supplies fixed code24 to encoder `0x49A520`, which writes
 the raw8-byte context first and the compact positive16-bit code second.
 There are **no additional body fields**: code24 is one byte, making the
 application buffer exactly9 bytes. Submission `0xBD3B20` uses channel2.
 This prefix order is not the incoming msg35/msg37 header order.
+The copied context originates in the first eight EnterZone body bytes:
+`0x356770` reads them into descriptor `+0x28/+0x2C`, and `0x491070`
+copies them to connection `+0x878/+0x87C`. If intervening calls or aliases
+do not change that pair and buffer operations succeed, the message24
+application buffer is those same eight bytes followed by `0x18`
+(`0x4983C2–0x4983DF`, `0x4998CB–0x4998DA`, `0x49A591–0x49A5A0`).
+This is conditional static provenance, not observed traffic or delivery.
 
 `MatrixClientMessages\MatrixMessage24.cs` saves the encoder and pure gate
 selection. A permitted gate returns1 after invoking its sender, irrespective
@@ -268,8 +402,10 @@ Pump-close helper `0xBD2430` is guarded by byte+D95. If not already requested,
 it builds/sends a control buffer, sets that byte, requires pump+8, calls the
 pump's virtual+8 with the socket and handle-address+118, and requires the
 handle to be invalid afterward. Packet details and deferred lifetime are not
-reconstructed here. Direct helper `0xBE36B0` requires a valid handle, calls
-two imports (arguments include2 for the first), then writes invalid handle.
+reconstructed here. Direct helper `0xBE36B0` diagnoses a `-1` handle but,
+if the diagnostic returns, continues to the same shutdown and close calls
+as the non-`-1` path. It reloads the handle for each call and then writes
+`-1`; intervening calls and live handle state remain unobserved.
 Channel cleanup `0xBD06B0` drains queued references and resets the three
 channel objects; it is not a whole-socket destructor.
 
