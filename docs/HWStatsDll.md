@@ -23,6 +23,18 @@ in that order, into three consecutive four-byte slots; a null argument causes
 no writes. REA Evidence `ev_bbbae522f172676a34e5b6a92d7a532aa32e7d31915b53f017ea364ff9558e18`.
 Valid writable storage and a consumer of the table are not established.
 
+The supplied `FirefallClient.exe` (SHA-256
+`e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`),
+`HWStats.exe` (`0ae559da740de2c51a77a652906f021833a17e2a634757c15a6ade5beb9d679d`)
+and `DumpTruck.exe` (`53796d440d586a306c36adae86744c580b9f9ecd3987d2c0d3cab0ea77add6e4`)
+have no `hwstats.dll` descriptor in their complete REA standard and
+delay-import inventories. Respective Evidence parents are
+`ev_15206b04917d40795d088dc76280d686927e874ac1b89039db3c862e8ae2880d`,
+`ev_80ba85440285983e02053994c6e4f59191408f828f3c1bd5cc74eebf9ebb49f0`,
+and `ev_84957c71daf825885663aea434ef928aa7f6b57fbefe72517cbd354990b1dcd6`;
+session export `files/hwstats-dll-client-imports.json`. This bounded table
+observation does not rule out dynamic loading or another consumer.
+
 `hwStatsChanged` jumps to `0x100036D0`, whose entire body is `mov eax, 1;
 ret`; it does not inspect a prior report in this body. REA Evidence
 `ev_4b0ef63dc4d3098122ed73cd7cf3f01e71307db1143d933a323556cdafce2dc7`.
