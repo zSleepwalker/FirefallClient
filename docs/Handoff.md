@@ -16,7 +16,8 @@ The byte tokenizer and processor-count text have bounded C# projections.
 `Launcher.md` records static install-directory selection and launch-button
 flow for the supplied managed launcher; its REA session export is
 `files/launcher-metadata.json`. Settings-directory helper evidence from the
-supplied `DeploymentCommon.dll` is `files/deployment-buildinformation.json`.
+supplied `DeploymentCommon.dll` is `files/deployment-buildinformation.json`;
+process-check helper evidence is `files/deployment-utils.json`.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,

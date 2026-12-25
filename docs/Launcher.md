@@ -33,8 +33,17 @@ missing-installation path when it returns false.
 
 `LaunchButtonClicked` (`0x06000018`) calls
 `DeploymentCommon.Utils.AreProcessesRunning(true, new string[0])`. If the call
-returns true, it displays an already-running message and returns; the external
-helper's process selection is not established by this call site.
+returns true, it displays an already-running message and returns.
+
+The supplied `DeploymentCommon.dll` helper (`0x06000121`, Evidence parent
+`ev_a1f8827903024a6aab6df832960185e97ed56352844c4438cd2d771e8c20a18c`,
+session export `files/deployment-utils.json`) checks running process names
+when its first argument is true. It removes the extension from the literal
+`FirefallClient.exe`, lowercases it, enumerates `Process.GetProcesses`, and
+returns true if a lowercased `ProcessName` contains that string. It then
+checks each supplied mutex name; the launch call supplies none. No exception
+handler is recorded in this method. The actual process list and runtime
+outcome remain unknown.
 
 Otherwise the method combines `mFirefallInstallPath` with `system\bin`, then
 combines that result with `FirefallClient.exe`. It assigns those paths to a
@@ -42,8 +51,7 @@ new process's working directory and file name, respectively. It tests
 `File.Exists(Path.Combine(workingDirectory, fileName))`: a false result shows
 a launch-error message and returns; a true result calls `Process.Start` and
 then requests application shutdown. The process call's runtime outcome,
-exceptions, platform-dependent path behavior, and the external helper's
-implementation have not been observed.
+exceptions, and platform-dependent path behavior have not been observed.
 
 `Launcher.App.Main` (`0x06000004`) constructs `App`, calls
 `InitializeComponent`, and calls `Application.Run`; this is static entry
@@ -88,6 +96,12 @@ value only if it is a string. `Instance` initialization also calls a JSON
 download helper on its uncached path; no network request was performed during
 this analysis. Runtime configuration, registry values and returned paths are
 unknown.
+
+The same DLL's `GetInstallLocation` (`0x06000031`) first checks the WPF
+application property `installDir` and uses it when it is a nonempty string;
+otherwise it reads the `InstallLocation` registry value through the helper
+above. For either nonempty result, it calls `Replace(" --culture", "")` before
+returning it. This is a literal replacement, not a general command-line parser.
 
 ## Embedded browser navigation
 
