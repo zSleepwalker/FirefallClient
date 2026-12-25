@@ -116,6 +116,10 @@ handler. The flag is not an origin or URI check in this method, and actual
 navigation, external process handling, helper-returned URLs and exceptions
 remain unobserved.
 
+`OnWindowLoaded` (`0x0600000c`) sets the newly constructed browser's source
+to the community URI before attaching `WebBrowserOnNavigating`; the CIL order
+alone does not establish when the navigation event fires.
+
 Separate forum and support handlers (`0x06000028` and `0x06000029`) pass the
 literal URLs `http://www.firefall.com/community` and
 `https://support.firefall.com` to `ProcessStartInfo` and `Process.Start`, then
@@ -132,11 +136,17 @@ version or patch level returns true; when both are non-null, it returns true
 if either differs from the corresponding `BuildInformation.Instance` value.
 This is a version comparison, not evidence that a download succeeded.
 
-The caller catches `System.Exception` from that check, dispatches an error
-handler and retains its false result. It then dispatches patch state for true
-and launch state for false. Their delegates hide the progress bar and show the
-patch or launch button and patch-information label. Actual displayed state,
-registry values, remote metadata and exception behavior remain unobserved.
+The caller catches `System.Exception` from that check and dispatches a message
+box containing the exception message; the result remains false. If dispatch
+returns normally, it dispatches patch state for true and launch state for
+false. Their delegates hide the progress bar and show the patch or launch
+button and patch-information label. Actual displayed state, registry values,
+remote metadata and exception behavior remain unobserved.
+
+At the end of `OnWindowLoaded`, a present, true `ForceCheck` application
+property causes `PerformForceCheck` and an immediate return. Otherwise it
+queues `CheckForUpdateAsync` to the thread pool. Queue admission and actual
+execution have not been observed.
 
 ## Compiled window connections
 
