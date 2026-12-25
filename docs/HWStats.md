@@ -17,6 +17,37 @@ Static IDA analysis only. SHA256 `0AE559DA740DE2C51A77A652906F021833A17E2A634757
 - `sub_406880` (0x406880) is not a report section: report-object destructor/cleanup that frees 20 heap pointers at offsets +4..+0x53 and `fclose`s the FILE* at +0.
 - Report object: FILE* at +0, indent level at +0x54 (printed as `%<4*n>s` padding before each line).
 
+## Report section framing
+
+For the hash-matched Linux sample, REA/Ghidra Evidence
+`ev_a44e8870d9401da94b51e1c5f6cc1d06412aca31c7575e0fca85418027ee2d01`
+and `ev_25005a40507612e4e9c3080e307c06c0ad39287659040c32268006633924e67a`
+describe the section-open (`0x406CB0`) and close (`0x406D90`) helpers.
+Assuming valid depth and normally returning calls, open prints a non-null
+name as `%s =\n`, followed by `{\n`, and increments depth. It frees any
+existing name pointer for that depth, then duplicates the supplied name;
+a null name omits the name line. Close decrements depth first, then prints
+`} // %s\n` and frees the saved name, or prints `}\n` when the saved pointer
+is null. A failed name duplication can therefore leave a printed opening
+name but an anonymous closing line. Nonzero depth causes the helper to print
+an empty string using a field width of four times that depth before each
+relevant line. The empty string at VA `0x441D5B` and anonymous delimiters
+were checked in the sample's file-backed `.rdata`.
+
+These are format strings and conditional call effects, not a reconstruction of
+CRT text-mode translation or error behavior. Neither helper establishes a
+depth bound or successful output. The numeric key writer has a distinct
+single-digit/hexadecimal split documented in
+[RAM and processor evidence](HWStatsRamAndProcessors.md).
+
+The separate variadic writer `0x406A20` formats into a 4048-byte local buffer
+with `_vsnprintf_s` size and count both `0xFD0`, then passes that buffer to
+`fputs`, without checking the formatter's return or adding its own indentation
+or newline. REA/Ghidra Evidence
+`ev_1c55601cfeca8b93fabbf7982154ddb7f9ebb4e5ce0b3873c6275fba71c8b3a9`.
+Exact CRT handling of oversized or invalid formats and stream failures remains
+outside this observation.
+
 ## Interpreted
 - The OS/DirectX line combines the wide description from `sub_403A20` with the DirectX registry value. Native argument inspection recovered the buffer link hidden by the decompiler's prototype. [BIOS registry evidence](HWStatsBiosRegistry.md) traces `sub_406F30`: HKLM `HARDWARE\DESCRIPTION\SYSTEM\`, KEY_ALL_ACCESS, ANSI queries and REG_SZ/REG_MULTI_SZ-only print admission.
 

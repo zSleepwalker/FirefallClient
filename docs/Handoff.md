@@ -9,9 +9,14 @@ Preserve the evidence exports referenced by the ledger, especially `files\firefa
 The user paused that audit on 2026-12-25 and requested continued analysis of
 the supplied files. Continue analysis separately, preserving each sample's
 identity; do not infer that the audit has resumed. The latest bounded
-`r5dumper.exe` read-loop findings are in `CompanionBinaryConnections.md`.
+`r5dumper.exe` read-loop and tokenizer findings are in
+`CompanionBinaryConnections.md`; `HWStats.md` and
+`HWStatsRamAndProcessors.md` cover report framing and processor-count format.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
-`files/r5-extract-line.json`, and `files/r5-user-info.json`.
+`files/r5-extract-line.json`, `files/r5-user-info.json`, and
+`files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,
+`files/hwstats-section-format.json`, `files/hwstats-section-close.json`,
+and `files/hwstats-variadic-writer.json`.
 
 ## Target identity and constraints
 

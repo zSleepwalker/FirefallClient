@@ -297,6 +297,39 @@ The existing `R5DumperUserInfo.Parse` remains a **convenience subset**: its
 its managed numeric parsing is stricter. It must not be used as evidence
 for native acceptance/rejection. No exact native parser is introduced here.
 
+For the hash-matched Linux sample, REA/Ghidra Evidence
+`ev_f5164e509f2344a62ef2079e7f00cf30d56f33957a4e9979eb4b9fd39a2c5861`
+shows the tokenizer's two-field cutoff at `0x4011DB..0x401213`: after
+the second token, the next nonseparator begins a single remainder token,
+without splitting later pipes. The caller adds an empty third token when
+exactly two were returned (`0x401504..0x401548`), rejects other counts
+except three, and compares the type without case sensitivity. Examples below
+describe those static control paths, assuming the operations return normally:
+
+| Input line, excluding CRLF | Tokens supplied for conversion |
+|---|---|
+| `1||str||x|y` | `1`, `str`, `x|y` |
+| `1|str|||` | `1`, `str`, empty value |
+| `1|str||x|` | `1`, `str`, `x|` |
+| `1|||` | one token; malformed count |
+| `|||` | no tokens; malformed count |
+
+The stream-type conversion at `0x401582..0x401587` passes base10 and a null
+end-pointer to `strtoul`; the integer-value calls likewise pass no end-pointer
+(`0x401630`, `0x4016F8`). The caller does not validate consumed length at
+these sites. Actual conversion results, CRT error state, locale, allocation
+failures, and input delivery are not established by this tokenization trace.
+
+The reader appends each constructed entry to its global pointer vector before
+requesting the next line (`0x40180D..0x401858`), so a subsequent malformed
+line or failed read can follow earlier insertions. On the reader's false return,
+the caller returns `-3` at `0x401EB1..0x401EE3`; that branch skips both its
+direct dump-helper call and the explicit vector-cleanup call made on the
+success branch (`0x401EEA`, `0x401EFF`). This does not establish process-wide
+cleanup behavior or a leak. The reader and caller are documented by Ghidra
+Evidence `ev_61c9b24b1ac692c414f2477c1cc186041501553ce8b81661c9c7bb35a92141f4`
+and `ev_1dd4f6c4335887c5c9761e486a862500cc3c5f8dda602fa125fb64c0807c027e`.
+
 Descriptor builder VA `0x401A60` / raw `0xE60` creates12-byte x86
 `MINIDUMP_USER_STREAM` entries:
 
