@@ -122,6 +122,22 @@ literal URLs `http://www.firefall.com/community` and
 mark their routed event handled. Those literals do not establish that the
 sites remain available or were opened.
 
+## Version check
+
+`CheckForUpdateAsync` (`0x06000011`) returns immediately if
+`mUpdateCheckPerformed` is already true; otherwise it sets the flag, initializes
+the result to false, and calls `IsPatchAvailableAsync` (`0x06000014`). The
+latter returns false for `mIsRunningLocal`. Otherwise, a null installed
+version or patch level returns true; when both are non-null, it returns true
+if either differs from the corresponding `BuildInformation.Instance` value.
+This is a version comparison, not evidence that a download succeeded.
+
+The caller catches `System.Exception` from that check, dispatches an error
+handler and retains its false result. It then dispatches patch state for true
+and launch state for false. Their delegates hide the progress bar and show the
+patch or launch button and patch-information label. Actual displayed state,
+registry values, remote metadata and exception behavior remain unobserved.
+
 ## Compiled window connections
 
 The embedded `Launcher.g.resources` contains `mainwindow.baml`, SHA-256
