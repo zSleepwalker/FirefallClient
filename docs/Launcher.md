@@ -126,6 +126,23 @@ literal URLs `http://www.firefall.com/community` and
 mark their routed event handled. Those literals do not establish that the
 sites remain available or were opened.
 
+## Promotional banner rotation
+
+`OnWindowLoaded` obtains promotions through `BuildInformation.GetBanners`,
+creates an image and a radio button for each returned entry, and registers
+checked and click handlers. It creates a `System.Threading.Timer` with a
+zero due time and a 7,500 ms period. The timer callback
+`<OnWindowLoaded>b__f` (`0x06000031`) first clears and honors
+`ignoreTimerExpiration`; otherwise it returns for an empty button list or
+dispatches selection of the next index, wrapping the last index to zero.
+
+The button click handler sets that flag and calls `Timer.Change(0, 7500)`.
+The checked handler updates `mBannerIndex`; when the button's tagged content
+is an image, it starts a half-second fade-out on the banner host, whose
+completion switches the host's child and begins a half-second fade-in. Timing,
+callback ordering, promotion data, image loading and actual interactions remain
+unobserved; the CIL does not by itself establish race-free timer behavior.
+
 ## Version check
 
 `CheckForUpdateAsync` (`0x06000011`) returns immediately if
