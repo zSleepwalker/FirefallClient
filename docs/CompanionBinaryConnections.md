@@ -314,6 +314,10 @@ describe those static control paths, assuming the operations return normally:
 | `1|||` | one token; malformed count |
 | `|||` | no tokens; malformed count |
 
+`UserStreamNativeLayout.TokenizeLine` projects the delimiter behavior on
+supplied bytes, before the caller's empty-value insertion and conversion.
+It does not read handles, interpret text, or emulate allocation failure.
+
 The stream-type conversion at `0x401582..0x401587` passes base10 and a null
 end-pointer to `strtoul`; the integer-value calls likewise pass no end-pointer
 (`0x401630`, `0x4016F8`). The caller does not validate consumed length at

@@ -12,6 +12,7 @@ identity; do not infer that the audit has resumed. The latest bounded
 `r5dumper.exe` read-loop and tokenizer findings are in
 `CompanionBinaryConnections.md`; `HWStats.md` and
 `HWStatsRamAndProcessors.md` cover report framing and processor-count format.
+The byte tokenizer and processor-count text have bounded C# projections.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,
@@ -36,7 +37,8 @@ available in the current session.
 
 Ghidra 12.2 and Temurin JDK 25 are installed under
 `/home/deck/.local/opt/rea-tools/` and configured in
-`/home/deck/.config/rea/rea.json`. REA 7.2.0 CLI's Ghidra provider passed a
+`/home/deck/.config/rea/rea.json`. The .NET 8 SDK is installed at
+`/home/deck/.local/opt/dotnet/dotnet`. REA 7.2.0 CLI's Ghidra provider passed a
 read-only function analysis at VA `0x401D50` on the hash-matched `r5dumper.exe`
 (`63f5e802548809c1327a4569cd66953bc3edbfefb6177d753a403022c3194729`),
 parent Evidence ID `ev_1dd4f6c4335887c5c9761e486a862500cc3c5f8dda602fa125fb64c0807c027e`.

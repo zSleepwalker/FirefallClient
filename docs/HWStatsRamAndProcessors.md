@@ -64,7 +64,8 @@ static observation of the Linux-supplied sample, SHA-256
 `0ae559da740de2c51a77a652906f021833a17e2a634757c15a6ade5beb9d679d`,
 REA/Ghidra Evidence
 `ev_c1ac93302b20c4fe5d8d1981af9e69fe2f6f2de0d292d486e926942017ebc217`.
-It does not establish a live machine's processor count or CRT output success.
+`FormatProcessorCount` models this text from an explicitly supplied system
+mask; it does not query the host or establish CRT output success.
 
 ## Evidence and bounds
 
