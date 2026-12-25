@@ -48,3 +48,37 @@ implementation have not been observed.
 `Launcher.App.Main` (`0x06000004`) constructs `App`, calls
 `InitializeComponent`, and calls `Application.Run`; this is static entry
 point control flow, not evidence that the launcher was run.
+
+## Cache-clearing actions
+
+The texture and web cache handlers (`0x06000022` and `0x06000023`) obtain
+`DeploymentCommon.BuildInformation.GetInstalledSettingsDirectory`, combine it
+with `cache\vt` and `awesomium\Cache` respectively, and pass the result to
+`DeleteAndReplaceDir` (`0x06000024`) with labels `texture` and `web`.
+The helper returns without action if either argument is null or empty, or if
+the directory does not exist. Otherwise it sets the window cursor to wait,
+calls `Directory.Delete(path, true)`, recreates the directory, and logs
+success. It catches `System.Exception` and logs the exception message; a
+finally handler resets the cursor to null. If deletion succeeds but recreation
+fails, the CIL does not provide a rollback. The settings-directory helper's
+result, actual filesystem effects, and platform-specific path interpretation
+remain unobserved.
+
+## Embedded browser navigation
+
+The player-guide, patch-notes and community handlers (`0x06000025` through
+`0x06000027`) set `mBrowserNavigationRequested` and assign the embedded
+browser a URI returned by the corresponding `DeploymentCommon.BuildInformation`
+helper. `WebBrowserOnNavigating` (`0x0600000d`) checks that flag: when false,
+it cancels the navigation and calls `Process.Start` with the event URI's string;
+on the normal return path it clears the flag. When true it skips that cancel
+and process-start path, then clears the flag. `OnWindowLoaded` references the
+handler. The flag is not an origin or URI check in this method, and actual
+navigation, external process handling, helper-returned URLs and exceptions
+remain unobserved.
+
+Separate forum and support handlers (`0x06000028` and `0x06000029`) pass the
+literal URLs `http://www.firefall.com/community` and
+`https://support.firefall.com` to `ProcessStartInfo` and `Process.Start`, then
+mark their routed event handled. Those literals do not establish that the
+sites remain available or were opened.
