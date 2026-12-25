@@ -122,6 +122,29 @@ literal URLs `http://www.firefall.com/community` and
 mark their routed event handled. Those literals do not establish that the
 sites remain available or were opened.
 
+## Compiled window connections
+
+The embedded `Launcher.g.resources` contains `mainwindow.baml`, SHA-256
+`420991d517f57f8fef58c9d8ac29f23156eaf4c688359434ddfcef8e88a6deaa`.
+REA decoded its complete 325-element tree as `Launcher.MainWindow`
+(`ev_c1cae81ebf06c877d57809fd2d39ddc03dfe4d1d62d7965e2b040286cda09cb2`;
+session export `files/launcher-baml-evidence.json`). Static BAML connection IDs
+and the connector method's CIL switch agree on these bindings:
+
+- Menu IDs 8, 9 and 10 are labeled `Check/Repair Installation`, `Clear the
+  streaming texture cache` and `Clear the in-game browser cache`, respectively;
+  their handlers are `OnForceCheckClick`, `OnClearTextureCacheClick` and
+  `OnClearAwesomiumCacheClick`.
+- IDs 13 and 14 name `mLaunchButton` and `mPatchButton`, connected to their
+  respective click handlers. Both have initial BAML visibility `Collapsed`;
+  this does not establish their eventual runtime visibility.
+- IDs 17, 18 and 19 connect radio buttons to the player-guide, patch-notes and
+  community handlers.
+
+The connector switch table was read from the matching launcher CIL at file
+offset `6504` (method body IL start). Connections and initial properties are
+static declarations, not observed UI interactions.
+
 ## Startup arguments
 
 `Launcher.App.OnStartup` (`0x06000002`) initializes networking through
