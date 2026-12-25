@@ -60,9 +60,34 @@ the directory does not exist. Otherwise it sets the window cursor to wait,
 calls `Directory.Delete(path, true)`, recreates the directory, and logs
 success. It catches `System.Exception` and logs the exception message; a
 finally handler resets the cursor to null. If deletion succeeds but recreation
-fails, the CIL does not provide a rollback. The settings-directory helper's
-result, actual filesystem effects, and platform-specific path interpretation
-remain unobserved.
+fails, the CIL does not provide a rollback. Actual filesystem effects and
+platform-specific path interpretation remain unobserved.
+
+The supplied `DeploymentCommon.dll` (SHA-256
+`33848e8ca80dfad7b6883d5a57fc55834411e574cee6467c753b77ad4523dae0`,
+MVID `9a19c628-11c0-4cb9-b06d-1f65fa18b4a3`) implements the settings helper.
+REA member Evidence parent:
+`ev_6c195fb3304e1671ec61703bf128f92560dfb64af095b65d8ed00f83e322c8c7`;
+session export: `files/deployment-buildinformation.json`. Its
+`GetInstalledSettingsDirectory` (`0x06000033`) returns
+`Instance.UserSpecifiedSettingsDirectory` unless that result is null, in
+which case it reads registry value `SettingsDirectory`. A non-null empty
+string does not trigger that particular fallback.
+
+The user-specified getter checks the installed version, installation directory
+and `firefall.ini`, then looks for section `FilePaths`, key `WritePath`. If
+those checks fail, it returns the default settings directory. On the INI path
+it lowercases the value, conditionally replaces `%localappdata%` on Windows
+XP, expands environment variables, removes double quotes, changes backslashes
+to slashes, and takes the portion before the first semicolon when present.
+The default combines the local-application-data folder with
+`Red 5 Studios\{0}`, substituting the display product identifier with spaces
+replaced by underscores. The registry helper opens
+`HKLM\Software\Red 5 Studios\{product identifier}\` and returns the named
+value only if it is a string. `Instance` initialization also calls a JSON
+download helper on its uncached path; no network request was performed during
+this analysis. Runtime configuration, registry values and returned paths are
+unknown.
 
 ## Embedded browser navigation
 
