@@ -2,7 +2,7 @@
 
 ## Current continuation
 
-The audit remains incomplete. Use `files\audit-section-coverage.md` and its JSON companion for current coverage; regenerate after documentation changes with `files\update-audit-coverage.py`. The tracker is a routing inventory, not claim verification. Reconcile partial units before unchecked ones; do not copy tracker snapshots here. Use `files\evidence-audit-ledger.md` and `files\audit-corpus-inventory.md` for evidence, corrections, limitations, and the worklist. If these artifacts are unavailable, reconstruct coverage rather than assuming completion.
+The audit remains incomplete. The previous session's `files\audit-section-coverage.md`, JSON companion, `files\update-audit-coverage.py`, `files\evidence-audit-ledger.md`, and `files\audit-corpus-inventory.md` are not present in the current Linux session or repository. Recover them from the Windows session if possible; otherwise reconstruct coverage before choosing the next audit unit. The tracker is a routing inventory, not claim verification. Reconcile partial units before unchecked ones; do not copy tracker snapshots here.
 
 Preserve the evidence exports referenced by the ledger, especially `files\firefall-evidence-bundle-audit-latest.json` and `files\firefall-evidence-bundle.json`; use the ledger for their scope and citation relationships. Neither the exports nor tracker status independently verifies every claim.
 
@@ -10,7 +10,31 @@ Preserve the evidence exports referenced by the ledger, especially `files\firefa
 
 Active sample: `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`, 40,197,848 bytes, SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. Use `BinaryLayout.md` for PE/raw address translation: IDA addresses are flat file offsets; `.text` raw-to-VA adds `0x400C00` (for example raw `0x388330` -> VA `0x788F30`). Do not substitute `.original`. Keep work read-only: do not execute the sample or modify the executable or IDB. Static observations do not establish runtime execution or outcomes.
 
-Current environment (2026-12-09): REA `binary_session` reports Ghidra 12.2 open and bound to the pinned target, but current MCP analysis activity is unobserved. A recent MCP `binary_overview` and focused function query failed with Java heap OOM. The separate headless CLI retry succeeded with a 20-GB heap and 3,600,000 ms startup timeout for VA `0xFC29A0`; its complete Evidence bundle is `files\ghidra-secure-failure-function-20g.json`, parent Evidence ID `ev_69e39c288c7540f63f3752ff3a54a7539c67a553e5aa8c84beab46aca78bafc6`. It confirms the secure-failure callback branch already documented in `ClientApiWinHttp.md`; treat pseudocode as Ghidra-derived, and note the analyzer omitted fallthrough after terminal calls at VAs `0xFC2E05` and `0xFC2F5A`. The MCP import is ephemeral and checkpoint mode is disabled; the MCP session retained no Evidence records after the restart. Runtime Ghidra startup settings reset when REA restarts. After the user's MCP restart, direct IDA function queries are responding and have been used for the current CrashHandler trace; REA's separate IDA provider remains unverified. These are connection/provider facts, not independent proof that any stored analysis annotations match the sample; corroborate consequential claims against pinned bytes. A prior CLI Ghidra cold import took approximately 20 minutes at 8 GB.
+Linux environment (2026-12-25): the supplied
+`/run/media/deck/PNY 1TB SATA SSD/steamapps/common/Firefall/system/bin/FirefallClient.exe`
+is 40,197,848 bytes, but SHA-256
+`e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`.
+It matches the previously recorded `.original` identity, not the pinned
+analysis image, despite its filename. The pinned image was not found among
+client-named files in the supplied directory and its immediate subdirectories.
+Recover the pinned image before continuing the pinned-client audit; do not
+assume previous addresses or findings apply to this file without a bounded,
+independently verified comparison. The Windows evidence exports above were not
+available in the current session.
+
+Ghidra 12.2 and Temurin JDK 25 are installed under
+`/home/deck/.local/opt/rea-tools/` and configured in
+`/home/deck/.config/rea/rea.json`. REA 7.2.0 CLI's Ghidra provider passed a
+read-only function analysis at VA `0x401D50` on the hash-matched `r5dumper.exe`
+(`63f5e802548809c1327a4569cd66953bc3edbfefb6177d753a403022c3194729`),
+parent Evidence ID `ev_1dd4f6c4335887c5c9761e486a862500cc3c5f8dda602fa125fb64c0807c027e`.
+The export is `files/r5dumper-ghidra-smoke.json` in this Linux session, not a
+repository file. The already-running MCP server did not pick up the new
+provider configuration, even after refreshing candidates; restart/reconnect
+it before Ghidra MCP analysis. CLI analysis remains available. Prior Ghidra
+analysis of the large pinned client needed a 20-GB heap and a long startup
+timeout; runtime settings do not survive REA restarts, and ephemeral imports
+do not preserve metadata. Do not treat static analysis as runtime observation.
 
 ## Where to continue and unresolved gaps
 
