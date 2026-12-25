@@ -31,19 +31,40 @@ With the lookup's arguments, token extraction at `0x16E7240` accepts either
 single or double quotes and decodes quoted token bytes in place when no
 destination buffer is supplied. For a closing quote, it writes a terminating
 NUL at the decoded end and advances the parser cursor past that quote. It also
-recognizes raw tokens through a separate branch. The initial separator scan accepts the
-same five bytes listed above. Restoring the cursor on a normal lookup miss
-does not undo those earlier in-place writes. REA Evidence
+recognizes raw tokens through a separate branch. The initial separator scan
+accepts the same five bytes listed above. Restoring the cursor on a normal
+lookup miss does not undo those earlier in-place writes. REA Evidence
 `ev_f7d9cd7396b16a410c777ab66e7925865e1745581eb060ef700c0f61ba1b697f`.
 Exact malformed-input, escape and buffer-boundary behavior needs further
 bounded analysis; these observations do not establish JSON compliance.
 
-The unmatched-value helper at `0x16E6F50` branches on the next value:
-arrays are traversed recursively, object handling is delegated to other
-helpers, and the remaining branch invokes token extraction (Evidence
+For the quoted-token branch, assembly loads the byte after the opening quote
+at `0x16E7418` before comparing that position with the parser's end pointer
+at `+8`. Likewise, after a backslash it increments the cursor and loads the
+next byte at `0x16E7445` without first checking that new position against the
+end. If either position equals the logical end, the load is outside that
+logical range; the backing allocation and any runtime fault are unknown.
+
+The unmatched-value helper at `0x16E6F50` branches on the next value after
+skipping separators: arrays are traversed recursively, object handling is
+delegated to other helpers, and the remaining branch invokes token extraction
+(Evidence
 `ev_a5b4f6c308cec3a22d660785827435d12138e0fd24f63034520d22ceccde4f4c`).
-Object semantics, malformed structures and runtime effects remain unknown.
+For an object, `0x723B50` consumes `{`, then `0x785250` repeatedly checks
+for `}`, otherwise reads a key, requires `:`, and skips the value recursively.
+For an array, `0x784C40` consumes `[`, then the skip helper repeatedly checks
+for `]` or recursively skips a value. Both entry helpers increment the signed
+depth at `+0x10C`, throwing when it exceeds the limit at `+0x110`; successful
+closing paths decrement the depth. The actual configured limit and exception
+cleanup are not established. Evidence:
+`ev_76f4144b26ac6fffa02767fca1770d988e1670874258534e3680313f565752e5`,
+`ev_176de4afdb24988567b9ce3548195002056a42b36a0d74b4ec360ebaf36c2087`,
+`ev_00d7007ed44ede3ae990ad22ac6cd6aa6154577835e4fca8599e63a565f8553c`,
+and `ev_82bbde7299df34eff304d0e44bfe69909779e1490ce438825a83d77de31780a8`.
+Malformed structures and runtime effects remain unknown.
 
 Session Evidence files are `files/client-inventory-token-lookup.json`,
 `files/client-token-helper.json`, `files/client-token-delimiter.json`, and
-`files/client-token-skip.json`.
+`files/client-token-skip.json`, `files/client-object-skip.json`,
+`files/client-parser-0x723b50.json`, `files/client-parser-0x784c40.json`,
+and `files/client-parser-0x16e7170.json`.

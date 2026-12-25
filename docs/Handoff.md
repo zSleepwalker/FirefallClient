@@ -30,7 +30,7 @@ and `files/hwstats-variadic-writer.json`.
 
 ## Target identity and constraints
 
-Active sample: `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`, 40,197,848 bytes, SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. Use `BinaryLayout.md` for PE/raw address translation: IDA addresses are flat file offsets; `.text` raw-to-VA adds `0x400C00` (for example raw `0x388330` -> VA `0x788F30`). Do not substitute `.original`. Keep work read-only: do not execute the sample or modify the executable or IDB. Static observations do not establish runtime execution or outcomes.
+Paused audit sample: `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`, 40,197,848 bytes, SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. Use `BinaryLayout.md` for PE/raw address translation: IDA addresses are flat file offsets; `.text` raw-to-VA adds `0x400C00` (for example raw `0x388330` -> VA `0x788F30`). Do not substitute `.original`. Keep work read-only: do not execute the sample or modify the executable or IDB. Static observations do not establish runtime execution or outcomes.
 
 Linux environment (2026-12-25): the supplied
 `/run/media/deck/PNY 1TB SATA SSD/steamapps/common/Firefall/system/bin/FirefallClient.exe`
@@ -57,11 +57,15 @@ provider configuration, even after refreshing candidates; restart/reconnect
 it before Ghidra MCP analysis. CLI analysis remains available. Prior Ghidra
 analysis of the large pinned client needed a 20-GB heap and a long startup
 timeout; runtime settings do not survive REA restarts, and ephemeral imports
-do not preserve metadata. The supplied client's completed owned Program is in
-`files/ghidra-client-checkpoints`; a subsequent CLI query restored that checkpoint
+do not preserve metadata. This Linux session's `files/` is
+`/home/deck/.copilot/session-state/fb389146-ef11-42b3-a6ad-266be11b0d78/files/`.
+The supplied client's completed owned Program is in its
+`ghidra-client-checkpoints` subdirectory; a subsequent CLI query restored it
 without rerunning auto-analysis. Set `REA_GHIDRA_CHECKPOINT_DIR` to that
-directory and use the same target and provider profile to reuse it. Do not
-treat static analysis as runtime observation.
+directory, `REA_GHIDRA_STARTUP_TIMEOUT_MS=3600000` and
+`GHIDRA_HEADLESS_MAXMEM=20G`, and use the same target and provider profile.
+Do not run concurrent processes against the same checkpoint. Do not treat
+static analysis as runtime observation.
 
 ## Where to continue and unresolved gaps
 
