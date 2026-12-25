@@ -82,3 +82,26 @@ literal URLs `http://www.firefall.com/community` and
 `https://support.firefall.com` to `ProcessStartInfo` and `Process.Start`, then
 mark their routed event handled. Those literals do not establish that the
 sites remain available or were opened.
+
+## Startup arguments
+
+`Launcher.App.OnStartup` (`0x06000002`) initializes networking through
+`DeploymentCommon.Utils.InitializeNetworking`, clears cached culture data,
+and examines each WPF startup argument:
+
+- An argument equal to `--forceCheck` using
+  `StringComparison.InvariantCultureIgnoreCase` sets application property
+  `ForceCheck` to true.
+- An argument for which `StartsWith("--installDir")` is true, containing `=`
+  and not ending in `=`, is split on `=`. The second element has all double
+  quotes removed and is stored in application property `installDir`.
+- An argument for which `StartsWith("--culture")` is true, containing `=`
+  and not ending in `=`, is split on `=`. The second element is passed to the
+  `CultureInfo` constructor and becomes the selected culture.
+
+The two prefix checks use the single-argument `String.StartsWith` overload;
+the code does not require `=` immediately after the prefix and does not
+rejoin later `=`-separated elements. After scanning, it passes the selected
+culture to `SetDefaultCulture`, sets the logger application name to
+`FirefallLauncher`, and calls the base startup method. Exceptions and the
+effects of the external networking helper remain unobserved.
