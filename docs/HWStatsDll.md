@@ -51,7 +51,28 @@ Thus, if normal control reaches cleanup after a null-path call, it calls
 opens, formatting errors, and stream errors, and effects on other modules'
 streams remain unverified.
 
+## MAC-address helper
+
+`hwStatsGetMacAddr` jumps to `0x100036E0` (REA Evidence
+`ev_a44ca181c1bb27db2e765159049d77a3768a84d6b272aa92a1af84b3c8a67f23`).
+It requests NetBIOS adapter enumeration (`0x37`) into a 256-byte stack
+buffer, then for each returned LANA issues reset (`0x32`) and adapter-status
+(`0x33`) requests. The status request uses `*` padded with spaces as its
+call name and a 600-byte global result buffer. On the first zero status
+return, it copies the first six result bytes to the supplied output pointer
+and returns; if no status succeeds, it returns without writing those bytes.
+No null-output check is present on the success path.
+
+The enumeration and reset return values are not checked. The enumeration
+buffer is not initialized by this function before the request, so failure
+does not establish a valid count or adapter list. The report caller does not
+initialize its six-byte destination before calling the helper and formats
+those bytes afterward without checking a result. The actual values and API
+failure behavior are unobserved, and the shared result buffer does not itself
+establish concurrency safety.
+
 The native function Evidence files in this Linux session are
 `files/hwstats-dll-write-body.json`, `files/hwstats-dll-link-body.json`,
 `files/hwstats-dll-changed-body.json`, `files/hwstats-dll-constructor.json`,
-`files/hwstats-dll-writer.json`, and `files/hwstats-dll-cleanup.json`.
+`files/hwstats-dll-writer.json`, `files/hwstats-dll-cleanup.json`, and
+`files/hwstats-dll-mac-body.json`.
