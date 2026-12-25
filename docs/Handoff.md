@@ -20,6 +20,8 @@ supplied `DeploymentCommon.dll` is `files/deployment-buildinformation.json`;
 process-check helper evidence is `files/deployment-utils.json`.
 Launcher window resource evidence is `files/launcher-baml-evidence.json`.
 `HWStatsDll.md` covers the separate DLL's exports and report-stream lifetime.
+`ClientOriginalInventoryTokenizer.md` records bounded tokenizer evidence for
+the supplied client without treating it as the pinned audit image.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,
@@ -55,7 +57,11 @@ provider configuration, even after refreshing candidates; restart/reconnect
 it before Ghidra MCP analysis. CLI analysis remains available. Prior Ghidra
 analysis of the large pinned client needed a 20-GB heap and a long startup
 timeout; runtime settings do not survive REA restarts, and ephemeral imports
-do not preserve metadata. Do not treat static analysis as runtime observation.
+do not preserve metadata. The supplied client's completed owned Program is in
+`files/ghidra-client-checkpoints`; a subsequent CLI query restored that checkpoint
+without rerunning auto-analysis. Set `REA_GHIDRA_CHECKPOINT_DIR` to that
+directory and use the same target and provider profile to reuse it. Do not
+treat static analysis as runtime observation.
 
 ## Where to continue and unresolved gaps
 
