@@ -6,6 +6,13 @@ The audit remains incomplete. The previous session's `files\audit-section-covera
 
 Preserve the evidence exports referenced by the ledger, especially `files\firefall-evidence-bundle-audit-latest.json` and `files\firefall-evidence-bundle.json`; use the ledger for their scope and citation relationships. Neither the exports nor tracker status independently verifies every claim.
 
+The user paused that audit on 2026-12-25 and requested continued analysis of
+the supplied files. Continue analysis separately, preserving each sample's
+identity; do not infer that the audit has resumed. The latest bounded
+`r5dumper.exe` read-loop findings are in `CompanionBinaryConnections.md`.
+The corresponding REA exports in this session are `files/r5-read-line.json`,
+`files/r5-extract-line.json`, and `files/r5-user-info.json`.
+
 ## Target identity and constraints
 
 Active sample: `D:\SteamLibrary\steamapps\common\Firefall\system\bin\FirefallClient.exe`, 40,197,848 bytes, SHA-256 `97362d668ff64778193a64759265e4ae90842043c4a15b627df9902fd9135445`. Use `BinaryLayout.md` for PE/raw address translation: IDA addresses are flat file offsets; `.text` raw-to-VA adds `0x400C00` (for example raw `0x388330` -> VA `0x788F30`). Do not substitute `.original`. Keep work read-only: do not execute the sample or modify the executable or IDB. Static observations do not establish runtime execution or outcomes.

@@ -119,6 +119,32 @@ Consequences established statically:
   then depends on retrieving child exit code0. These are control-flow facts,
   not a claim that arbitrary inputs or handles will complete successfully.
 
+### Successful empty reads and embedded NULs
+
+On the Linux-supplied `r5dumper.exe` with the SHA-256 above, a separate
+read-only REA/Ghidra analysis of `0x4012F0` (parent Evidence
+`ev_14d9e1265d2817bfd587c770be1a86f00d9bf2159a9a8b1d94cdfb1e07a1b5a8`)
+shows that the successful `ReadFile` path has **no zero-byte-count exit**:
+`0x40132D..0x40132F` branches on the API's Boolean result, while
+`0x401331..0x401342` places a NUL at the returned count and appends the
+buffer as a C string. It then retries extraction and, if no CRLF is found,
+returns to the read at `0x401352`. Thus a successful zero-byte read leaves
+the accumulation unchanged and causes another read; repeated such returns
+cannot complete a pending line on their own. The next read may block or
+return a different result, and this static branch does not establish how a
+particular pipe or file behaves at EOF.
+
+Likewise, a successful read containing NUL appends only the preceding bytes;
+bytes after that NUL in the same read are not retained for a later call.
+For example, with an empty accumulation, the chunk `41 00 42 0D 0A` appends
+only `41` and yields no complete line. The extraction helper's search for the
+first CRLF and removal of the line and delimiter are supported by Ghidra Evidence
+`ev_aa6aba2b6834a69f2daad0326a9e2185138b473f9fa41efc975ada7fcb07c38b`;
+the enclosing empty-line decision is in Evidence
+`ev_61c9b24b1ac692c414f2477c1cc186041501553ce8b81661c9c7bb35a92141f4`.
+These are static, conditional observations, not a live pipe capture; native
+allocation failures, concurrent writers, and actual read results remain unknown.
+
 ## Actual stream ledger
 
 The table gives the producer's stream-type `push` instruction; each is five
