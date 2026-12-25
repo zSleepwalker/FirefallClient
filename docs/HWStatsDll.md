@@ -1,0 +1,57 @@
+# hwstats.dll
+
+Static, read-only analysis of the supplied 51,200-byte PE32 x86 DLL,
+SHA-256 `fc2219902d1de45593edcb84a79e353316a067327b2bbb14b4da6a0f05533a2f`.
+It is a distinct sample from `HWStats.exe`; matching names do not establish
+identical code or runtime use. The DLL was not loaded or executed.
+
+## Export table and link function
+
+REA export Evidence
+`ev_0da45af3bc89445a5a450cc2f184b2319ca630c2299a5e2aa8170c9c12048253`
+lists four non-forwarded exports at image base `0x10000000`:
+`hwStatsChanged` at `0x10001005`, `hwStatsGetMacAddr` at `0x100010A5`,
+`hwStatsLink` at `0x10001046`, and `hwStatsWrite` at `0x10001050`.
+The export directory calls the image `HWStats.dll`. Import Evidence parent
+`ev_4d8fe69778956d7ffe4d37d1de097d2caa52c6899fe59ad5184d5eb89eac66c2`
+reports eight standard import descriptors and no delay-import rows.
+`files/hwstats-dll-inventory.json` is the Linux session export.
+
+`hwStatsLink` jumps to `0x10003C30`. For a non-null argument, that body writes
+the addresses of `hwStatsWrite`, `hwStatsChanged`, and `hwStatsGetMacAddr`,
+in that order, into three consecutive four-byte slots; a null argument causes
+no writes. REA Evidence `ev_bbbae522f172676a34e5b6a92d7a532aa32e7d31915b53f017ea364ff9558e18`.
+Valid writable storage and a consumer of the table are not established.
+
+`hwStatsChanged` jumps to `0x100036D0`, whose entire body is `mov eax, 1;
+ret`; it does not inspect a prior report in this body. REA Evidence
+`ev_4b0ef63dc4d3098122ed73cd7cf3f01e71307db1143d933a323556cdafce2dc7`.
+
+## Report output lifetime
+
+`hwStatsWrite` jumps to `0x10003B40` (REA Evidence
+`ev_2790d6bda1638fa2b5b058ca21a45d737a867907a34458fd52427f319bab1123`).
+The body calls `CoInitialize(NULL)`, initializes a report object with its
+path argument, obtains a MAC address and emits a formatted line, calls
+additional report helpers, destroys the report object, and then calls
+`CoUninitialize`. The initialization result is not checked in this body.
+This is static call order, not a claim that the report is generated.
+
+The object constructor at `0x10003C80` initializes its name slots and depth,
+uses this DLL's CRT stdout stream when the path is null, or calls
+`fopen_s(&stream, path, "w")` otherwise. It ignores the `fopen_s` return
+(`ev_eac0060e0285c652e608cea28db94e6b1b406da7ae58ce3625436b2ab6d26b22`).
+The variadic writer at `0x10004060` calls `_vsnprintf_s` with size and count
+`0xFD0`, then passes the buffer and stored stream to `fputs` without checking
+the stream or either result (`ev_f40281fdf2370ec117bc36bca29d1bb7fcf80bb71a92f93ec4e92c854026729f`).
+The destructor at `0x10003D20` frees 20 non-null stored pointers and closes a
+non-null stored stream (`ev_8a6c55d611f6cbe81323d5cd28b8f424198995e7c974768c508967503afa933e`).
+Thus, if normal control reaches cleanup after a null-path call, it calls
+`fclose` on the selected CRT stdout stream as well. CRT behavior on failed
+opens, formatting errors, and stream errors, and effects on other modules'
+streams remain unverified.
+
+The native function Evidence files in this Linux session are
+`files/hwstats-dll-write-body.json`, `files/hwstats-dll-link-body.json`,
+`files/hwstats-dll-changed-body.json`, `files/hwstats-dll-constructor.json`,
+`files/hwstats-dll-writer.json`, and `files/hwstats-dll-cleanup.json`.
