@@ -63,6 +63,30 @@ Thus, if normal control reaches cleanup after a null-path call, it calls
 opens, formatting errors, and stream errors, and effects on other modules'
 streams remain unverified.
 
+## RAM and processor count
+
+The report body calls `0x10003170`, which queries `GlobalMemoryStatus` and
+shifts `dwTotalPhys` right by 20 to choose a RAM format. Below 1024 shifted
+units, the assembly passes the original byte count to `ram = %d MB\n`;
+otherwise it prints the shifted value divided by 1024 as
+`ram = %.2f GB\n`. The MB-labelled branch therefore does not pass the
+shifted value to the formatter. This uses the legacy 32-bit memory status
+field, not an independently observed physical-memory measurement.
+
+The same routine initializes both affinity masks to zero, calls
+`GetProcessAffinityMask` for the current process without checking its return,
+and counts set bits in the **system** affinity mask. It writes that count as
+`nprocessors`: values below 10 are decimal digits, while larger values use
+eight-digit hexadecimal prefixed by `0x`. On a failed API call that leaves
+the initialized mask untouched, the resulting count is zero. It then calls
+the `CPUID` section routine. Evidence:
+`ev_077fa3c9c6c9f3c3b57d1291c476e9a9055cc0cc9f48d61d438c68d850d879cf`,
+`ev_6beef31eabd190461afc394435e02491ceedfaf4fa629f26cc0c2ff92036e503`,
+`ev_d66948626769c11433eed8d51ee51371f814dc20ba28e123a737492519a4573a`.
+No runtime values or API outcomes were observed. Session exports are
+`files/hwstats-dll-section-10003170.json` and
+`files/hwstats-dll-numeric-format.json`.
+
 ## Monitor section
 
 The report body calls `0x100030C0`, which opens a `Monitors` section and
