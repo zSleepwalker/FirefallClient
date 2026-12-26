@@ -88,6 +88,18 @@ unsigned field; other helper paths in the full sort remain unverified
 `ev_0ebbad8d1604239bf0e476be689249b732ebd75d52503c9336323b6ab00d13fa`,
 `ev_0167196c24ffa0971545535edef56ff163dc75baa58fd09eb46704844d8e64e9`,
 `ev_aebe92ecea0ca0a381f9affafefb9ce4bd547c0d7d33faf73cbb6431a545329b`).
+The buffered-sort branch `0xA931D0` invokes the small-range sorter on
+32-pointer chunks, then alternates merge helpers `0xA97240` and
+`0xA97360` as its run size grows. The former calls `0xA994A0`, which
+compares the same unsigned `+4` field while merging; the latter calls the
+previously inspected `0xA97450`. Pointer-transfer and rotation paths also
+invoke additional helpers and `memmove`; complete ordering, allocation
+failure behavior and actual data remain unverified. Evidence:
+`ev_43f1a8fea26a81c2c559cba1b54449487353cb7d8d2e972d9ed28dca8613bf60`,
+`ev_f6414c95c8593fdb85b3231f4012b5906d3adc3670221b540f027fa75da38d5b`,
+`ev_062d024eb98ff1d9ea042f802ca9199c0c716d406109adfc9699fb89a8942b2b`,
+`ev_913d0deda90efebc467cd1e6a34e64994d8606851a3d5d182bb0b8234b5cdb31`,
+`ev_41d075d6dd65c938a2f4a4dd15401e9761a0c6e0db90da17753c812725c35425`.
 
 ## Lookup and cursor behavior
 
