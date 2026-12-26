@@ -90,6 +90,28 @@ stack-tracking limitations for both registry helpers. Evidence:
 `ev_0313d9d010da98ab805b1c63d1eb99f5374ef0690bb76d5aaf2ee704a13b7857`,
 `ev_f554de24d68fec1be55d94602e8d700ff2f8a8c1c3790e81308822899863bf83`.
 
+## DriveSpace section
+
+The report body calls `0x10003930` to open `DriveSpace`, visit drive letters
+`C` through `Z`, and query `GetDriveTypeA` on each root. Only type `3`
+(`DRIVE_FIXED`) reaches the capacity helper. For each such drive, the helper
+`0x10003250` calls `GetDiskFreeSpaceExA`; its calculations use the first
+output, free bytes available to the caller, rather than total drive capacity.
+On API failure it writes zero to the requested result slots. Evidence:
+`ev_4e97e36436b20117bdaef9f0074ec9225a6bb28b9ef199a91a92d2d46c731f58`,
+`ev_cb9eb755ba2dbae67ef9c7894750fb4a89d36570fcced2e006b161aaffd25059`.
+
+The helper forms a single-precision MB value from the low 20 bits and a
+signed 32-bit combination of the remaining bits, then forms its GB value
+as MB divided by 1024 plus the high DWORD shifted right by eight. The report
+accumulates both values separately. For each fixed drive it prints the GB
+value when greater than 1, otherwise the MB value when greater than 1; it
+uses three decimal places and omits the entry otherwise. It applies the same
+selection to the accumulated `total`. These labels and calculations are
+static observations, not a guarantee of conventional unit conversion or
+observed disk values. Session exports are `files/hwstats-dll-report-section.json`
+and `files/hwstats-dll-drives-capacity.json`.
+
 ## MAC-address helper
 
 `hwStatsGetMacAddr` jumps to `0x100036E0` (REA Evidence
