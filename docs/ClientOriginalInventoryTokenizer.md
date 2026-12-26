@@ -70,6 +70,29 @@ a null pointer. Other raw tokens return the internal buffer. Evidence:
 `ev_ea8ac2fdc668a42b66b1588a020697053d6385a7e918c27318f3ee698119afa2`
 and the token-helper evidence above.
 
+Quoted tokens recognize `\b`, `\f`, `\n`, `\r`, `\t`, and `\v`, emitting
+the corresponding control byte. They also recognize `\x` followed by two
+hex digits and `\u` followed by four; the hex helper accepts ASCII digits
+and either letter case and throws on another character. For `\x`, values
+below `0x80` emit one byte, while larger values use the character-emission
+helper. Each `\u` value is separately passed to that helper, which emits
+one to three UTF-8-shaped bytes for the 16-bit value. It does not combine
+surrogate pairs in this path: for example, `\uD83D\uDE00` emits
+`ED A0 BD ED B8 80`, not the UTF-8 encoding of a combined character.
+This is a static byte-level conclusion, not an observed runtime result.
+Evidence:
+`ev_568aa75d540f19346a19cfdb9889c577ae24ecb896ef68fea01e229396df66c5`,
+`ev_292dd9cf3cbfd0368c14e570227e51e13a8104f0cdcef01a265b094364aa14c1`,
+and the token-helper evidence above.
+
+The escape dispatch also starts a numeric escape on `0` through `7`; it
+consumes up to two following bytes when each is `0` through `8`, combining
+them by multiplying the previous value by eight and adding the next digit,
+then storing the low byte. For example, `\08` emits byte `08`, whereas
+`\8` follows the ordinary escaped-byte path and emits ASCII `8`. The range
+is derived from the dispatch table in the supplied image and instructions
+`0x16E757D–0x16E75D6`, not from a standard JSON grammar.
+
 For the quoted-token branch, assembly loads the byte after the opening quote
 at `0x16E7418` before comparing that position with the parser's end pointer
 at `+8`. Likewise, after a backslash it increments the cursor and loads the
@@ -103,4 +126,5 @@ and `files/client-parser-0x16e7170.json`.
 Setup and receiver evidence is in `files/client-inventory-receiver.json`,
 `files/client-inventory-reader.json`, `files/client-parser-0x16e6e50.json`,
 `files/client-parser-0x7261e0.json`, `files/client-parser-0x16e6d30.json`,
-and `files/client-parser-0x785350.json`.
+`files/client-parser-0x785350.json`, `files/client-parser-0x16e6d70.json`,
+and `files/client-parser-0x16d0aa0.json`.
