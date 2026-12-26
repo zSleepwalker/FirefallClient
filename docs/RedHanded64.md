@@ -79,3 +79,15 @@ Evidence:
 `ev_64d0375a1fe51d117945857a4dd85e937e5cb1119f14afce99f63d99f79f3af7`,
 `ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`,
 and the caller Evidence above.
+
+For `0x10006`, the source text starts as `<<UNSPECIFIED>>`. A non-null
+exception record with a code other than `0x012ED500` or `0x012ED501`
+replaces it with `EXCEPTION`; code `0x012ED501` also selects dump flags 2.
+For either private code, a parameter count of at least two enables a
+64-bit length at record offset `+0x20` and a source pointer at `+0x28`.
+Lengths through 1024 are passed to `ReadProcessMemory`; failure substitutes
+`<<BADMEM>>`, while a larger length substitutes `<<TOOLONG>>`. A null
+record or insufficient parameter count leaves the initial marker. The
+formatted string uses `%s`, so embedded NUL bytes limit the emitted text.
+These are static branches, not captured exception data. Evidence:
+`ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
