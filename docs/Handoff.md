@@ -21,7 +21,9 @@ process-check helper evidence is `files/deployment-utils.json`.
 Launcher window resource evidence is `files/launcher-baml-evidence.json`.
 `HWStatsDll.md` covers the separate DLL's exports and report-stream lifetime.
 `ClientOriginalInventoryTokenizer.md` records bounded tokenizer evidence for
-the supplied client without treating it as the pinned audit image.
+the supplied client without treating it as the pinned audit image. Continue
+its inventory reader and catalog-dependent `accept_types` semantics there;
+runtime delivery and full malformed-input behavior remain unverified.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,

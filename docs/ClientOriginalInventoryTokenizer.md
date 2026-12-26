@@ -23,6 +23,26 @@ before returning its current pointer (Evidence
 `ev_dc72645eb03a97476278cef202744f0be6644983075e141b8ccc5f8ad12d7953`);
 the actual allocation and lifetime depend on its caller and helper.
 
+On the version-2 inventory path, `0xCB87B0` reads each definition's
+`length` and each slot's `item_sdb_id` with `strtoull` using base zero and
+no end-pointer output, except that a token starting with `-` produces zero.
+It stores the low 32 bits of the conversion result. `quantity` is read with
+`strtoll`, likewise with base zero and no end-pointer output, and its low
+32 bits are stored. No conversion-error checks are visible at these call
+sites; exact library overflow and downstream interpretation are not
+established. Assembly is in `files/client-inventory-reader.json`.
+
+The `item_guid` reader at `0x7854F0` follows the same leading-minus and
+base-zero unsigned conversion rule but stores all 64 result bits
+(Evidence `ev_9fba1392ac5754825f906162ee01511724d3a842b1eabed4adabb2dc1818948f`).
+For each `accept_types` array element, `0xCBFC70` appends a 32-bit value
+using that unsigned conversion rule; catalog-dependent transformation
+afterward is separate and remains unresolved (Evidence
+`ev_ba7d24b5b42403667dbc518cc077d2d1b167b05c1cef69fab3a7a4653b79f8da`).
+The required-array wrapper at `0xA4A3B0` performs required-key lookup before
+consuming `[` (Evidence
+`ev_4ebd9a61d2821540ceb041e3715fdc959b43e9c1b3984972594f06ed140ebe73`).
+
 ## Lookup and cursor behavior
 
 The function at PE VA `0x7852A0` (REA/Ghidra Evidence
@@ -127,4 +147,5 @@ Setup and receiver evidence is in `files/client-inventory-receiver.json`,
 `files/client-inventory-reader.json`, `files/client-parser-0x16e6e50.json`,
 `files/client-parser-0x7261e0.json`, `files/client-parser-0x16e6d30.json`,
 `files/client-parser-0x785350.json`, `files/client-parser-0x16e6d70.json`,
-and `files/client-parser-0x16d0aa0.json`.
+`files/client-parser-0x16d0aa0.json`, `files/client-parser-0x7854f0.json`,
+`files/client-parser-0xcbfc70.json`, and `files/client-parser-0xa4a3b0.json`.
