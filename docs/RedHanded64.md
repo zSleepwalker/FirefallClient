@@ -110,6 +110,26 @@ Evidence:
 and the caller Evidence above. Session export:
 `files/redhanded64-exception-message.json`.
 
+## Private exception dispatch
+
+In the event loop, codes `0x012ED500` and `0x012ED501` take the branch
+that sets state 3; if it is still 3 afterward, the loop calls
+`TerminateProcess` on the monitored process handle. The branch invokes the
+crash handler if the prior state was zero or more than 2000 milliseconds
+have elapsed since the stored
+tick; otherwise it skips that invocation. Its continuation value is
+`0x80010001`.
+
+Code `0x012ED502` instead calls the crash handler only when the prior
+state is 0 or 2, sets state 1 and stores the current tick. Its continuation
+value is `0x10002`; this branch does not itself set the terminating state.
+Other state transitions or concurrent effects are outside this bounded
+trace, and neither branch establishes that any event was delivered.
+Evidence:
+`ev_cd00cb78369a2599a86d54a4a67d205209d704ca95b56942125a8afb629f4c0f`
+and `ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`.
+Session export: `files/redhanded64-event-loop-assembly.json`.
+
 ## Debugger command metadata
 
 The loop's caller `0x140004F70` requires a nonempty directory argument and
