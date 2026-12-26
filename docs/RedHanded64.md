@@ -153,8 +153,12 @@ When the loop's global active flag is nonzero, helper `0x140085EC0` calls
 process go through an internal helper: result 0 continues the event with
 `0x10002`, result 1 returns it to the outer loop, and result 2 continues
 it with `0x80010001`. An event for another process is returned directly to
-the outer loop. Other helper results and internal behavior remain
-unresolved.
+the outer loop. Other helper results remain unresolved. Its direct callee
+`0x1400FE900` opens the event thread; if
+`OpenThread` fails, it returns true. Otherwise it calls `GetThreadContext`
+without checking the return, dispatches selected events, and calls
+`SetThreadContext` if the resulting context differs from its saved copy.
+The dispatched helpers and actual context changes remain unverified.
 
 If waiting returns zero, the outer loop checks `GetExitCodeProcess`; it
 keeps looping when that call fails or reports `0x103`, otherwise it stores
@@ -163,9 +167,11 @@ When the active flag is zero, the loop instead constructs a synthetic
 wide debug-string event; if construction proceeds, it skips the ANSI
 remote-read branch and calls `ContinueDebugEvent`. Actual effects and flag changes are
 unobserved. Evidence:
-`ev_a3a7d2fb663a5f3d018b0cc9bae4c9928120ac8b477e2ee2894f5a552694f2b9`
+`ev_a3a7d2fb663a5f3d018b0cc9bae4c9928120ac8b477e2ee2894f5a552694f2b9`,
+`ev_845a9eaff2b9f6197e1a78f6e5c608959137fc00d10df372c52f8faeac84abe6`,
 and `ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`.
-Session export: `files/redhanded64-event-wait.json`.
+Session exports: `files/redhanded64-event-wait.json` and
+`files/redhanded64-event-filter.json`.
 
 ## Debugger command metadata
 
