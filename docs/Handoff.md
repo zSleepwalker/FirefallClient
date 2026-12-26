@@ -19,9 +19,8 @@ flow for the supplied managed launcher; its REA session export is
 supplied `DeploymentCommon.dll` is `files/deployment-buildinformation.json`;
 process-check helper evidence is `files/deployment-utils.json`.
 Launcher window resource evidence is `files/launcher-baml-evidence.json`.
-`HWStatsDll.md` covers the separate DLL's exports, report-stream lifetime,
-adapter data and monitor-registry enumeration; continue its remaining report
-sections there.
+`HWStatsDll.md` covers the separate DLL's exports and analyzed hardware-report
+sections; preserve its explicitly unverified branches when continuing.
 `ClientOriginalInventoryTokenizer.md` records bounded tokenizer evidence for
 the supplied client without treating it as the pinned audit image. Continue
 its inventory reader and `accept_types` catalog provenance there; runtime
@@ -29,8 +28,9 @@ delivery and full malformed-input behavior remain unverified.
 `Launcher369.md` covers the separate supplied launcher DLL's record exports,
 shared-data lifecycle and server getters; consumer binding, effective mapping
 name and live data remain unverified.
-`RedHanded64.md` begins analysis of the distinct 64-bit companion and its
-crash-dumper handoff; metadata production and runtime behavior remain open.
+`RedHanded64.md` covers the distinct 64-bit companion's crash-dumper handoff
+and selected metadata producers; remaining field provenance and runtime
+behavior remain open.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,

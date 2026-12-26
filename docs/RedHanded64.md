@@ -91,3 +91,21 @@ record or insufficient parameter count leaves the initial marker. The
 formatted string uses `%s`, so embedded NUL bytes limit the emitted text.
 These are static branches, not captured exception data. Evidence:
 `ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
+
+The event loop supplies `0x10007` as the crash handler's third argument.
+On the exception path, helper `0x140007B80` formats it from the exception
+record; on the RIP-event path, the loop formats `RIP error=%u type=%u`
+and passes a null exception record. For private exception codes
+`0x012ED500`–`0x012ED502`, the helper requires at least four parameters,
+then reads the 64-bit length at `+0x30` and source pointer at `+0x38`.
+Lengths through 1024 go to `ReadProcessMemory`; failure yields
+`RED5_HALT <<BADMEM>>`, lengths above 1024 yield
+`RED5_HALT <<MSGTOOLONG>>`, and fewer than four parameters yields
+`RED5_HALT <<NOMSG>>`. Other exception codes have separate descriptions.
+Unlike this message branch, the `0x10006` private-source branch above does
+not include `0x012ED502`. Event delivery and actual text remain unobserved.
+Evidence:
+`ev_b3c8037f5ec5d08cbccdf009b3489f00792eaf5556f5f3f82fd5483fb39fb315`,
+`ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`,
+and the caller Evidence above. Session export:
+`files/redhanded64-exception-message.json`.
