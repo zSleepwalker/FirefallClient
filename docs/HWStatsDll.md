@@ -63,6 +63,33 @@ Thus, if normal control reaches cleanup after a null-path call, it calls
 opens, formatting errors, and stream errors, and effects on other modules'
 streams remain unverified.
 
+## Monitor section
+
+The report body calls `0x100030C0`, which opens a `Monitors` section and
+enumerates subkey names under the normalized path
+`HKLM\SYSTEM\CurrentControlSet\Enum\DISPLAY`. It skips names exactly equal
+to `Default_Monitor`, case-sensitively, and emits every other returned name
+using `model = %s\n` after the report indentation helper. These are registry
+subkey names, not independently verified display model names. Evidence:
+`ev_4e33f8377a14724fcfe630fe83d4a05c0001bb5b8bfedd13a1416afa6f8d71f7`,
+`ev_25ac8290564be32e734459d65c8be2e1ab8a529026978a75b4cc3c3d10be1600`.
+
+The count helper `0x10004600` and indexed-name helper `0x10004740` each
+convert `/` to `\` and use `RegCreateKeyExA` with the HKLM root and access
+mask `0x8`. The count helper calls `RegEnumKeyExA` starting at index zero
+until the first nonzero return, then closes the key; zero can also result
+from failure to open the key. For each index the name helper opens the key
+again, calls `RegEnumKeyExA` once, closes it, and stores successful names in
+a reusable global buffer. A failed enumeration clears an existing buffer;
+a failed key open returns null. The report's subsequent comparison does not
+check the returned pointer. Registry contents can change between the count
+and indexed calls; actual names, API outcomes and runtime effects remain
+unobserved. These details were checked in assembly because Ghidra reported
+stack-tracking limitations for both registry helpers. Evidence:
+`ev_79f8953f2d31a36736e9e423f2986cf8146a9adae2081558e50f4e2aa3856a61`,
+`ev_0313d9d010da98ab805b1c63d1eb99f5374ef0690bb76d5aaf2ee704a13b7857`,
+`ev_f554de24d68fec1be55d94602e8d700ff2f8a8c1c3790e81308822899863bf83`.
+
 ## MAC-address helper
 
 `hwStatsGetMacAddr` jumps to `0x100036E0` (REA Evidence

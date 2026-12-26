@@ -19,7 +19,9 @@ flow for the supplied managed launcher; its REA session export is
 supplied `DeploymentCommon.dll` is `files/deployment-buildinformation.json`;
 process-check helper evidence is `files/deployment-utils.json`.
 Launcher window resource evidence is `files/launcher-baml-evidence.json`.
-`HWStatsDll.md` covers the separate DLL's exports and report-stream lifetime.
+`HWStatsDll.md` covers the separate DLL's exports, report-stream lifetime,
+adapter data and monitor-registry enumeration; continue its remaining report
+sections there.
 `ClientOriginalInventoryTokenizer.md` records bounded tokenizer evidence for
 the supplied client without treating it as the pinned audit image. Continue
 its inventory reader and `accept_types` catalog provenance there; runtime
