@@ -170,6 +170,33 @@ and the DLL import inventory parent
 Session exports are `files/hwstats-dll-section-10004980.json` and
 `files/hwstats-dll-sound-callback.json`.
 
+## Direct3D adapter report
+
+The report body calls `0x100024E0`, which loads `D3D9.DLL`, resolves
+`Direct3DCreate9`, and calls it with `0x1F`. Each failed step writes its own
+diagnostic; a loaded library is freed on the subsequent failure paths. After
+obtaining an interface, it gets the adapter count. Counts below two cause one
+call to the per-adapter writer with index zero, including when the count is
+zero. For larger counts it starts at zero and re-reads the count while
+iterating. It then releases the interface and frees the library.
+
+The per-adapter writer `0x10001B60` emits `D3DVersion = 9` and `AdapterId`.
+On a nonnegative `GetAdapterIdentifier` result it emits the driver,
+description, driver version, vendor/device/subsystem IDs, revision, device
+identifier and WHQL level. Only inside that successful branch does it query
+device capabilities; a nonnegative result produces the `GetDeviceCaps`
+section with capability fields, texture limits and shader information. The
+writer also calls a DirectDraw-related helper whose detailed behavior is
+not yet resolved. Numeric fields pass through the formatter described above;
+do not assume its textual values represent correctly formatted floating
+point fields. No live adapter count, identifiers, capabilities or failure
+outcomes were observed. Evidence:
+`ev_e86c507c49d3146b6a97e8263ac268ca14334af2b303624ceb5fa1a52d57ccdc`,
+`ev_b3e8c07a21a05cba8d062302249aeb9fe6d09586580bb7c33b1f88bca685d412`,
+`ev_18d37cd504c05cd73b6df79948faf07436a3bce3a9487c6d870d3fef1138ca24`.
+Session exports are `files/hwstats-dll-section-100024e0.json` and
+`files/hwstats-dll-report-10001b60.json`.
+
 ## Monitor section
 
 The report body calls `0x100030C0`, which opens a `Monitors` section and
