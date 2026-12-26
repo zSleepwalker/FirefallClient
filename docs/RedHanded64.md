@@ -43,3 +43,21 @@ Evidence:
 Session exports are `files/redhanded64-overview.json`,
 `files/redhanded64-dumper-handoff.json`, and
 `files/redhanded64-command-format.json`.
+
+## Metadata framing
+
+The caller at `0x140006690` builds a buffer from CRLF-terminated formatted
+records, then appends another CRLF before passing it to the handoff routine.
+The record templates use decimal stream IDs and the forms
+`%d|str|%s\r\n`, `%d|i32|%u\r\n` and `%d|i64|%llu\r\n`. In order, the
+observed IDs and kinds are `0x10000` str, `0x10002`–`0x10003` str,
+`0x10004`–`0x10005` i32, `0x10006`–`0x10007` str,
+`0x10008`–`0x10009` i64, `0x1000A` i32 and `0x1000B` str. Formatted
+records are appended only when their resulting string is nonempty.
+
+The same buffer is supplied on the optional second dumper call, whose
+fourth argument is 2. This is a static framing comparison with the
+32-bit companion, not proof of identical field sources or successful
+cross-bitness delivery. Evidence:
+`ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
+Session export: `files/redhanded64-caller.json`.
