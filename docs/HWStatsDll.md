@@ -87,6 +87,42 @@ No runtime values or API outcomes were observed. Session exports are
 `files/hwstats-dll-section-10003170.json` and
 `files/hwstats-dll-numeric-format.json`.
 
+## CPUID section
+
+The `CPUID` section routine `0x10002F60` calls `0x10002B50` to populate a
+68-byte local record. On its initialized path, the latter obtains the vendor
+string from CPUID leaf 0 and derives family, model and stepping fields from
+leaf 1. Its model-name helper uses a finite table of older AMD and Intel
+families and models, plus Cyrix and Centaur vendor names; unmatched cases
+leave the name empty. The section emits `processor`, a string `model`,
+numeric `family`, a second numeric `model`, and `stepping`.
+
+The section also passes `ProcessorNameString` and the registry path
+`HARDWARE/DESCRIPTION/System/CentralProcessor/0` to a lookup-and-write helper.
+If that helper returns nonzero, the caller tries the parent
+`HARDWARE/DESCRIPTION/System/CentralProcessor`. The lookup uses registry API
+calls under HKLM, but its decompilation has stack-tracking limitations; do not
+equate the return with a verified successful value read without further
+assembly analysis.
+
+On the initialized path, `feature` and `os_support` encode MMX, SSE, SSE2 and
+3DNow in bits 0 through 3. The first mask comes from CPUID feature bits;
+the second uses results of instruction-check helpers, which are called only
+for advertised features. `checks` is set to `0xF`. The section emits
+individual named feature lines for both masks, along with their numeric
+values. Exception handling and resulting behavior on unsupported hardware
+are not fully resolved; if the initial CPUID check returns zero, the record
+producer returns before initializing its output, while this section still
+uses the local record. No target execution or runtime CPU values were
+observed. Evidence:
+`ev_d66948626769c11433eed8d51ee51371f814dc20ba28e123a737492519a4573a`,
+`ev_5b662b560b4b284d900ab46f90e67bd60d1622f54a43925eb1f08fdd044742c2`,
+`ev_ee144966d028749f3f6b2e2e67397fce6ffa5f4cfe15fb146c08c9845d093962`,
+`ev_f76e51d7a1309f2168df8cc5dc21cf90666d65ef8232e864bd8cfd0e4a5386c8`,
+`ev_bf08068b16b4dabb61c116b3036f08ff9a1cedcbc1292e95bc619b1c59deeceb`,
+`ev_47e87646ca7efb0f8f83f47abcaf37bb703c7e8bec30d3eea4bd4665d35f00eb`,
+`ev_a8fa1f20c4b458efafdc8ed0c3397c2dc46ff4740cf64bde19e8d56255db0307`.
+
 ## Monitor section
 
 The report body calls `0x100030C0`, which opens a `Monitors` section and
