@@ -123,6 +123,29 @@ observed. Evidence:
 `ev_47e87646ca7efb0f8f83f47abcaf37bb703c7e8bec30d3eea4bd4665d35f00eb`,
 `ev_a8fa1f20c4b458efafdc8ed0c3397c2dc46ff4740cf64bde19e8d56255db0307`.
 
+## System section
+
+`0x10003360` opens a `System` section, initializes an `OSVERSIONINFOA`
+structure and calls `GetVersionExA` without checking its result. It selects a
+label from platform and major/minor values, recognizing Win31/Win32s,
+Win95, Win98, WinME, NT 3.51, NT 4.0, Windows 2000 and XP; other NT-class
+versions receive `Win?? (NT-class)`. It queries `Version` under
+`HKLM\SOFTWARE\Microsoft\DirectX` if opening that key succeeds, then formats
+the selected label, version numbers, service-pack text and registry value as
+the `GetVersionEx` report entry. The registry query result and value type
+are not checked in this routine. Actual returned OS and DirectX values, and
+the effects of failed calls, remain unobserved.
+
+The same section passes five value names to the shared registry lookup and
+report helper at `0x10002E00`, all under
+`HARDWARE/DESCRIPTION/SYSTEM`: `Identifier`, `SystemBiosDate`,
+`SystemBiosVersion`, `VideoBiosDate` and `VideoBiosVersion`. Their presence,
+contents, and successful emission are not established. Evidence:
+`ev_c2126530d666d18bb6be1231cf8c714585bc1d530dd6a302f4d1e5c32a48307a`,
+`ev_f76e51d7a1309f2168df8cc5dc21cf90666d65ef8232e864bd8cfd0e4a5386c8`,
+`ev_bf08068b16b4dabb61c116b3036f08ff9a1cedcbc1292e95bc619b1c59deeceb`.
+The section export is `files/hwstats-dll-section-10003360.json`.
+
 ## Monitor section
 
 The report body calls `0x100030C0`, which opens a `Monitors` section and
