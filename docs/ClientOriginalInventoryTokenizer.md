@@ -60,6 +60,26 @@ unknown. Evidence:
 `ev_477cf7ee58a631e1139743e824a7308a1aacdddf6c63d0a13f8c111666baf051`,
 and `ev_6e39df140b947cab279a593cd0a54659ecde919536bbcde684fa78244574c98b`.
 
+The pointer array has a bounded construction lead: `0xA89270` receives a
+record base and count, steps over 28-byte records, and appends pointers for
+records whose `+4` field is nonzero. It then invokes `0xA90D00` on the
+resulting pointer range. This function does not itself reset the previous
+array length before appending. The schema-index builder `0x72CC70` calls it
+with the result and count from `0x1711270` using identifier `0x3E4D63F0`;
+the exact table name, lifetime and runtime invocation remain unverified.
+Evidence:
+`ev_4bf31de1ba9cf9887e231e5f018d699151ed4d082310a21c7103743ec7b69121`,
+`ev_92707c00c7f3aeb4b243e170edde291fb68563431069dfe977c73d102bdc74da`,
+and `ev_0e1d387c36b98f7d7fc0896731c862c5c49ac6902a369b007bf264c5e151c7ad`.
+The lookup helper searches a tree for the exact 32-bit identifier and, on a
+miss, returns a null pointer and sets the output count to zero. On a hit it
+returns the entry's stored pointer and count (Evidence
+`ev_3889bb9ef373a5383cbc61270fec9e0407760e2fd72b3bf61a49dac18ea77d50`).
+For at most 32 pointers, `0xA90D00` uses `0xA97190`, which orders by the
+unsigned record field at `+4`; the larger-range merge path has not been
+independently verified (Evidence
+`ev_915f7c9553b66219a086e122949a3178873b7909dfe9a63ecf24a609815c1157`).
+
 ## Lookup and cursor behavior
 
 The function at PE VA `0x7852A0` (REA/Ghidra Evidence
@@ -168,4 +188,6 @@ Setup and receiver evidence is in `files/client-inventory-receiver.json`,
 `files/client-parser-0xcbfc70.json`, `files/client-parser-0xa4a3b0.json`,
 `files/client-parser-0x87c230.json`, `files/client-parser-0xcb80a0.json`,
 `files/client-parser-0x78f820.json`, `files/client-parser-0xbe1d30.json`,
-and `files/client-parser-0xb0aee0.json`.
+`files/client-parser-0xb0aee0.json`, `files/client-catalog-population.json`,
+`files/client-catalog-0x72cc70.json`, `files/client-catalog-0xa90d00.json`,
+`files/client-catalog-0x1711270.json`, and `files/client-catalog-0xa97190.json`.
