@@ -24,6 +24,8 @@ Launcher window resource evidence is `files/launcher-baml-evidence.json`.
 the supplied client without treating it as the pinned audit image. Continue
 its inventory reader and `accept_types` catalog provenance there; runtime
 delivery and full malformed-input behavior remain unverified.
+`Launcher369.md` covers the separate supplied launcher DLL's server getters;
+consumer binding and live data remain unverified.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,
