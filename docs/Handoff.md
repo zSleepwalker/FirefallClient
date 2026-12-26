@@ -29,6 +29,8 @@ delivery and full malformed-input behavior remain unverified.
 `Launcher369.md` covers the separate supplied launcher DLL's record exports,
 shared-data lifecycle and server getters; consumer binding, effective mapping
 name and live data remain unverified.
+`RedHanded64.md` begins analysis of the distinct 64-bit companion and its
+crash-dumper handoff; metadata production and runtime behavior remain open.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,

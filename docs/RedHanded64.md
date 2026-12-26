@@ -1,0 +1,45 @@
+# RedHanded.exe, 64-bit companion
+
+Static, read-only analysis of the supplied `64/RedHanded.exe`: 3,288,280
+bytes, SHA-256
+`1b88503d5b06a5428ab9dc4effcf12d3c7be9b0d11fb034b875e56dbd248f2df`.
+REA/Ghidra reports image base `0x140000000`; addresses below are preferred
+PE VAs. This is a separate image from the 32-bit `RedHanded.exe` in
+`RedHanded.md`; findings are not automatically interchangeable. No target was
+executed. Overview Evidence:
+`ev_af86353407654f43a653eebb9ad215a357c495447454a2a5ed12860a5b100d91`.
+
+## Crash-dumper handoff
+
+The routine at `0x140005FD0` creates an inheritable anonymous pipe with
+requested size `0x4000`. It attempts to duplicate the write handle as
+non-inheritable; on success it closes the original write handle, while on
+failure it keeps using that original. It prepares a command with the
+configured `dumper` value or the default `r5dumper.exe`, then calls
+`CreateProcessA` with handle inheritance and `0x08000000`.
+
+The command builder receives decimal strings for its second function
+argument, fourth function argument, and the pipe read handle, followed by
+the supplied path. The read handle is loaded from the low 32 bits of its
+64-bit slot before `%u` formatting; no conclusion about actual Windows
+handle values or cross-bitness inheritance follows from that instruction.
+The supplied top-level `r5dumper.exe` receiver's positional argument
+interpretation is documented separately in `CompanionBinaryConnections.md`;
+which child is actually selected and whether a live handoff succeeds remain
+unobserved.
+
+After launch the routine makes one metadata `WriteFile` call. A failed or
+short write terminates the child with `0xBADC0DE`. An exact write leads to an
+indefinite process wait and a success low return byte only if
+`GetExitCodeProcess` succeeds and reports zero. The normal cleanup closes
+the child process and thread handles, read pipe handle and selected write
+handle. This does not establish the metadata contents or runtime outcomes.
+Evidence:
+`ev_e4a7b8e3c1aabdfc2b421c3293356e27a9480bcde1711529b5330742c0a1c313`,
+`ev_4810776a162b3a0ba647e1e08cc648593e866c9d9de8aa1c510b9c3e07ed4334`,
+`ev_36a238e33be50ec80bfd83d9bd39d9af393a1a3a29c05d8f1241ef6a391a218f`,
+`ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`,
+`ev_15e1f6c63d5e23429ebbc8ac074c91fc8f97e0c1418cf8765c127a1d28400485`.
+Session exports are `files/redhanded64-overview.json`,
+`files/redhanded64-dumper-handoff.json`, and
+`files/redhanded64-command-format.json`.
