@@ -31,6 +31,8 @@ name and live data remain unverified.
 `RedHanded64.md` covers the distinct 64-bit companion's crash-dumper handoff
 and selected metadata producers; remaining field provenance and runtime
 behavior remain open.
+`DbgHelpRed5.md` compares the two supplied export tables and corrects the
+earlier `SymLoadModuleExW` claim; neither DLL was compared to pristine bytes.
 The corresponding REA exports in this session are `files/r5-read-line.json`,
 `files/r5-extract-line.json`, `files/r5-user-info.json`, and
 `files/r5-tokenizer.json`, plus `files/hwstats-line-format.json`,
