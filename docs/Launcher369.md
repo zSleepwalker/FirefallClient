@@ -105,10 +105,16 @@ not been established. Evidence:
 `ev_6ba9b5840ff241a3d06dc42894f2e2323a003747e032fb2b94ab7ada5ebe4301`,
 `ev_98958297f77950262a7e7e405b83f46e5c7432ada7dbb8d0a70891e24f67a6be`.
 
-`GetCurServerName` (`0x100012B0`) formats one or two fields from a copied
-current-server record, depending on a caller flag, and writes a terminated
-result to the supplied destination. The exact field meanings and full
-argument-validity contract are unresolved (Evidence
+`GetCurServerName` (`0x100012B0`) first copies the current record. With a
+zero flag it formats the NUL-terminated bytes at record offset `+0x88` as
+`%s`; with a nonzero flag it formats the bytes at `+0x08` and `+0x88` as
+`%s.%s`, in that order. With successful formatting and allocation, valid
+strings and destination, a size from 2 through `INT_MAX`, and a formatted
+length representable as a nonnegative signed integer, it copies at most
+`size - 2` bytes and appends NUL. The low
+return byte is 1 on that path and 0 if the view is absent or adding `0x28E`
+to its address wraps to zero. Field meanings, other argument values and
+actual results remain unresolved (Evidence
 `ev_99ab8097b81605ad56e58ad288299f2c17d37e51ca9ea195a102c5f0f5685170`).
 
 Ghidra evidence exports in this Linux session are
