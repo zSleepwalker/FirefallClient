@@ -109,3 +109,24 @@ Evidence:
 `ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`,
 and the caller Evidence above. Session export:
 `files/redhanded64-exception-message.json`.
+
+## Debugger command metadata
+
+The loop's caller `0x140004F70` requires a nonempty directory argument and
+at least one command-list element. It constructs owner field `+0x30` from
+the first element, or a separately supplied alternate when a predicate
+accepts it, then appends subsequent elements using ` "%s"`. The crash
+handler formats that field as stream `0x10000`; the actual command, any
+intervening changes, and the alternate-selection predicate are not
+established by this trace.
+
+The caller stores the directory at owner `+0x28`, sets
+`_NO_DEBUG_HEAP=1` and `OMP_WAIT_POLICY=PASSIVE`, converts the directory
+and command to wide characters with code page 65001, and calls
+`0x140083F40` before entering the event loop on a nonzero result. The
+conversion returns are not checked here; the callee and runtime outcomes
+are not traced. Evidence:
+`ev_25dc370fa71c96451a9ec3ce94e3bd29779c9b1c893963bc4ddf7342ead29ddf`,
+`ev_54f10d7117f1f380f11f2949f887ac9fff0b1d73232736d83b9fa692730febd8`,
+and `ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
+Session export: `files/redhanded64-event-loop-owner.json`.
