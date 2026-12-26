@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 
 namespace Firefall.Reconstruction.HWStats;
@@ -32,5 +33,13 @@ public static class RamAndProcessorNativeLayout
     {
         _ = observedProcessAffinityMask;
         return BitOperations.PopCount(observedSystemAffinityMask);
+    }
+
+    public static string FormatProcessorCount(uint observedSystemAffinityMask)
+    {
+        int count = BitOperations.PopCount(observedSystemAffinityMask);
+        return count < 10
+            ? count.ToString(CultureInfo.InvariantCulture)
+            : "0x" + count.ToString("x8", CultureInfo.InvariantCulture);
     }
 }

@@ -56,6 +56,17 @@ ignores its process-mask argument. A failed API that leaves both initialized
 outputs unchanged produces zero, but arbitrary failure-path output values
 are not inferred.
 
+The writer formats unsigned values below 10 as a single decimal digit, and
+values at least 10 using `0x%08x` (`0x406B02..0x406B2B`). Consequently a
+count of 9 is written as `9`, while 10 is written as `0x0000000a`; `N`
+in the overview is not necessarily a decimal number. This formatting is a
+static observation of the Linux-supplied sample, SHA-256
+`0ae559da740de2c51a77a652906f021833a17e2a634757c15a6ade5beb9d679d`,
+REA/Ghidra Evidence
+`ev_c1ac93302b20c4fe5d8d1981af9e69fe2f6f2de0d292d486e926942017ebc217`.
+`FormatProcessorCount` models this text from an explicitly supplied system
+mask; it does not query the host or establish CRT output success.
+
 ## Evidence and bounds
 
 Companion checks compare the native initialization, imports, argument

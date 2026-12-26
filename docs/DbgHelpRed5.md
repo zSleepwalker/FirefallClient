@@ -15,9 +15,12 @@ Version resource: InternalName/OriginalFilename `DBGHELP.DLL`, FileDescription "
 
 ## Verdict
 
-**Stock Microsoft dbghelp 6.12.0002.633 (Debugging Tools for Windows, Feb 2010), merely renamed.**
-- Authenticode signature status `Valid`, signer `CN=Microsoft Corporation, OU=MOPR` (x86 file). A valid hash-checked signature means the bytes are unmodified.
-- Export directory name is still `dbghelp.dll`; 205 named exports (x86) / 203 (x64), the standard dbghelp 6.12 set (`MiniDumpWriteDump`, `StackWalk64`, `Sym*`, `SymSrv*`, `Image*`, WinDbg extension exports `WinDbgExtensionDllInit`, `ExtensionApiVersion`, `block chksym dbghelp dh fptr homedir itoldyouso lmi lminfo omap srcfiles stack_force_ebp stackdbg sym symsrv vc7fpo`). The x86 build additionally exports `MapDebugInformation`, `UnmapDebugInformation` (x64 omits them) and `SymLoadModuleExW` appears only in the x86 list.
+The prior triage interpreted these as renamed Microsoft dbghelp
+6.12.0002.633 builds. It did not compare either file against a pristine
+reference, so exact equivalence or absence of modifications is not
+established.
+- The prior Windows triage reported Authenticode status `Valid` and signer `CN=Microsoft Corporation, OU=MOPR` for the x86 file only; this Linux pass did not reverify that result or establish the x64 signature status.
+- Export directory name is still `dbghelp.dll`; 205 named exports (x86) / 203 (x64), including `MiniDumpWriteDump`, `StackWalk64`, `Sym*`, `SymSrv*`, `Image*`, and WinDbg extension exports. A complete REA export-table comparison found only `MapDebugInformation` and `UnmapDebugInformation` in x86 but not x64. **Correction:** `SymLoadModuleExW` occurs in both, contrary to the earlier x86-only claim. The tables establish declared exports, not their runtime loading or behavior. Evidence: `ev_a474af59f998d0a0ec37e5694d4b52672acfa53c68a7b522822ca93cc3dafa33`, `ev_28001890246ad230aa87b8340bd823a73c4b3d7e3d3563e61f2729efac0ecad9`; session exports `files/dbghelp32-exports.json`, `files/dbghelp64-exports.json`.
 - Imports only `msvcrt.dll` (83) and `KERNEL32.dll` (81) in x86 (x64: 88/99). No Red 5 modules.
 - URL strings are only Microsoft CRL/cert URLs plus `HttpQueryInfoA` (symsrv). No "red5", "firefall", crash-upload or other custom URL strings found. No custom code observed.
 - Why renamed: the Windows system `dbghelp.dll` is typically older/newer and loaded from System32; shipping a private copy under a unique name guarantees `MiniDumpWriteDump` and a known version. This reason is an interpretation.
@@ -34,7 +37,7 @@ FirefallClient.exe:
 
 - Code xrefs to the two `dbghelp_red5.dll` literals (callers, dump path/flags, which struct fields are filled) were not traced.
 - Whether `DumpTruck.exe`/`r5dumper.exe` call the same exports (e.g. `MiniDumpWriteDump` flags) is unchecked.
-- Byte-level diff against a pristine 6.12.0002.633 was not done (no reference copy); the valid signature is the evidence for integrity.
+- Byte-level diff against a pristine 6.12.0002.633 was not done (no reference copy).
 
-No source reconstruction is warranted: the DLL is third-party Microsoft code with no Red 5 modifications.
+The historical third-party identification remains a lead, not a byte-level comparison.
 

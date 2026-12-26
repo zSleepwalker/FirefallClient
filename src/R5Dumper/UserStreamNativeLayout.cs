@@ -1,7 +1,7 @@
 namespace Firefall.Reconstruction.R5Dumper;
 
 /// <summary>
-/// Observed receiver framing and descriptor layout. Does not read handles or parse metadata.
+/// Observed receiver framing, tokenization and descriptor layout. Does not read handles or convert metadata.
 /// All addresses are preferred PE VAs in the x86 sample.
 /// </summary>
 public static class UserStreamNativeLayout
@@ -25,4 +25,28 @@ public static class UserStreamNativeLayout
     public const int DbgHelpWriteExportOrdinal = 31;
     public const string DbgHelpModule = "dbghelp_red5.dll";
     public const string DbgHelpWriteExport = "MiniDumpWriteDump";
+
+    public static byte[][] TokenizeLine(ReadOnlySpan<byte> line)
+    {
+        var fields = new List<byte[]>(3);
+        int position = 0;
+        while (fields.Count < 2)
+        {
+            while (position < line.Length && line[position] == (byte)'|')
+                position++;
+            if (position == line.Length)
+                return fields.ToArray();
+
+            int start = position;
+            while (position < line.Length && line[position] != (byte)'|')
+                position++;
+            fields.Add(line[start..position].ToArray());
+        }
+
+        while (position < line.Length && line[position] == (byte)'|')
+            position++;
+        if (position < line.Length)
+            fields.Add(line[position..].ToArray());
+        return fields.ToArray();
+    }
 }

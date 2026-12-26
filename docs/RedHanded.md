@@ -1,6 +1,6 @@
 # RedHanded.exe
 
-Static IDA analysis only. SHA256 `1FBD21966A9DA297AB46A061ECE94BE8F4822ACC103BF2D17CB5F076476AED9B`, 1,918,168 bytes, x86 GUI, PE stamp 2016-05-05, VS2013 CRT. A 64-bit copy exists at `system\bin\64\RedHanded.exe` (not analysed). Reconstruction: `src\RedHanded`.
+Static IDA analysis only. SHA256 `1FBD21966A9DA297AB46A061ECE94BE8F4822ACC103BF2D17CB5F076476AED9B`, 1,918,168 bytes, x86 GUI, PE stamp 2016-05-05, VS2013 CRT. Bounded analysis of the separate 64-bit image is in `RedHanded64.md`. Reconstruction: `src\RedHanded`.
 
 ## Observed
 - Options (wWinMain 0x404540): `rundir dumpurl dumptruck-autosubmit app(Firefall) sourcerev(117123) buildnumber(1962) envmnemonic(prod) envname(Firefall) hotfix-exe dumptruck(DumpTruck.exe) dumper(r5dumper.exe) bigdump debug nofear`; args after `--` are the monitored command line.

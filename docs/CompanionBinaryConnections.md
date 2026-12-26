@@ -119,6 +119,32 @@ Consequences established statically:
   then depends on retrieving child exit code0. These are control-flow facts,
   not a claim that arbitrary inputs or handles will complete successfully.
 
+### Successful empty reads and embedded NULs
+
+On the Linux-supplied `r5dumper.exe` with the SHA-256 above, a separate
+read-only REA/Ghidra analysis of `0x4012F0` (parent Evidence
+`ev_14d9e1265d2817bfd587c770be1a86f00d9bf2159a9a8b1d94cdfb1e07a1b5a8`)
+shows that the successful `ReadFile` path has **no zero-byte-count exit**:
+`0x40132D..0x40132F` branches on the API's Boolean result, while
+`0x401331..0x401342` places a NUL at the returned count and appends the
+buffer as a C string. It then retries extraction and, if no CRLF is found,
+returns to the read at `0x401352`. Thus a successful zero-byte read leaves
+the accumulation unchanged and causes another read; repeated such returns
+cannot complete a pending line on their own. The next read may block or
+return a different result, and this static branch does not establish how a
+particular pipe or file behaves at EOF.
+
+Likewise, a successful read containing NUL appends only the preceding bytes;
+bytes after that NUL in the same read are not retained for a later call.
+For example, with an empty accumulation, the chunk `41 00 42 0D 0A` appends
+only `41` and yields no complete line. The extraction helper's search for the
+first CRLF and removal of the line and delimiter are supported by Ghidra Evidence
+`ev_aa6aba2b6834a69f2daad0326a9e2185138b473f9fa41efc975ada7fcb07c38b`;
+the enclosing empty-line decision is in Evidence
+`ev_61c9b24b1ac692c414f2477c1cc186041501553ce8b81661c9c7bb35a92141f4`.
+These are static, conditional observations, not a live pipe capture; native
+allocation failures, concurrent writers, and actual read results remain unknown.
+
 ## Actual stream ledger
 
 The table gives the producer's stream-type `push` instruction; each is five
@@ -270,6 +296,43 @@ The existing `R5DumperUserInfo.Parse` remains a **convenience subset**: its
 `Split('|')` rejects values with pipes and preserves empty split fields;
 its managed numeric parsing is stricter. It must not be used as evidence
 for native acceptance/rejection. No exact native parser is introduced here.
+
+For the hash-matched Linux sample, REA/Ghidra Evidence
+`ev_f5164e509f2344a62ef2079e7f00cf30d56f33957a4e9979eb4b9fd39a2c5861`
+shows the tokenizer's two-field cutoff at `0x4011DB..0x401213`: after
+the second token, the next nonseparator begins a single remainder token,
+without splitting later pipes. The caller adds an empty third token when
+exactly two were returned (`0x401504..0x401548`), rejects other counts
+except three, and compares the type without case sensitivity. Examples below
+describe those static control paths, assuming the operations return normally:
+
+| Input line, excluding CRLF | Tokens supplied for conversion |
+|---|---|
+| `1||str||x|y` | `1`, `str`, `x|y` |
+| `1|str|||` | `1`, `str`, empty value |
+| `1|str||x|` | `1`, `str`, `x|` |
+| `1|||` | one token; malformed count |
+| `|||` | no tokens; malformed count |
+
+`UserStreamNativeLayout.TokenizeLine` projects the delimiter behavior on
+supplied bytes, before the caller's empty-value insertion and conversion.
+It does not read handles, interpret text, or emulate allocation failure.
+
+The stream-type conversion at `0x401582..0x401587` passes base10 and a null
+end-pointer to `strtoul`; the integer-value calls likewise pass no end-pointer
+(`0x401630`, `0x4016F8`). The caller does not validate consumed length at
+these sites. Actual conversion results, CRT error state, locale, allocation
+failures, and input delivery are not established by this tokenization trace.
+
+The reader appends each constructed entry to its global pointer vector before
+requesting the next line (`0x40180D..0x401858`), so a subsequent malformed
+line or failed read can follow earlier insertions. On the reader's false return,
+the caller returns `-3` at `0x401EB1..0x401EE3`; that branch skips both its
+direct dump-helper call and the explicit vector-cleanup call made on the
+success branch (`0x401EEA`, `0x401EFF`). This does not establish process-wide
+cleanup behavior or a leak. The reader and caller are documented by Ghidra
+Evidence `ev_61c9b24b1ac692c414f2477c1cc186041501553ce8b81661c9c7bb35a92141f4`
+and `ev_1dd4f6c4335887c5c9761e486a862500cc3c5f8dda602fa125fb64c0807c027e`.
 
 Descriptor builder VA `0x401A60` / raw `0xE60` creates12-byte x86
 `MINIDUMP_USER_STREAM` entries:

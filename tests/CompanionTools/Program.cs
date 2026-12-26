@@ -729,6 +729,13 @@ foreach (var masks in new (uint Process, uint System, int Count)[]
 })
     Check($"Processor count uses system mask {masks.System:X8}, not process mask {masks.Process:X8}",
         RamAndProcessorNativeLayout.CaptureProcessorCount(masks.Process, masks.System) == masks.Count);
+foreach (var entry in new (uint SystemMask, string Expected)[]
+{
+    (0, "0"), (1, "1"), (0x1FF, "9"), (0x3FF, "0x0000000a"),
+    (0xFFFF, "0x00000010"), (uint.MaxValue, "0x00000020")
+})
+    Check($"Processor count output for system mask {entry.SystemMask:X8}",
+        RamAndProcessorNativeLayout.FormatProcessorCount(entry.SystemMask) == entry.Expected);
 Check("BIOS requests preserve native order",
     BiosRegistryNativeLayout.ValueNames.SequenceEqual(
         ["Identifier", "SystemBiosDate", "SystemBiosVersion", "VideoBiosDate", "VideoBiosVersion"]));
@@ -1067,6 +1074,20 @@ Check("Producer records all eleven actual stream IDs, not decompiler-truncated l
 Check("Metadata record and empty-line terminator use CRLF, not EOF",
     DumperHandoffNativeLayout.LineTerminator == UserStreamNativeLayout.LineTerminator
     && DumperHandoffNativeLayout.EndOfMetadata == "\r\n");
+foreach (var entry in new (string Line, string[] Fields)[]
+{
+    ("", []), ("|||", []), ("1|||", ["1"]), ("1|str|||", ["1", "str"]),
+    ("1||str||x|y", ["1", "str", "x|y"]), ("1|str||x|", ["1", "str", "x|"]),
+    ("|1|str|0", ["1", "str", "0"])
+})
+    Check($"Metadata tokenizer preserves native fields for '{entry.Line}'",
+        UserStreamNativeLayout.TokenizeLine(System.Text.Encoding.ASCII.GetBytes(entry.Line))
+            .Select(System.Text.Encoding.ASCII.GetString).SequenceEqual(entry.Fields));
+var binaryFields = UserStreamNativeLayout.TokenizeLine([0xFF, (byte)'|', 0x80, (byte)'|', 0xFE]);
+Check("Metadata tokenizer keeps non-ASCII bytes without text decoding",
+    binaryFields.Length == 3 && binaryFields[0].SequenceEqual(new byte[] { 0xFF })
+    && binaryFields[1].SequenceEqual(new byte[] { 0x80 })
+    && binaryFields[2].SequenceEqual(new byte[] { 0xFE }));
 Check("Minidump descriptors are twelve native bytes with fixed-width integer buffers",
     UserStreamNativeLayout.DescriptorNativeByteCount == 12
     && UserStreamNativeLayout.DescriptorTypeOffset == 0
@@ -3228,6 +3249,11 @@ if (args.Length == 2)
         && hardware.Matches(0x403651, "8BC683E00183C8007401470FACD601D1EA")
         && hardware.Ascii(0x443140) == RamAndProcessorNativeLayout.ProcessorCountKey
         && hardware.Calls(0x403670, 0x406AE0));
+    Check("HWStats count writer uses decimal digits below 10 and eight-digit hex otherwise",
+        hardware.Matches(0x406B02, "83F80A73110430")
+        && hardware.Matches(0x406B1F, "68883C440050FF159C054400")
+        && hardware.Ascii(0x443C88) == "0x%08x"
+        && hardware.ImportSlotNames(0x44059C, "wsprintfA"));
     foreach (var request in new (int Index, uint BaseVa, uint ValueVa, uint SetupVa, uint CallVa)[]
     {
         (0, 0x443B50, 0x443B2C, 0x404154, 0x40415B),
