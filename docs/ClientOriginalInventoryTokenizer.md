@@ -1,10 +1,27 @@
-# Supplied client: inventory key lookup
+# Supplied client: inventory parsing
 
 These observations apply only to the supplied 40,197,848-byte
 `FirefallClient.exe`, SHA-256
 `e0e8448393ac1ce05be73e06f62dd70e3eff3404cc2e7aaf3f04c79dec0de235`.
 It matches the previously recorded `.original` identity, not the paused
 audit's pinned executable. Analysis is static and the sample was not run.
+
+## Inventory parser setup
+
+The receiver at `0x8D0440` checks for an inventory object and, when present,
+constructs a parser from the update text before calling `0xCB87B0`
+(Evidence `ev_90257e2d494634d41eec01b82fd52eba25d3c702396be8e3a28c33ab05d7de0a`,
+`ev_0fa610104ec5817a2d6cb6bea4558e43ab01a1a9b4e7218e0d3bbd726a75a4dd`).
+The parser initializer at `0x16E6E50` sets its start and cursor to the
+supplied buffer, its end to buffer plus supplied length, its depth to zero,
+and its depth limit to 32. For nonzero length it checks the byte at the end
+for a NUL and calls a reporting helper if the check fails; the reporting
+helper's full effects are not established (Evidence
+`ev_ceacbf245144739893a2e8402a4c1c2122c5e9dd9f054973b20b9c46e2b19e5c`).
+The input-buffer accessor at `0x7261E0` can call a string-storage helper
+before returning its current pointer (Evidence
+`ev_dc72645eb03a97476278cef202744f0be6644983075e141b8ccc5f8ad12d7953`);
+the actual allocation and lifetime depend on its caller and helper.
 
 ## Lookup and cursor behavior
 
@@ -18,6 +35,12 @@ value-skip helper and tries the next candidate. When token extraction returns
 null, the normal false-return path restores the saved cursor; an exception
 does not pass through that restoration. This describes this lookup's static
 flow, not every caller or the validity of arbitrary input.
+
+The required-key wrapper at `0x785350` calls the lookup and throws when
+it returns false, with a diagnostic naming the requested key (Evidence
+`ev_b9fb761723b08038a96683c3776224a0fec7481fd2da7a4be821edea0e681e8b`).
+The inventory reader uses this wrapper for fields including `length`,
+`accept_types`, `item_guid`, `item_sdb_id`, and `quantity`.
 
 The colon helper at `0x16E6FC0` skips spaces, tabs, CR, LF and commas before
 requiring `:`. With the lookup's second argument of zero, an unexpected
@@ -38,6 +61,15 @@ lookup miss does not undo those earlier in-place writes. REA Evidence
 Exact malformed-input, escape and buffer-boundary behavior needs further
 bounded analysis; these observations do not establish JSON compliance.
 
+Raw tokens use ASCII letters, digits, underscore, plus, minus or period,
+including as the first byte. They are copied into the parser's internal
+buffer, with a maximum of 255 bytes before the terminator; longer raw
+tokens take an exception path. The exact raw token `null` returns a pointer
+to a shared `null` literal rather than the internal token buffer; it is not
+a null pointer. Other raw tokens return the internal buffer. Evidence:
+`ev_ea8ac2fdc668a42b66b1588a020697053d6385a7e918c27318f3ee698119afa2`
+and the token-helper evidence above.
+
 For the quoted-token branch, assembly loads the byte after the opening quote
 at `0x16E7418` before comparing that position with the parser's end pointer
 at `+8`. Likewise, after a backslash it increments the cursor and loads the
@@ -55,8 +87,8 @@ for `}`, otherwise reads a key, requires `:`, and skips the value recursively.
 For an array, `0x784C40` consumes `[`, then the skip helper repeatedly checks
 for `]` or recursively skips a value. Both entry helpers increment the signed
 depth at `+0x10C`, throwing when it exceeds the limit at `+0x110`; successful
-closing paths decrement the depth. The actual configured limit and exception
-cleanup are not established. Evidence:
+closing paths decrement the depth. The receiver's initializer sets that limit
+to 32; exception cleanup remains unestablished. Evidence:
 `ev_76f4144b26ac6fffa02767fca1770d988e1670874258534e3680313f565752e5`,
 `ev_176de4afdb24988567b9ce3548195002056a42b36a0d74b4ec360ebaf36c2087`,
 `ev_00d7007ed44ede3ae990ad22ac6cd6aa6154577835e4fca8599e63a565f8553c`,
@@ -68,3 +100,7 @@ Session Evidence files are `files/client-inventory-token-lookup.json`,
 `files/client-token-skip.json`, `files/client-object-skip.json`,
 `files/client-parser-0x723b50.json`, `files/client-parser-0x784c40.json`,
 and `files/client-parser-0x16e7170.json`.
+Setup and receiver evidence is in `files/client-inventory-receiver.json`,
+`files/client-inventory-reader.json`, `files/client-parser-0x16e6e50.json`,
+`files/client-parser-0x7261e0.json`, `files/client-parser-0x16e6d30.json`,
+and `files/client-parser-0x785350.json`.
