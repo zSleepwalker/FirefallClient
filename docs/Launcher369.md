@@ -53,6 +53,30 @@ The session exports are `files/launcher369-lifecycle-10001100.json`,
 `files/launcher369-lifecycle-10001180.json`, and
 `files/launcher369-mapping-10001b40.json` / `10001cc0.json`.
 
+## User and record exports
+
+The exported `M_USER_INFO` constructor clears `0x210` bytes and its assignment
+operator copies `0x210` bytes. The corresponding `M_SERVER_INFO`
+constructor and assignment operator operate on `0x218` bytes. These sizes
+describe those code paths, not verified field layouts or caller allocations.
+Evidence:
+`ev_0b03fb160df45572ba9cb01efb1129302bf8cdff464c05fc812cf95f2f9e8ae8`,
+`ev_a0b153e1db72a2e1ff04c387e7a9b55e29b3abe64d883b8b75a8eca3eab48785`,
+`ev_262523edc8751afbdd0d98c6c887942c169af5abef0ef6a823f9cabc6812349d`,
+`ev_adfe97ed11536b9c10143e1e4e037d2c63fb91cf66289a54f0d59c81b7cdcc21`.
+
+With a mapped view present, `GetUserTypeID` (`0x10001260`) returns the DWORD
+at offset `0x48E`; otherwise it returns zero. `GetCurUserName`
+(`0x100011A0`) scans a NUL-terminated byte string beginning at view offset
+`0x28E`. For a valid destination, a size from 2 through `INT_MAX`, and a
+source length representable as a nonnegative signed integer, it copies at
+most `size - 2` bytes, appends NUL and returns the copied length; with no
+view it returns zero. It does not bound the initial source scan in this
+routine. Other input sizes, actual names and the meanings of type IDs are
+not established. Evidence:
+`ev_3e628ac10efaa5196a8775c3753cf294da12b7f5529d6725823f0d437507ada6`,
+`ev_15b9062fc633ab124e03ad02ce295fae47103522080a75d34a7008e8aa9d1bd8`.
+
 ## Server getters
 
 With the global data pointer present, `GetServerCount` (`0x10001410`) reads
