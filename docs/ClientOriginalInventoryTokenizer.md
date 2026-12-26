@@ -37,11 +37,28 @@ base-zero unsigned conversion rule but stores all 64 result bits
 (Evidence `ev_9fba1392ac5754825f906162ee01511724d3a842b1eabed4adabb2dc1818948f`).
 For each `accept_types` array element, `0xCBFC70` appends a 32-bit value
 using that unsigned conversion rule; catalog-dependent transformation
-afterward is separate and remains unresolved (Evidence
+afterward is separate (Evidence
 `ev_ba7d24b5b42403667dbc518cc077d2d1b167b05c1cef69fab3a7a4653b79f8da`).
 The required-array wrapper at `0xA4A3B0` performs required-key lookup before
 consuming `[` (Evidence
 `ev_4ebd9a61d2821540ceb041e3715fdc959b43e9c1b3984972594f06ed140ebe73`).
+
+The reader copies that numeric array into a temporary worklist and invokes
+`0xCB80A0`. This clears the definition's destination set, then iterates
+over the worklist, inserting each current value into the set. For a nonempty
+global pointer array, it searches a range by each pointed-to record's `+4`
+field and appends the matched records' `+0x14` values when they are not yet
+in the destination set. The loop rechecks the worklist length, so appended
+values can themselves be processed; duplicate values already queued are not
+skipped merely because insertion finds an existing entry. The range search
+uses binary-search logic, so a complete match range depends on the global
+array's ordering. Its actual contents, provenance and runtime results are
+unknown. Evidence:
+`ev_0739d058551b9c87a511c4e4a7394acc4d99cb9c1dbc5012703f6f7532a2268f`,
+`ev_7eeea1fbe6eda79495bce76bc674cc94ac19ca0d71a905a1f173dc09b5b9c4f5`,
+`ev_f4869f9b9ca2f5c0d6c64efd37b6a179fc279f11a3ecd8609cf1ed90d016ba6d`,
+`ev_477cf7ee58a631e1139743e824a7308a1aacdddf6c63d0a13f8c111666baf051`,
+and `ev_6e39df140b947cab279a593cd0a54659ecde919536bbcde684fa78244574c98b`.
 
 ## Lookup and cursor behavior
 
@@ -148,4 +165,7 @@ Setup and receiver evidence is in `files/client-inventory-receiver.json`,
 `files/client-parser-0x7261e0.json`, `files/client-parser-0x16e6d30.json`,
 `files/client-parser-0x785350.json`, `files/client-parser-0x16e6d70.json`,
 `files/client-parser-0x16d0aa0.json`, `files/client-parser-0x7854f0.json`,
-`files/client-parser-0xcbfc70.json`, and `files/client-parser-0xa4a3b0.json`.
+`files/client-parser-0xcbfc70.json`, `files/client-parser-0xa4a3b0.json`,
+`files/client-parser-0x87c230.json`, `files/client-parser-0xcb80a0.json`,
+`files/client-parser-0x78f820.json`, `files/client-parser-0xbe1d30.json`,
+and `files/client-parser-0xb0aee0.json`.
