@@ -76,9 +76,18 @@ miss, returns a null pointer and sets the output count to zero. On a hit it
 returns the entry's stored pointer and count (Evidence
 `ev_3889bb9ef373a5383cbc61270fec9e0407760e2fd72b3bf61a49dac18ea77d50`).
 For at most 32 pointers, `0xA90D00` uses `0xA97190`, which orders by the
-unsigned record field at `+4`; the larger-range merge path has not been
-independently verified (Evidence
+unsigned record field at `+4` (Evidence
 `ev_915f7c9553b66219a086e122949a3178873b7909dfe9a63ecf24a609815c1157`).
+For larger ranges, inspected merge and partition helpers
+`0xA97450`, `0xA974F0`, `0xA996D0`, and `0xA99720` also compare that
+unsigned field; other helper paths in the full sort remain unverified
+(Evidence
+`ev_4ded66bec79b0c01605fd9cb2d3000fa20a1c4fc13c112095e3a48322574f79b`,
+`ev_19eb7d3fd51845c421d4dbafc481be64dde444fa46ab575c806e2592360b1de3`,
+`ev_83107e8af094e9ab2c83912facbb811ef744dd5879b793af82b4cb2c3b3a11ed`,
+`ev_0ebbad8d1604239bf0e476be689249b732ebd75d52503c9336323b6ab00d13fa`,
+`ev_0167196c24ffa0971545535edef56ff163dc75baa58fd09eb46704844d8e64e9`,
+`ev_aebe92ecea0ca0a381f9affafefb9ce4bd547c0d7d33faf73cbb6431a545329b`).
 
 ## Lookup and cursor behavior
 
@@ -190,4 +199,7 @@ Setup and receiver evidence is in `files/client-inventory-receiver.json`,
 `files/client-parser-0x78f820.json`, `files/client-parser-0xbe1d30.json`,
 `files/client-parser-0xb0aee0.json`, `files/client-catalog-population.json`,
 `files/client-catalog-0x72cc70.json`, `files/client-catalog-0xa90d00.json`,
-`files/client-catalog-0x1711270.json`, and `files/client-catalog-0xa97190.json`.
+`files/client-catalog-0x1711270.json`, `files/client-catalog-0xa97190.json`,
+`files/client-catalog-0xa931d0.json`, `files/client-catalog-0xa93290.json`,
+`files/client-catalog-0xa97450.json`, `files/client-catalog-0xa974f0.json`,
+`files/client-catalog-0xa996d0.json`, and `files/client-catalog-0xa99720.json`.
