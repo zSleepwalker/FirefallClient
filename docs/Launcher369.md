@@ -21,6 +21,38 @@ neither `369_Launcher.dll` nor `FireFall_Launcher.dll` (Evidence
 `ev_15206b04917d40795d088dc76280d686927e874ac1b89039db3c862e8ae2880d`).
 That bounded check does not exclude dynamic loading or another consumer.
 
+## Shared-data lifecycle
+
+`LoginToken_Init` (`0x10001100`) returns success immediately when its global
+initialized byte is already nonzero. Otherwise it resets its mapping object,
+configures a name, and calls the mapping helper at `0x10001B40`. On its
+open path that helper uses `OpenFileMappingA` and `MapViewOfFile`, both with
+access `0xF001F`; a successful map stores the view and returns a nonzero
+low byte. The mapping name's producer and the mapping's live contents are
+not established.
+
+The initializer stores the helper's low return byte in the global flag
+**before** checking the mapped header. Its first call can therefore return
+false after a successful map if the header checks fail, while a later call
+can return true immediately from the flag without repeating those checks.
+The checks require the recorded status to be 0 or 13, a non-null view, a
+DWORD value of 1 at view offset `+8`, and a DWORD at `+0xE` below `0x100000`
+that equals the DWORD at that offset from the view. These are static control
+flow and data-layout observations, not evidence of actual mappings or
+successful initialization.
+
+`LoginToken_UnInit` (`0x10001180`) calls `0x10001CC0`, clears the flag and
+returns a success low byte. The helper unmaps a non-null view and closes a
+non-null mapping handle only when its internal state is not 1 and the handle
+is present. It does not check the results of those cleanup APIs. Evidence:
+`ev_6641b2584e1fa32f949dac9e33c3b3728b6807b52733a9e1bf78d0046eb1adb4`,
+`ev_55ed03e7663e7bb73818a8a354a19daa4e803da52ee9c239626afbade821eba2`,
+`ev_e4383e206370ce568bb517da3e558945fbc6c0951cb3a3899ea15294ad98bbdb`,
+`ev_297c629ae70c5b795a02e05171500d85c24e59d98a6a0ba2fbcb49f3fb8723f4`.
+The session exports are `files/launcher369-lifecycle-10001100.json`,
+`files/launcher369-lifecycle-10001180.json`, and
+`files/launcher369-mapping-10001b40.json` / `10001cc0.json`.
+
 ## Server getters
 
 With the global data pointer present, `GetServerCount` (`0x10001410`) reads
