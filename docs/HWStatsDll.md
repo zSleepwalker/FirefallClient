@@ -185,9 +185,9 @@ On a nonnegative `GetAdapterIdentifier` result it emits the driver,
 description, driver version, vendor/device/subsystem IDs, revision, device
 identifier and WHQL level. Only inside that successful branch does it query
 device capabilities; a nonnegative result produces the `GetDeviceCaps`
-section with capability fields, texture limits and shader information. The
-writer also calls a DirectDraw-related helper whose detailed behavior is
-not yet resolved. Numeric fields pass through the formatter described above;
+section with capability fields, texture limits and shader information. It
+also calls a DirectDraw helper before the identifier fields. Numeric fields
+pass through the formatter described above;
 do not assume its textual values represent correctly formatted floating
 point fields. No live adapter count, identifiers, capabilities or failure
 outcomes were observed. Evidence:
@@ -196,6 +196,18 @@ outcomes were observed. Evidence:
 `ev_18d37cd504c05cd73b6df79948faf07436a3bce3a9487c6d870d3fef1138ca24`.
 Session exports are `files/hwstats-dll-section-100024e0.json` and
 `files/hwstats-dll-report-10001b60.json`.
+
+The DirectDraw helper `0x10001A80` calls `DirectDrawCreate` with a null
+device identifier, then immediately dereferences the returned interface
+pointer without checking that call's result. It queries another interface and,
+on a nonnegative result, calls its vtable slot `+0x5C` with a `0x1000`
+capability value and two output pointers. On another nonnegative result, it
+emits those outputs as `GetAvailableVidMemTotal` and
+`GetAvailableVidMemFree`. No interface release appears in this helper.
+The queried interface identity, actual values and failure effects remain
+unverified; the decompiler's stack reconstruction was checked against
+assembly. Evidence:
+`ev_18d37cd504c05cd73b6df79948faf07436a3bce3a9487c6d870d3fef1138ca24`.
 
 ## Monitor section
 
