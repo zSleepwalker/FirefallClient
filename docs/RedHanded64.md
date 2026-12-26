@@ -62,6 +62,22 @@ cross-bitness delivery. Evidence:
 `ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
 Session export: `files/redhanded64-caller.json`.
 
+The configuration copy at `0x140004E90` connects stream `0x1000B` to
+option `app`, `0x10002` to `envmnemonic`, `0x10003` to `envname`,
+`0x10004` to `sourcerev`, and `0x10005` to `buildnumber`. Absent string
+options default to `Firefall`, `prod`, and `Firefall`, respectively;
+present empty values are distinct from absent options. The numeric inputs
+pass through `atoi`; a zero result is replaced by 117123 for the revision
+or 1962 for the build. The records format both numeric fields with `%u`.
+This traces construction and copying, not later writes or live values.
+Evidence:
+`ev_23564d3fa024ef6972dcfbf9e6ce1913e0f0adaffe09f56161a481d66dc5c7d1`,
+`ev_55558e29108fbe5fdc199826cd4e4e6e5e4b408920d9f1ae4689fef961971660`,
+`ev_34d912dbd3771c8c9c7a31a8da00bc969194d0fc978a852a7f206a2ea66c54f1`,
+and the caller Evidence above. Session exports:
+`files/redhanded64-command-config.json` and
+`files/redhanded64-metadata-config-copy.json`.
+
 For `0x10008`, the caller first queries a process-specific PDH `Virtual
 Bytes` counter via `0x140005440`. If that helper returns zero, the caller
 uses the `PagefileUsage` member of a zero-initialized 64-bit
