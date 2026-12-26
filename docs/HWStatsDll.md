@@ -146,6 +146,30 @@ contents, and successful emission are not established. Evidence:
 `ev_bf08068b16b4dabb61c116b3036f08ff9a1cedcbc1292e95bc619b1c59deeceb`.
 The section export is `files/hwstats-dll-section-10003360.json`.
 
+## Sound enumeration
+
+The report body calls `0x10004980`, which stores the report pointer globally,
+sets the label `soundplayback`, and calls `DSOUND.dll` import ordinal 2 with
+the callback at `0x1000100F`. A negative return skips the second call;
+otherwise it switches the label to `soundrecording` and calls ordinal 7 with
+the same callback. The report caller does not inspect the helper's return.
+
+The callback's thunk leads to `0x100048D0`. It skips a null first argument
+and accepts an entry only while a shared global count is below 20. For an
+accepted entry it copies the first 16 bytes, replaces the stored duplicate of
+the second argument, and writes `%s = %s (%s)\n` with the current label,
+second argument and third argument. This helper does not reset the shared
+count before the two calls. Actual callbacks, devices and API outcomes were
+not observed. The callback was not a registered Ghidra function; its
+on-demand decompilation was checked against instructions, and its inferred
+boundary is not a verified function boundary. Evidence:
+`ev_ad120b41c8dd28e1b1a57a1d276b09ef56b8833f20379d646f16266bd7e11e17`,
+`ev_d6b1eb83a6e389f7f104ccfa1e9f4213482905249bfd86bb2344d45898f48749`,
+and the DLL import inventory parent
+`ev_4d8fe69778956d7ffe4d37d1de097d2caa52c6899fe59ad5184d5eb89eac66c2`.
+Session exports are `files/hwstats-dll-section-10004980.json` and
+`files/hwstats-dll-sound-callback.json`.
+
 ## Monitor section
 
 The report body calls `0x100030C0`, which opens a `Monitors` section and
