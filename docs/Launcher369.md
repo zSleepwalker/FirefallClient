@@ -28,8 +28,21 @@ initialized byte is already nonzero. Otherwise it resets its mapping object,
 configures a name, and calls the mapping helper at `0x10001B40`. On its
 open path that helper uses `OpenFileMappingA` and `MapViewOfFile`, both with
 access `0xF001F`; a successful map stores the view and returns a nonzero
-low byte. The mapping name's producer and the mapping's live contents are
-not established.
+low byte. An initializer at `0x100027E0` constructs the source name object
+from the literal `SM_LoginToken`; the init path copies that object into the
+mapping object before opening it. The initializer has a static reference
+from `0x100030BC`, but actual initializer execution, intervening writes,
+the effective runtime name and mapping contents are not established. REA
+decompiled the initializer on demand because Ghidra had not registered it
+as a function; the instruction at the entry was also checked in the file.
+Evidence:
+`ev_761e77900144d2f24dc38ca3a4513b5e96442793d823a3198161e5ebaa0b483d`,
+`ev_521820293a638465e66b4a42f2431f1785e15ff79440dc2a78dc502e30cf7892`,
+`ev_f9ce7ef641b605a8bfe12d952816aa0b90f807c176bb834f85a8dd13dfebf73e`,
+`ev_03bfaaff41b1adc6b9973a17b16b4f2a94e8a58e786d935f3d3d211e27c3186e`,
+`ev_e4c3f11638fb81231cf988b3986bbb6af6baf5eea6f662199f4b31bda5fbb633`,
+`ev_062e2f29687362f07d07b20c2c98e6e4886ca45d3ad70d9f389eabaacc8968fc`,
+`ev_322d415c816ec32e037ad264c463ad663470547517547d0e7ee723e1bdaffeeb`.
 
 The initializer stores the helper's low return byte in the global flag
 **before** checking the mapped header. Its first call can therefore return
