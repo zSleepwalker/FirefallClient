@@ -23,8 +23,9 @@ Launcher window resource evidence is `files/launcher-baml-evidence.json`.
 sections; preserve its explicitly unverified branches when continuing.
 `ClientOriginalInventoryTokenizer.md` records bounded tokenizer evidence for
 the supplied client without treating it as the pinned audit image. Continue
-its inventory reader and `accept_types` catalog provenance there; runtime
-delivery and full malformed-input behavior remain unverified.
+its inventory reader and `accept_types` catalog provenance there; the
+schema-root callback is conditional on its vptr, while runtime delivery and
+full malformed-input behavior remain unverified.
 `Launcher369.md` covers the separate supplied launcher DLL's record exports,
 shared-data lifecycle and server getters; consumer binding, effective mapping
 name and live data remain unverified.

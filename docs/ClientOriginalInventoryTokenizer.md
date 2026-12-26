@@ -75,6 +75,28 @@ The lookup helper searches a tree for the exact 32-bit identifier and, on a
 miss, returns a null pointer and sets the output count to zero. On a hit it
 returns the entry's stored pointer and count (Evidence
 `ev_3889bb9ef373a5383cbc61270fec9e0407760e2fd72b3bf61a49dac18ea77d50`).
+
+The builder has a conditional schema-root dispatch lead in this same
+image. Static initialization sets the global object at `0x1E4BAB0` to a
+candidate vtable beginning at `0x1C61D7C`; its second entry is
+`0x72CC70`. The adjacent MSVC RTTI data names `sdb::SdbRoot`. A load site
+passes that global as the receiver to `0x1710AE0`, which passes the same
+receiver to `0x1710C60`. On the latter's success path, it calls the
+receiver's virtual function at offset `+4`. If the initialized vptr is
+still in place, that dispatch selects the index builder. The load site
+also uses `FilePaths`/`DBPath`, default `system/db`, and constructs a
+`clientdb.sd2` string before the call; exact effective path, intervening
+vptr writes, actual table contents, and runtime invocation remain unknown.
+Evidence:
+`ev_33397e12a24c94a294961bfb3a0051b1d5fcdcd9fb73d5ea634e97e284582cba`,
+`ev_f627432f9fe00792c9fcd9c17a08d64437898fc196c04efbd14639e61c7a25ec`,
+`ev_b6ee33ea49a04b882092fc78fb8e5dc4815034fc919059965b815bce4492a9f4`,
+`ev_f71fa62bb178c68dadd198e505d262194ab9dec509d7a2fe22999c96e2b470cc`,
+`ev_b6168616b2b79879db4db96f356d1761ecf29291d53ff5dec1e0bad7bbd5b7fb`,
+`ev_6f713aa4d8208e381cda7ca3916961d5ee33311bb40af831e0a592967b824359`,
+`ev_597beb3eb0979c6d42008bf5c09bdb1e359b1462f3aa483662dbb50f3eb25c9d`,
+and `ev_f7c4bb92de1e59fd9c4332ce816d91dd452049dd95adb302240ef77ce21fe609`.
+
 For at most 32 pointers, `0xA90D00` uses `0xA97190`, which orders by the
 unsigned record field at `+4` (Evidence
 `ev_915f7c9553b66219a086e122949a3178873b7909dfe9a63ecf24a609815c1157`).
