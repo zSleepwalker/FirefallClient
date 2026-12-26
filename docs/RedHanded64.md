@@ -61,3 +61,21 @@ fourth argument is 2. This is a static framing comparison with the
 cross-bitness delivery. Evidence:
 `ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
 Session export: `files/redhanded64-caller.json`.
+
+For `0x10008`, the caller first queries a process-specific PDH `Virtual
+Bytes` counter via `0x140005440`. If that helper returns zero, the caller
+uses the `PagefileUsage` member of a zero-initialized 64-bit
+`PROCESS_MEMORY_COUNTERS` structure after calling `GetProcessMemoryInfo`;
+that API's return is not checked. `0x10009` is zero unless
+`GlobalMemoryStatusEx` succeeds, when it is the smaller of
+`ullTotalPageFile` and `ullTotalVirtual`. These are conditional source
+descriptions, not observed measurements.
+
+`0x1000A` receives the crash handler's second argument. The event loop
+passes the same event field as that argument and as the thread-ID argument
+to `ContinueDebugEvent`; it also constructs a synthetic event using
+`GetCurrentThreadId` on one path. Actual event provenance is unobserved.
+Evidence:
+`ev_64d0375a1fe51d117945857a4dd85e937e5cb1119f14afce99f63d99f79f3af7`,
+`ev_0b985c878d8bfb1b6f95a99d025d13ac788529eebcc4f18014553edf5bc475f5`,
+and the caller Evidence above.
