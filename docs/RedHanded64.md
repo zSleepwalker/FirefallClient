@@ -124,9 +124,27 @@ The caller stores the directory at owner `+0x28`, sets
 `_NO_DEBUG_HEAP=1` and `OMP_WAIT_POLICY=PASSIVE`, converts the directory
 and command to wide characters with code page 65001, and calls
 `0x140083F40` before entering the event loop on a nonzero result. The
-conversion returns are not checked here; the callee and runtime outcomes
-are not traced. Evidence:
+conversion returns are not checked here. Evidence:
 `ev_25dc370fa71c96451a9ec3ce94e3bd29779c9b1c893963bc4ddf7342ead29ddf`,
 `ev_54f10d7117f1f380f11f2949f887ac9fff0b1d73232736d83b9fa692730febd8`,
 and `ev_7bede369c934cdf5f0e7c36fcbfb79aa33807b531036aef5898a5028e2aebbae`.
 Session export: `files/redhanded64-event-loop-owner.json`.
+
+The wrapper returns `0x1C3B7FF2` on its success path and assigns the
+process-information pointer to the caller's output only on that path.
+Its launch helper eventually calls `CreateProcessW` with inherited handles
+and creation flags `0xB`. When that call fails, it returns
+`0xE6020000 | (GetLastError() & 0xFFFF)`; the wrapper returns that nonzero
+value after conditional cleanup without assigning its output. Thus, if this path is
+reached, the caller's nonzero test also enters the event loop after this
+reported launch failure. This is a static control-flow observation, not an
+observed launch or a claim about the output slot's prior contents. Other
+initialization and launch outcomes are not fully traced. Evidence:
+`ev_e698e3b97e3c7e03c8350237f0c231c1758d9da0e5a5978f8022b2088dfff06c`,
+`ev_35d5d82a6feefb9173e93e6ab15a9d53175b4d153eaff02880ddb4990d0875bb`,
+`ev_ed3d7a32426c2d2ec3800ea2b7f7aad907156ef621d658af81a563a43a9d3e83`,
+and `ev_6ef68d80920148657252b7b4cba7bb5e0adbfd85cfe27aae4bafef0ac3e81b0e`.
+Session exports: `files/redhanded64-process-start.json`,
+`files/redhanded64-process-start-internal.json`, and
+`files/redhanded64-create-process.json`; the caller assembly is in
+`files/redhanded64-event-loop-owner-assembly.json`.
